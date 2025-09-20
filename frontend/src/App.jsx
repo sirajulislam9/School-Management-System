@@ -1,0 +1,45 @@
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import Layout from './components/Layout';
+import Dashboard from './components/Dashboard';
+import TeacherPortal from './components/TeacherPortal';
+import StudentPortal from './components/StudentPortal';
+import Teachers from './components/Teachers';
+import AdminPortal from './components/AdminPortal';
+import AdminLogin from './components/AdminLogin';
+import Login from './components/Login';
+import Register from './components/Register';
+import ClassesManagement from './components/ClassesManagement';
+import NewsDetail from './components/NewsDetail';
+import NoticeDetail from './components/NoticeDetail';
+import News from './components/News';
+import About from './components/About';
+import Contact from './components/Contact';
+import Donate from './components/Donate';
+
+function App() {
+  return (
+    <Router>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/meet-our-teachers" element={<Teachers />} />
+          <Route path="/teacher" element={<TeacherPortal />} />
+          <Route path="/teacher/classes" element={<ClassesManagement />} />
+          <Route path="/student" element={<StudentPortal />} />
+          <Route path="/admin" element={<AdminPortal />} />
+          <Route path="/admin-login" element={<AdminLogin />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/news" element={<News />} />
+          <Route path="/news/:slug" element={<NewsDetail />} />
+          <Route path="/notices/:id" element={<NoticeDetail />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/donate" element={<Donate />} />
+        </Routes>
+      </Layout>
+    </Router>
+  );
+}
+
+export default App;

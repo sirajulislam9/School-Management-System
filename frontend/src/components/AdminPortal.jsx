@@ -1,0 +1,2746 @@
+import { useContext, useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { AuthContext } from '../context/AuthContextValue';
+import RichTextEditor from './RichTextEditor';
+import AddTeacherModal from './AddTeacherModal';
+import AddStudentModal from './AddStudentModal';
+import EditTeacherModal from './EditTeacherModal';
+import EditStudentModal from './EditStudentModal';
+
+const AdminPortal = () => {
+  const { user, logout } = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  const [activeSection, setActiveSection] = useState('dashboard');
+  const [notices, setNotices] = useState([]);
+  const [news, setNews] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Modal states
+  const [isTeacherModalOpen, setIsTeacherModalOpen] = useState(false);
+  const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
+  const [isEditTeacherModalOpen, setIsEditTeacherModalOpen] = useState(false);
+  const [isEditStudentModalOpen, setIsEditStudentModalOpen] = useState(false);
+  const [selectedTeacher, setSelectedTeacher] = useState(null);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [subjects, setSubjects] = useState([]);
+  const [subjectForm, setSubjectForm] = useState({
+    name: '',
+    type: 'main',
+    papers: '',
+    applicableClassLevels: []
+  });
+  const [editingSubjectId, setEditingSubjectId] = useState(null);
+  const [seedingSubjects, setSeedingSubjects] = useState(false);
+  const [routines, setRoutines] = useState([]);
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedDay, setSelectedDay] = useState('Monday');
+  const [routineForm, setRoutineForm] = useState({
+    class: '',
+    dayOfWeek: 'Monday',
+    period: 1,
+    startTime: '09:00',
+    endTime: '09:45',
+    subject: '',
+    teacher: '',
+    room: ''
+  });
+
+  // Filter subjects based on selected class
+  const [filteredSubjects, setFilteredSubjects] = useState([]);
+
+  // Update filtered subjects when class changes
+  useEffect(() => {
+    const { class: selectedClass, subject: selectedSubject } = routineForm;
+    if (selectedClass && subjects.length > 0) {
+      const applicableSubjects = subjects.filter(subject =>
+        subject.applicableClassLevels && subject.applicableClassLevels.includes(selectedClass)
+      );
+      setFilteredSubjects(applicableSubjects);
+
+      // Clear selected subject if it's not applicable to the new class
+      if (selectedSubject) {
+        const selectedSubjectObj = subjects.find(s => s._id === selectedSubject);
+        if (!selectedSubjectObj || !selectedSubjectObj.applicableClassLevels.includes(selectedClass)) {
+          setRoutineForm(prev => ({ ...prev, subject: '' }));
+        }
+      }
+    } else {
+      setFilteredSubjects([]);
+      // Clear subject selection when no class is selected
+      if (selectedSubject) {
+        setRoutineForm(prev => ({ ...prev, subject: '' }));
+      }
+    }
+  }, [routineForm, subjects]);
+
+  // Filter states
+  const [newsTypeFilter, setNewsTypeFilter] = useState('');
+  const [newsTagFilter, setNewsTagFilter] = useState('');
+  const [subjectClassFilter, setSubjectClassFilter] = useState('');
+  const [clearingDuplicates, setClearingDuplicates] = useState(false);
+  const [studentClassFilter, setStudentClassFilter] = useState('');
+  const [studentSectionFilter, setStudentSectionFilter] = useState('');
+  const [noticeTypeFilter, setNoticeTypeFilter] = useState('');
+
+  // Notice form state
+  const [noticeForm, setNoticeForm] = useState({
+    title: '',
+    content: '',
+    type: 'academic',
+    pinned: false,
+    scheduledDate: '',
+    published: true
+  });
+
+  // File attachments state
+  const [selectedFiles, setSelectedFiles] = useState([]);
+
+  // News form state
+  const [newsForm, setNewsForm] = useState({
+    title: '',
+    content: '',
+    richContent: '',
+    type: 'general',
+    tags: '',
+    published: false,
+    layout: 'single',
+    scheduledDate: ''
+  });
+  const [selectedFeaturedImage, setSelectedFeaturedImage] = useState(null);
+
+  // Edit state
+  const [editingNoticeId, setEditingNoticeId] = useState(null);
+  const [editingNewsId, setEditingNewsId] = useState(null);
+
+  useEffect(() => {
+    console.log('AdminPortal - Current user:', user);
+    console.log('AdminPortal - User role:', user?.role);
+    console.log('AdminPortal - Token:', localStorage.getItem('token'));
+
+    const fetchData = async () => {
+      try {
+        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes] = await Promise.all([
+          axios.get('http://localhost:5000/api/notices'),
+          axios.get('http://localhost:5000/api/news/admin', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/teachers/admin', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/students', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/subjects', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/routines', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/classes', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          })
+        ]);
+        setNotices(noticesRes.data);
+        setNews(newsRes.data);
+        setTeachers(teachersRes.data);
+        setStudents(studentsRes.data);
+        setSubjects(subjectsRes.data);
+        setRoutines(routinesRes.data);
+        setClasses(classesRes.data);
+      } catch (err) {
+        console.error('AdminPortal fetch error:', err);
+        setError('Failed to load data');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [user]);
+
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  const handleTeacherUpdated = (updatedTeacher) => {
+    setTeachers(prev => prev.map(teacher =>
+      teacher._id === updatedTeacher._id ? updatedTeacher : teacher
+    ));
+  };
+
+  const handleStudentUpdated = (updatedStudent) => {
+    setStudents(prev => prev.map(student =>
+      student._id === updatedStudent._id ? updatedStudent : student
+    ));
+  };
+
+  const handleTeacherStatusChange = async (teacherId, isActive) => {
+    try {
+      const response = await axios.put(`http://localhost:5000/api/teachers/${teacherId}`, {
+        isActive
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      setTeachers(prev => prev.map(teacher =>
+        teacher._id === teacherId ? response.data : teacher
+      ));
+
+      alert(`Teacher ${isActive ? 'activated' : 'deactivated'} successfully!`);
+    } catch (error) {
+      console.error('Error updating teacher status:', error);
+      alert('Failed to update teacher status. Please try again.');
+    }
+  };
+
+  const handleStudentStatusChange = async (studentId, isActive) => {
+    try {
+      const response = await axios.put(`http://localhost:5000/api/students/${studentId}`, {
+        isActive
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      setStudents(prev => prev.map(student =>
+        student._id === studentId ? response.data : student
+      ));
+
+      alert(`Student ${isActive ? 'activated' : 'deactivated'} successfully!`);
+    } catch (error) {
+      console.error('Error updating student status:', error);
+      alert('Failed to update student status. Please try again.');
+    }
+  };
+
+  const handleSubjectSubmit = async (e) => {
+    e.preventDefault();
+
+    // Validate that papers are required if H.S.C is selected
+    if (subjectForm.applicableClassLevels.includes('HSC') && !subjectForm.papers.trim()) {
+      alert('Papers field is required when H.S.C is selected as an applicable class level.');
+      return;
+    }
+
+    try {
+      const url = editingSubjectId
+        ? `http://localhost:5000/api/subjects/${editingSubjectId}`
+        : 'http://localhost:5000/api/subjects';
+
+      const method = editingSubjectId ? 'put' : 'post';
+
+      // Clean the form data to remove empty papers
+      const cleanFormData = { ...subjectForm };
+      if (!cleanFormData.papers || typeof cleanFormData.papers !== 'string' || cleanFormData.papers.trim() === '') {
+        delete cleanFormData.papers;
+      } else {
+        // Trim whitespace and ensure it's a valid value
+        cleanFormData.papers = cleanFormData.papers.trim();
+      }
+
+      await axios[method](url, cleanFormData, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      // Refresh subjects
+      const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setSubjects(subjectsResponse.data);
+
+      // Reset form
+      setSubjectForm({
+        name: '',
+        type: 'main',
+        papers: '',
+        applicableClassLevels: []
+      });
+      setEditingSubjectId(null);
+      setActiveSection('subjects');
+
+      alert(editingSubjectId ? 'Subject updated successfully!' : 'Subject created successfully!');
+    } catch (error) {
+      console.error('Error saving subject:', error);
+      alert(`Failed to save subject: ${error.response?.data?.error || error.message}`);
+    }
+  };
+
+  const handleEditSubject = (subject) => {
+    setSubjectForm({
+      name: subject.name,
+      type: subject.type,
+      papers: subject.papers || '',
+      applicableClassLevels: subject.applicableClassLevels
+    });
+    setEditingSubjectId(subject._id);
+    setActiveSection('edit-subject');
+  };
+
+  const handleDeleteSubject = async (subjectId) => {
+    if (window.confirm('Are you sure you want to delete this subject? This action cannot be undone.')) {
+      try {
+        await axios.delete(`http://localhost:5000/api/subjects/${subjectId}`, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+
+        // Refresh subjects
+        const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        setSubjects(subjectsResponse.data);
+      } catch (error) {
+        console.error('Failed to delete subject:', error);
+        alert('Failed to delete subject. Please try again.');
+      }
+    }
+  };
+
+  const handleClassLevelToggle = (level) => {
+    setSubjectForm(prev => {
+      const newLevels = prev.applicableClassLevels.includes(level)
+        ? prev.applicableClassLevels.filter(l => l !== level)
+        : [...prev.applicableClassLevels, level];
+
+      // Clear papers if H.S.C is not selected
+      const newPapers = newLevels.includes('HSC') ? prev.papers : '';
+
+      return {
+        ...prev,
+        applicableClassLevels: newLevels,
+        papers: newPapers
+      };
+    });
+  };
+
+  const handleRoutineSubmit = async (e) => {
+    e.preventDefault();
+
+    // Debug logging
+    console.log('Submitting routine form:', routineForm);
+    console.log('Available teachers:', teachers.length);
+    console.log('Available subjects:', subjects.length);
+    console.log('Filtered subjects:', filteredSubjects.length);
+
+    // Validate required fields
+    if (!routineForm.class || !routineForm.subject || !routineForm.teacher || !routineForm.room) {
+      alert('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      const response = await axios.post('http://localhost:5000/api/routines', routineForm, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      console.log('Routine created successfully:', response.data);
+
+      // Refresh routines
+      const routinesResponse = await axios.get('http://localhost:5000/api/routines', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setRoutines(routinesResponse.data);
+
+      // Reset form
+      setRoutineForm({
+        class: '',
+        dayOfWeek: 'Monday',
+        period: 1,
+        startTime: '09:00',
+        endTime: '09:45',
+        subject: '',
+        teacher: '',
+        room: ''
+      });
+
+      setActiveSection('routines');
+      alert('Routine created successfully!');
+    } catch (error) {
+      console.error('Error creating routine:', error);
+      console.error('Error response:', error.response?.data);
+      alert(`Failed to create routine: ${error.response?.data?.error || error.message}`);
+    }
+  };
+
+  const handleClearDuplicates = async () => {
+    if (!window.confirm('Are you sure you want to clear duplicate subjects? This will keep one copy of each duplicate and remove the rest.')) {
+      return;
+    }
+
+    setClearingDuplicates(true);
+    try {
+      const response = await axios.delete('http://localhost:5000/api/subjects/clear-duplicates', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      alert(response.data.message);
+
+      // Refresh subjects
+      const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setSubjects(subjectsResponse.data);
+    } catch (error) {
+      console.error('Failed to clear duplicates:', error);
+      alert('Failed to clear duplicates. Please try again.');
+    } finally {
+      setClearingDuplicates(false);
+    }
+  };
+
+  // Edit Notice
+  const handleEditNotice = (notice) => {
+    setNoticeForm({
+      title: notice.title,
+      content: notice.content,
+      type: notice.type,
+      pinned: notice.pinned,
+      scheduledDate: notice.scheduledDate ? new Date(notice.scheduledDate).toISOString().slice(0, 16) : '',
+      published: notice.published
+    });
+    setSelectedFiles([]); // Clear files for edit
+    setEditingNoticeId(notice._id);
+    setActiveSection('edit-notice');
+  };
+
+  // Delete Notice
+  const handleDeleteNotice = async (noticeId) => {
+    if (window.confirm('Are you sure you want to delete this notice? This action cannot be undone.')) {
+      try {
+        await axios.delete(`http://localhost:5000/api/notices/${noticeId}`, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        // Refresh notices
+        const response = await axios.get('http://localhost:5000/api/notices');
+        setNotices(response.data);
+      } catch (err) {
+        console.error('Failed to delete notice:', err);
+        alert('Failed to delete notice. Please try again.');
+      }
+    }
+  };
+
+  // Edit News
+  const handleEditNews = (newsItem) => {
+    setNewsForm({
+      title: newsItem.title,
+      content: newsItem.content,
+      richContent: newsItem.richContent || '',
+      type: newsItem.type,
+      tags: newsItem.tags ? newsItem.tags.join(', ') : '',
+      published: newsItem.published,
+      layout: newsItem.layout || 'single',
+      scheduledDate: newsItem.scheduledDate ? new Date(newsItem.scheduledDate).toISOString().slice(0, 16) : ''
+    });
+    setSelectedFeaturedImage(null); // Clear image for edit
+    setEditingNewsId(newsItem._id);
+    setActiveSection('edit-news');
+  };
+
+  // Delete News
+  const handleDeleteNews = async (newsId) => {
+    if (window.confirm('Are you sure you want to delete this news article? This action cannot be undone.')) {
+      try {
+        await axios.delete(`http://localhost:5000/api/news/${newsId}`, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        // Refresh news
+        const response = await axios.get('http://localhost:5000/api/news/admin', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        setNews(response.data);
+      } catch (err) {
+        console.error('Failed to delete news:', err);
+        alert('Failed to delete news article. Please try again.');
+      }
+    }
+  };
+
+  const handleNoticeSubmit = async (e) => {
+    e.preventDefault();
+
+    // Validate scheduling
+    if (!noticeForm.published && noticeForm.scheduledDate !== undefined && !noticeForm.scheduledDate) {
+      alert('Please select a date and time for scheduling.');
+      return;
+    }
+
+    try {
+      console.log('Submitting notice form:', { noticeForm, editingNoticeId, selectedFiles });
+
+      const formData = new FormData();
+
+      // Add form fields
+      formData.append('title', noticeForm.title);
+      formData.append('content', noticeForm.content);
+      formData.append('type', noticeForm.type);
+      formData.append('pinned', noticeForm.pinned.toString());
+      formData.append('published', noticeForm.published.toString());
+
+      // Add scheduled date if provided
+      if (noticeForm.scheduledDate) {
+        formData.append('scheduledDate', noticeForm.scheduledDate);
+      }
+
+      // Add files only for new notices or if new files are selected
+      if (!editingNoticeId || selectedFiles.length > 0) {
+        selectedFiles.forEach((file) => {
+          formData.append('attachments', file);
+        });
+      }
+
+      const url = editingNoticeId
+        ? `http://localhost:5000/api/notices/${editingNoticeId}`
+        : 'http://localhost:5000/api/notices';
+
+      const method = editingNoticeId ? 'put' : 'post';
+
+      console.log('Making API call:', { method, url });
+
+      const response = await axios[method](url, formData, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      console.log('API response:', response);
+
+      // Refresh notices
+      const noticesResponse = await axios.get('http://localhost:5000/api/notices');
+      setNotices(noticesResponse.data);
+
+      // Reset form and state
+      setNoticeForm({
+        title: '',
+        content: '',
+        type: 'academic',
+        pinned: false,
+        scheduledDate: '',
+        published: true
+      });
+      setSelectedFiles([]);
+      setEditingNoticeId(null);
+      setActiveSection('notices');
+
+      alert(editingNoticeId ? 'Notice updated successfully!' : 'Notice created successfully!');
+    } catch (err) {
+      console.error('Failed to save notice:', err);
+      alert(`Failed to save notice: ${err.response?.data?.error || err.message}`);
+    }
+  };
+
+  const handleFileSelect = (e) => {
+    const files = Array.from(e.target.files);
+    setSelectedFiles(prev => [...prev, ...files]);
+  };
+
+  const removeFile = (index) => {
+    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleNewsSubmit = async (e) => {
+    e.preventDefault();
+
+    // Validate scheduling
+    if (!newsForm.published && newsForm.scheduledDate !== undefined && !newsForm.scheduledDate) {
+      alert('Please select a date and time for scheduling.');
+      return;
+    }
+
+    try {
+      console.log('Submitting news form:', { newsForm, editingNewsId, selectedFeaturedImage });
+
+      const formData = new FormData();
+
+      // Add text fields
+      Object.keys(newsForm).forEach(key => {
+        if (key === 'tags') {
+          formData.append(key, newsForm[key].split(',').map(tag => tag.trim()).join(','));
+        } else if (key === 'scheduledDate' && newsForm[key]) {
+          formData.append(key, newsForm[key]);
+        } else if (key !== 'scheduledDate') {
+          formData.append(key, newsForm[key]);
+        }
+      });
+
+      // Add featured image if selected
+      if (selectedFeaturedImage) {
+        formData.append('featuredImage', selectedFeaturedImage);
+      }
+
+      const url = editingNewsId
+        ? `http://localhost:5000/api/news/${editingNewsId}`
+        : 'http://localhost:5000/api/news';
+
+      const method = editingNewsId ? 'put' : 'post';
+
+      console.log('Making API call:', { method, url });
+
+      const response = await axios[method](url, formData, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      console.log('API response:', response);
+
+      // Refresh news
+      const newsResponse = await axios.get('http://localhost:5000/api/news/admin', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setNews(newsResponse.data);
+
+      // Reset form and state
+      setNewsForm({
+        title: '',
+        content: '',
+        richContent: '',
+        type: 'general',
+        tags: '',
+        published: false,
+        layout: 'single'
+      });
+      setSelectedFeaturedImage(null);
+      setEditingNewsId(null);
+      setActiveSection('news');
+
+      alert(editingNewsId ? 'News updated successfully!' : 'News created successfully!');
+    } catch (err) {
+      console.error('Failed to save news:', err);
+      alert(`Failed to save news: ${err.response?.data?.error || err.message}`);
+    }
+  };
+
+  if (!user || user.role !== 'admin') {
+    return (
+      <div className="text-center mt-10 p-8">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md mx-auto">
+          <h2 className="text-xl font-bold text-red-800 mb-4">Access Denied</h2>
+          <p className="text-red-600 mb-4">
+            You need to be logged in as an administrator to access this page.
+          </p>
+          <div className="text-left bg-gray-50 p-4 rounded mb-4">
+            <h3 className="font-semibold text-gray-800 mb-2">Admin Login Credentials:</h3>
+            <p className="text-sm text-gray-600"><strong>Email:</strong> admin@school.com</p>
+            <p className="text-sm text-gray-600"><strong>Password:</strong> admin123</p>
+          </div>
+          <p className="text-sm text-gray-500">
+            Current user: {user ? `${user.name} (${user.role})` : 'Not logged in'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) return <div className="text-center mt-10">Loading...</div>;
+  if (error) return <div className="text-center mt-10 text-red-500">{error}</div>;
+
+  const renderContent = () => {
+    switch (activeSection) {
+      case 'dashboard':
+        return (
+          <div>
+            <h2 className="text-2xl font-bold mb-6">Admin Dashboard</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <div className="bg-blue-100 p-6 rounded-lg">
+                <h3 className="text-xl font-bold text-blue-800">{notices.length}</h3>
+                <p className="text-blue-600">Total Notices</p>
+              </div>
+              <div className="bg-green-100 p-6 rounded-lg">
+                <h3 className="text-xl font-bold text-green-800">{news.length}</h3>
+                <p className="text-green-600">Total News</p>
+              </div>
+              <div className="bg-purple-100 p-6 rounded-lg">
+                <h3 className="text-xl font-bold text-purple-800">{teachers.length}</h3>
+                <p className="text-purple-600">Total Teachers</p>
+              </div>
+              <div className="bg-yellow-100 p-6 rounded-lg">
+                <h3 className="text-xl font-bold text-yellow-800">{students.length}</h3>
+                <p className="text-yellow-600">Total Students</p>
+              </div>
+            </div>
+          </div>
+        );
+      case 'notices': {
+        const filteredNotices = notices.filter(notice => {
+          if (noticeTypeFilter && notice.type !== noticeTypeFilter) return false;
+          return true;
+        });
+
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Notices</h2>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => setActiveSection('add-notice')}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+                >
+                  + Add Notice
+                </button>
+              </div>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white p-4 rounded-lg shadow mb-6">
+              <div className="flex flex-wrap gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Type</label>
+                  <select
+                    value={noticeTypeFilter}
+                    onChange={(e) => setNoticeTypeFilter(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">All Types</option>
+                    <option value="academic">Academic</option>
+                    <option value="teacher">Teacher</option>
+                    <option value="student">Student</option>
+                  </select>
+                </div>
+                <button
+                  onClick={() => setNoticeTypeFilter('')}
+                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                >
+                  Clear Filter
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {filteredNotices.map(notice => (
+                <div key={notice._id} className="bg-white p-4 rounded-lg shadow">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="font-bold text-lg">{notice.title}</h3>
+                      <p className="text-gray-600 mt-1">{notice.content}</p>
+                      <div className="flex items-center mt-2 space-x-2">
+                        <span className={`px-2 py-1 rounded text-sm ${
+                          notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
+                          notice.type === 'teacher' ? 'bg-green-100 text-green-800' :
+                          'bg-purple-100 text-purple-800'
+                        }`}>
+                          {notice.type}
+                        </span>
+                        {notice.pinned && (
+                          <span className="px-2 py-1 rounded text-sm bg-red-100 text-red-800">
+                            📌 Pinned
+                          </span>
+                        )}
+                      </div>
+                      {notice.attachments && notice.attachments.length > 0 && (
+                        <div className="mt-3">
+                          <h4 className="text-sm font-medium text-gray-700 mb-2">Attachments:</h4>
+                          <div className="space-y-1">
+                            {notice.attachments.map((attachment, index) => (
+                              <a
+                                key={index}
+                                href={`http://localhost:5000/api/notices/download/${attachment.filename}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-800 text-sm bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-full transition duration-200"
+                              >
+                                <span>📎</span>
+                                <span>{attachment.originalName}</span>
+                                <span className="text-xs text-gray-500">
+                                  ({(attachment.size / 1024 / 1024).toFixed(2)} MB)
+                                </span>
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handleEditNotice(notice)}
+                        className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition duration-200"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteNotice(notice._id)}
+                        className="px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition duration-200"
+                      >
+                        🗑️ Delete
+                      </button>
+                      <div className="text-sm text-gray-500 ml-4">
+                        {new Date(notice.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+      case 'edit-notice':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => {
+                  setActiveSection('notices');
+                  setEditingNoticeId(null);
+                  setNoticeForm({
+                    title: '',
+                    content: '',
+                    type: 'academic',
+                    pinned: false,
+                    published: true
+                  });
+                  setSelectedFiles([]);
+                }}
+                className="mr-4 text-blue-600 hover:text-blue-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Edit Notice</h2>
+            </div>
+
+            <form onSubmit={handleNoticeSubmit} className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    value={noticeForm.title}
+                    onChange={(e) => setNoticeForm({...noticeForm, title: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Content
+                  </label>
+                  <textarea
+                    value={noticeForm.content}
+                    onChange={(e) => setNoticeForm({...noticeForm, content: e.target.value})}
+                    rows={4}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Type
+                  </label>
+                  <select
+                    value={noticeForm.type}
+                    onChange={(e) => setNoticeForm({...noticeForm, type: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="academic">Academic</option>
+                    <option value="teacher">Teacher</option>
+                    <option value="student">Student</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Publishing Options
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="edit-publish-now"
+                        name="edit-publish-option"
+                        checked={noticeForm.published && !noticeForm.scheduledDate}
+                        onChange={() => setNoticeForm({...noticeForm, published: true, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="edit-publish-now" className="text-sm text-gray-700">
+                        Publish immediately
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="edit-schedule-publish"
+                        name="edit-publish-option"
+                        checked={!noticeForm.published && noticeForm.scheduledDate !== undefined}
+                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: noticeForm.scheduledDate || ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="edit-schedule-publish" className="text-sm text-gray-700">
+                        Schedule for later
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="edit-save-draft"
+                        name="edit-publish-option"
+                        checked={!noticeForm.published && !noticeForm.scheduledDate}
+                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="edit-save-draft" className="text-sm text-gray-700">
+                        Save as draft
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {(!noticeForm.published && noticeForm.scheduledDate !== undefined) && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Scheduled Date & Time
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={noticeForm.scheduledDate || ''}
+                      onChange={(e) => setNoticeForm({...noticeForm, scheduledDate: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      min={new Date().toISOString().slice(0, 16)}
+                      required={!noticeForm.published}
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    id="edit-pinned"
+                    checked={noticeForm.pinned}
+                    onChange={(e) => setNoticeForm({...noticeForm, pinned: e.target.checked})}
+                    className="mr-2"
+                  />
+                  <label htmlFor="edit-pinned" className="text-sm font-medium text-gray-700">
+                    Pin this notice
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
+                >
+                  Update Notice
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'add-notice':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('notices')}
+                className="mr-4 text-blue-600 hover:text-blue-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Add New Notice</h2>
+            </div>
+
+            <form onSubmit={handleNoticeSubmit} className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    value={noticeForm.title}
+                    onChange={(e) => setNoticeForm({...noticeForm, title: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Content
+                  </label>
+                  <textarea
+                    value={noticeForm.content}
+                    onChange={(e) => setNoticeForm({...noticeForm, content: e.target.value})}
+                    rows={4}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Type
+                  </label>
+                  <select
+                    value={noticeForm.type}
+                    onChange={(e) => setNoticeForm({...noticeForm, type: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="academic">Academic</option>
+                    <option value="teacher">Teacher</option>
+                    <option value="student">Student</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    id="pinned"
+                    checked={noticeForm.pinned}
+                    onChange={(e) => setNoticeForm({...noticeForm, pinned: e.target.checked})}
+                    className="mr-2"
+                  />
+                  <label htmlFor="pinned" className="text-sm font-medium text-gray-700">
+                    Pin this notice
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Publishing Options
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="publish-now"
+                        name="publish-option"
+                        checked={noticeForm.published && !noticeForm.scheduledDate}
+                        onChange={() => setNoticeForm({...noticeForm, published: true, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="publish-now" className="text-sm text-gray-700">
+                        Publish immediately
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="schedule-publish"
+                        name="publish-option"
+                        checked={!noticeForm.published && noticeForm.scheduledDate !== undefined}
+                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: noticeForm.scheduledDate || ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="schedule-publish" className="text-sm text-gray-700">
+                        Schedule for later
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="save-draft"
+                        name="publish-option"
+                        checked={!noticeForm.published && !noticeForm.scheduledDate}
+                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="save-draft" className="text-sm text-gray-700">
+                        Save as draft
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {(!noticeForm.published && noticeForm.scheduledDate !== undefined) && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Scheduled Date & Time
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={noticeForm.scheduledDate || ''}
+                      onChange={(e) => setNoticeForm({...noticeForm, scheduledDate: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      min={new Date().toISOString().slice(0, 16)}
+                      required={!noticeForm.published}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Attachments (Optional)
+                  </label>
+                  <input
+                    type="file"
+                    multiple
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
+                    onChange={handleFileSelect}
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Supported: PDF, Word documents, Images (Max 10MB each)
+                  </p>
+                </div>
+
+                {selectedFiles.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-700 mb-2">Selected Files:</h4>
+                    <div className="space-y-2">
+                      {selectedFiles.map((file, index) => (
+                        <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                          <div className="flex items-center space-x-2">
+                            <span className="text-sm text-gray-600">📎</span>
+                            <span className="text-sm text-gray-800">{file.name}</span>
+                            <span className="text-xs text-gray-500">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeFile(index)}
+                            className="text-red-500 hover:text-red-700 text-sm"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
+                >
+                  Create Notice
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'news': {
+        const filteredNews = news.filter(item => {
+          if (newsTypeFilter && item.type !== newsTypeFilter) return false;
+          if (newsTagFilter && !item.tags?.some(tag => tag.toLowerCase().includes(newsTagFilter.toLowerCase()))) return false;
+          return true;
+        });
+
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage News</h2>
+              <button
+                onClick={() => setActiveSection('add-news')}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              >
+                + Add News
+              </button>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white p-4 rounded-lg shadow mb-6">
+              <div className="flex flex-wrap gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Type</label>
+                  <select
+                    value={newsTypeFilter}
+                    onChange={(e) => setNewsTypeFilter(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value="">All Types</option>
+                    <option value="general">General</option>
+                    <option value="academic">Academic</option>
+                    <option value="event">Event</option>
+                    <option value="achievement">Achievement</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Tag</label>
+                  <input
+                    type="text"
+                    value={newsTagFilter}
+                    onChange={(e) => setNewsTagFilter(e.target.value)}
+                    placeholder="Enter tag..."
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+                <button
+                  onClick={() => { setNewsTypeFilter(''); setNewsTagFilter(''); }}
+                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredNews.map(item => (
+                <div key={item._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex flex-col h-full">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{item.title}</h3>
+                      <p className="text-gray-600 text-sm mb-3 line-clamp-3">{item.content}</p>
+                      <div className="flex flex-wrap items-center gap-2 mb-3">
+                        <span className={`px-2 py-1 rounded text-xs font-medium ${
+                          item.type === 'academic' ? 'bg-blue-100 text-blue-800' :
+                          item.type === 'event' ? 'bg-green-100 text-green-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {item.type}
+                        </span>
+                        {item.layout && (
+                          <span className="px-2 py-1 rounded text-xs bg-purple-100 text-purple-800">
+                            {item.layout}
+                          </span>
+                        )}
+                        {item.published ? (
+                          <span className="px-2 py-1 rounded text-xs bg-green-100 text-green-800">
+                            Published
+                          </span>
+                        ) : (
+                          <span className="px-2 py-1 rounded text-xs bg-yellow-100 text-yellow-800">
+                            Draft
+                          </span>
+                        )}
+                      </div>
+                      {item.tags && item.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mb-3">
+                          {item.tags.slice(0, 3).map(tag => (
+                            <span key={tag} className="px-2 py-1 rounded text-xs bg-yellow-100 text-yellow-800">
+                              #{tag}
+                            </span>
+                          ))}
+                          {item.tags.length > 3 && (
+                            <span className="text-xs text-gray-500">+{item.tags.length - 3} more</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                      <div className="text-xs text-gray-500">
+                        {new Date(item.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleEditNews(item)}
+                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          title="Edit News"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteNews(item._id)}
+                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                          title="Delete News"
+                        >
+                          🗑️ Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+      case 'add-news':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('news')}
+                className="mr-4 text-green-600 hover:text-green-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Add New News</h2>
+            </div>
+
+            <form onSubmit={handleNewsSubmit} className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    value={newsForm.title}
+                    onChange={(e) => setNewsForm({...newsForm, title: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Featured Image (Optional)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setSelectedFeaturedImage(e.target.files[0])}
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Recommended: 1200x600px, Max 5MB (JPG, PNG, GIF, WebP)
+                  </p>
+                  {selectedFeaturedImage && (
+                    <div className="mt-2 flex items-center space-x-2">
+                      <img
+                        src={URL.createObjectURL(selectedFeaturedImage)}
+                        alt="Preview"
+                        className="w-20 h-12 object-cover rounded border"
+                      />
+                      <span className="text-sm text-gray-600">{selectedFeaturedImage.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFeaturedImage(null)}
+                        className="text-red-500 hover:text-red-700 text-sm"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Content
+                  </label>
+                  <RichTextEditor
+                    value={newsForm.richContent}
+                    onChange={(richContent) => setNewsForm({...newsForm, richContent, content: richContent.replace(/<[^>]*>/g, '')})}
+                    placeholder="Write your news article here..."
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Type
+                    </label>
+                    <select
+                      value={newsForm.type}
+                      onChange={(e) => setNewsForm({...newsForm, type: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    >
+                      <option value="general">General</option>
+                      <option value="academic">Academic</option>
+                      <option value="event">Event</option>
+                      <option value="achievement">Achievement</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Layout
+                    </label>
+                    <select
+                      value={newsForm.layout}
+                      onChange={(e) => setNewsForm({...newsForm, layout: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    >
+                      <option value="single">Single Column</option>
+                      <option value="two-column">Two Columns</option>
+                      <option value="three-column">Three Columns</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Tags (comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={newsForm.tags}
+                      onChange={(e) => setNewsForm({...newsForm, tags: e.target.value})}
+                      placeholder="school, event, achievement"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Publishing Options
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="news-publish-now"
+                        name="news-publish-option"
+                        checked={newsForm.published && !newsForm.scheduledDate}
+                        onChange={() => setNewsForm({...newsForm, published: true, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="news-publish-now" className="text-sm text-gray-700">
+                        Publish immediately
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="news-schedule-publish"
+                        name="news-publish-option"
+                        checked={!newsForm.published && newsForm.scheduledDate !== undefined}
+                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: newsForm.scheduledDate || ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="news-schedule-publish" className="text-sm text-gray-700">
+                        Schedule for later
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="news-save-draft"
+                        name="news-publish-option"
+                        checked={!newsForm.published && !newsForm.scheduledDate}
+                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="news-save-draft" className="text-sm text-gray-700">
+                        Save as draft
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {(!newsForm.published && newsForm.scheduledDate !== undefined) && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Scheduled Date & Time
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={newsForm.scheduledDate || ''}
+                      onChange={(e) => setNewsForm({...newsForm, scheduledDate: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                      min={new Date().toISOString().slice(0, 16)}
+                      required={!newsForm.published}
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-200"
+                >
+                  Create News
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'edit-news':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => {
+                  setActiveSection('news');
+                  setEditingNewsId(null);
+                  setNewsForm({
+                    title: '',
+                    content: '',
+                    richContent: '',
+                    type: 'general',
+                    tags: '',
+                    published: false,
+                    layout: 'single'
+                  });
+                  setSelectedFeaturedImage(null);
+                }}
+                className="mr-4 text-green-600 hover:text-green-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Edit News</h2>
+            </div>
+
+            <form onSubmit={handleNewsSubmit} className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    value={newsForm.title}
+                    onChange={(e) => setNewsForm({...newsForm, title: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Featured Image (Optional)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setSelectedFeaturedImage(e.target.files[0])}
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Recommended: 1200x600px, Max 5MB (JPG, PNG, GIF, WebP)
+                  </p>
+                  {selectedFeaturedImage && (
+                    <div className="mt-2 flex items-center space-x-2">
+                      <img
+                        src={URL.createObjectURL(selectedFeaturedImage)}
+                        alt="Preview"
+                        className="w-20 h-12 object-cover rounded border"
+                      />
+                      <span className="text-sm text-gray-600">{selectedFeaturedImage.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFeaturedImage(null)}
+                        className="text-red-500 hover:text-red-700 text-sm"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Content
+                  </label>
+                  <RichTextEditor
+                    value={newsForm.richContent}
+                    onChange={(richContent) => setNewsForm({...newsForm, richContent, content: richContent.replace(/<[^>]*>/g, '')})}
+                    placeholder="Write your news article here..."
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Type
+                    </label>
+                    <select
+                      value={newsForm.type}
+                      onChange={(e) => setNewsForm({...newsForm, type: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    >
+                      <option value="general">General</option>
+                      <option value="academic">Academic</option>
+                      <option value="event">Event</option>
+                      <option value="achievement">Achievement</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Layout
+                    </label>
+                    <select
+                      value={newsForm.layout}
+                      onChange={(e) => setNewsForm({...newsForm, layout: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    >
+                      <option value="single">Single Column</option>
+                      <option value="two-column">Two Columns</option>
+                      <option value="three-column">Three Columns</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Tags (comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={newsForm.tags}
+                      onChange={(e) => setNewsForm({...newsForm, tags: e.target.value})}
+                      placeholder="school, event, achievement"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Publishing Options
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="edit-news-publish-now"
+                        name="edit-news-publish-option"
+                        checked={newsForm.published && !newsForm.scheduledDate}
+                        onChange={() => setNewsForm({...newsForm, published: true, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="edit-news-publish-now" className="text-sm text-gray-700">
+                        Publish immediately
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="edit-news-schedule-publish"
+                        name="edit-news-publish-option"
+                        checked={!newsForm.published && newsForm.scheduledDate !== undefined}
+                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: newsForm.scheduledDate || ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="edit-news-schedule-publish" className="text-sm text-gray-700">
+                        Schedule for later
+                      </label>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="radio"
+                        id="edit-news-save-draft"
+                        name="edit-news-publish-option"
+                        checked={!newsForm.published && !newsForm.scheduledDate}
+                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: ''})}
+                        className="mr-2"
+                      />
+                      <label htmlFor="edit-news-save-draft" className="text-sm text-gray-700">
+                        Save as draft
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {(!newsForm.published && newsForm.scheduledDate !== undefined) && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Scheduled Date & Time
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={newsForm.scheduledDate || ''}
+                      onChange={(e) => setNewsForm({...newsForm, scheduledDate: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                      min={new Date().toISOString().slice(0, 16)}
+                      required={!newsForm.published}
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-200"
+                >
+                  Update News
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'teachers':
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Teachers</h2>
+              <button
+                onClick={() => setIsTeacherModalOpen(true)}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+              >
+                + Add Teacher
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {teachers.map((teacher) => (
+                <div key={teacher._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex flex-col h-full">
+                    <div className="flex-1">
+                      {/* Profile Photo */}
+                      <div className="h-32 bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg flex items-center justify-center mb-4">
+                        {teacher.profilePhoto ? (
+                          <img
+                            src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
+                            alt={teacher.name}
+                            className="w-full h-full object-cover rounded-lg"
+                          />
+                        ) : (
+                          <div className="text-4xl text-blue-400">👨‍🏫</div>
+                        )}
+                      </div>
+
+                      <h3 className="font-bold text-lg mb-2">{teacher.name}</h3>
+                      <p className="text-blue-600 text-sm mb-2">{teacher.educationQualification}</p>
+                      <p className="text-gray-600 text-sm mb-3">{teacher.researchSubject}</p>
+
+                      <div className="text-sm text-gray-600">
+                        <p>📞 {teacher.contactNumber}</p>
+                        <p>📚 {teacher.subjects?.join(', ')}</p>
+                        <p>⭐ {teacher.experience} years experience</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                      <div className="text-xs text-gray-500">
+                        Joined: {new Date(teacher.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => {
+                            setSelectedTeacher(teacher);
+                            setIsEditTeacherModalOpen(true);
+                          }}
+                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          title="Edit Teacher"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            const confirmDeactivate = window.confirm(
+                              `Are you sure you want to ${teacher.isActive ? 'deactivate' : 'activate'} ${teacher.name}?`
+                            );
+                            if (confirmDeactivate) {
+                              handleTeacherStatusChange(teacher._id, !teacher.isActive);
+                            }
+                          }}
+                          className={`px-2 py-1 text-white text-xs rounded transition duration-200 ${
+                            teacher.isActive
+                              ? 'bg-yellow-500 hover:bg-yellow-600'
+                              : 'bg-green-500 hover:bg-green-600'
+                          }`}
+                          title={teacher.isActive ? 'Deactivate Teacher' : 'Activate Teacher'}
+                        >
+                          {teacher.isActive ? '🚫 Deactivate' : '✅ Activate'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {teachers.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">👨‍🏫</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Teachers Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Add your first teacher to get started with faculty management.
+                </p>
+                <button
+                  onClick={() => setIsTeacherModalOpen(true)}
+                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                >
+                  Add First Teacher
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      case 'students': {
+        const filteredStudents = students.filter(student => {
+          if (studentClassFilter && student.class.toString() !== studentClassFilter) return false;
+          if (studentSectionFilter && student.section !== studentSectionFilter) return false;
+          return true;
+        });
+
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Students</h2>
+              <button
+                onClick={() => setIsStudentModalOpen(true)}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              >
+                + Add Student
+              </button>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white p-4 rounded-lg shadow mb-6">
+              <div className="flex flex-wrap gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
+                  <select
+                    value={studentClassFilter}
+                    onChange={(e) => setStudentClassFilter(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value="">All Classes</option>
+                    <option value="1">Class 1</option>
+                    <option value="2">Class 2</option>
+                    <option value="3">Class 3</option>
+                    <option value="4">Class 4</option>
+                    <option value="5">Class 5</option>
+                    <option value="6">Class 6</option>
+                    <option value="7">Class 7</option>
+                    <option value="8">Class 8</option>
+                    <option value="9">Class 9</option>
+                    <option value="10">Class 10</option>
+                    <option value="HSC1">H.S.C (1st Year)</option>
+                    <option value="HSC2">H.S.C (2nd Year)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Section</label>
+                  <select
+                    value={studentSectionFilter}
+                    onChange={(e) => setStudentSectionFilter(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value="">All Sections</option>
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                    <option value="D">Section D</option>
+                  </select>
+                </div>
+                <button
+                  onClick={() => { setStudentClassFilter(''); setStudentSectionFilter(''); }}
+                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredStudents.map((student) => (
+                <div key={student._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex flex-col h-full">
+                    <div className="flex-1">
+                      {/* Profile Photo */}
+                      <div className="h-32 bg-gradient-to-br from-green-100 to-green-200 rounded-lg flex items-center justify-center mb-4">
+                        {student.profilePhoto ? (
+                          <img
+                            src={`http://localhost:5000/api/students/photo/${student.profilePhoto.filename}`}
+                            alt={student.name}
+                            className="w-full h-full object-cover rounded-lg"
+                          />
+                        ) : (
+                          <div className="text-4xl text-green-400">👨‍🎓</div>
+                        )}
+                      </div>
+
+                      <h3 className="font-bold text-lg mb-2">{student.name}</h3>
+                      <div className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mb-2 inline-block">
+                        {student.studentId}
+                      </div>
+                      <p className="text-gray-600 text-sm mb-2">
+                        Class {student.class} - Section {student.section} - Roll {student.rollNumber}
+                      </p>
+
+                      <div className="text-sm text-gray-600">
+                        <p>📧 {student.email}</p>
+                        <p>📞 {student.contactNumber}</p>
+                        <p>🎂 {new Date(student.dateOfBirth).toLocaleDateString()}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                      <div className="text-xs text-gray-500">
+                        Joined: {new Date(student.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => {
+                            setSelectedStudent(student);
+                            setIsEditStudentModalOpen(true);
+                          }}
+                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          title="Edit Student"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            const confirmDeactivate = window.confirm(
+                              `Are you sure you want to ${student.isActive ? 'deactivate' : 'activate'} ${student.name}?`
+                            );
+                            if (confirmDeactivate) {
+                              handleStudentStatusChange(student._id, !student.isActive);
+                            }
+                          }}
+                          className={`px-2 py-1 text-white text-xs rounded transition duration-200 ${
+                            student.isActive
+                              ? 'bg-yellow-500 hover:bg-yellow-600'
+                              : 'bg-green-500 hover:bg-green-600'
+                          }`}
+                          title={student.isActive ? 'Deactivate Student' : 'Activate Student'}
+                        >
+                          {student.isActive ? '🚫 Deactivate' : '✅ Activate'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {students.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">👨‍🎓</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Students Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Add your first student to get started with student management.
+                </p>
+                <button
+                  onClick={() => setIsStudentModalOpen(true)}
+                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                >
+                  Add First Student
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }
+      case 'subjects': {
+        const filteredSubjects = subjects.filter(subject => {
+          if (subjectClassFilter && !subject.applicableClassLevels.includes(subjectClassFilter)) return false;
+          return true;
+        });
+
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Subjects</h2>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => setActiveSection('add-subject')}
+                  className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700"
+                >
+                  + Add Subject
+                </button>
+                <button
+                  onClick={async () => {
+                    if (seedingSubjects) return; // Prevent multiple clicks
+                    setSeedingSubjects(true);
+                    try {
+                      await axios.post('http://localhost:5000/api/subjects/seed', {}, {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        }
+                      });
+                      alert('Subjects seeded successfully!');
+                      // Refresh subjects
+                      const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        }
+                      });
+                      setSubjects(subjectsResponse.data);
+                    } catch {
+                      alert('Failed to seed subjects. They may already be seeded.');
+                    } finally {
+                      setSeedingSubjects(false);
+                    }
+                  }}
+                  disabled={seedingSubjects}
+                  className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                >
+                  {seedingSubjects ? '🌱 Seeding...' : '🌱 Seed Subjects'}
+                </button>
+                <button
+                  onClick={async () => {
+                    if (window.confirm('This will remove any subjects with invalid data. Continue?')) {
+                      try {
+                        await axios.delete('http://localhost:5000/api/subjects/clear-invalid', {
+                          headers: {
+                            'Authorization': `Bearer ${localStorage.getItem('token')}`
+                          }
+                        });
+                        alert('Invalid subjects cleared successfully!');
+                        // Refresh subjects
+                        const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+                          headers: {
+                            'Authorization': `Bearer ${localStorage.getItem('token')}`
+                          }
+                        });
+                        setSubjects(subjectsResponse.data);
+                      } catch {
+                        alert('Failed to clear invalid subjects.');
+                      }
+                    }
+                  }}
+                  className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
+                >
+                  🧹 Clear Invalid
+                </button>
+                <button
+                  onClick={handleClearDuplicates}
+                  disabled={clearingDuplicates}
+                  className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 disabled:opacity-50"
+                >
+                  {clearingDuplicates ? '🧹 Clearing...' : '🧹 Clear Duplicates'}
+                </button>
+              </div>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white p-4 rounded-lg shadow mb-6">
+              <div className="flex flex-wrap gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
+                  <select
+                    value={subjectClassFilter}
+                    onChange={(e) => setSubjectClassFilter(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  >
+                    <option value="">All Classes</option>
+                    <option value="I">Class I</option>
+                    <option value="II">Class II</option>
+                    <option value="III">Class III</option>
+                    <option value="IV">Class IV</option>
+                    <option value="V">Class V</option>
+                    <option value="VI">Class VI</option>
+                    <option value="VII">Class VII</option>
+                    <option value="VIII">Class VIII</option>
+                    <option value="IX">Class IX</option>
+                    <option value="X">Class X</option>
+                    <option value="HSC">HSC</option>
+                  </select>
+                </div>
+                <button
+                  onClick={() => {
+                    setSubjectClassFilter('');
+                  }}
+                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                >
+                  Clear Filter
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredSubjects.map((subject) => (
+                <div key={subject._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex flex-col h-full">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-2">{subject.name}</h3>
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className={`px-2 py-1 rounded text-xs font-medium ${
+                          subject.type === 'main' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                        }`}>
+                          {subject.type}
+                        </span>
+                        {subject.papers && subject.applicableClassLevels.includes('HSC') && (
+                          <span className="px-2 py-1 rounded text-xs bg-purple-100 text-purple-800">
+                            {subject.papers} Paper{subject.papers !== '1st' && subject.papers !== '2nd' ? 's' : ''}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        <p>📚 Applicable Classes: {subject.applicableClassLevels.join(', ')}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                      <div className="text-xs text-gray-500">
+                        Created: {new Date(subject.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleEditSubject(subject)}
+                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          title="Edit Subject"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteSubject(subject._id)}
+                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                          title="Delete Subject"
+                        >
+                          🗑️ Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {subjects.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">📚</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Subjects Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Add subjects first, then assign them to students.
+                </p>
+                <div className="flex justify-center space-x-4">
+                  <button
+                    onClick={() => setActiveSection('add-subject')}
+                    className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition duration-200"
+                  >
+                    Add First Subject
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (seedingSubjects) return; // Prevent multiple clicks
+                      setSeedingSubjects(true);
+                      try {
+                        await axios.post('http://localhost:5000/api/subjects/seed', {}, {
+                          headers: {
+                            'Authorization': `Bearer ${localStorage.getItem('token')}`
+                          }
+                        });
+                        alert('Subjects seeded successfully!');
+                        // Refresh subjects
+                        const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+                          headers: {
+                            'Authorization': `Bearer ${localStorage.getItem('token')}`
+                          }
+                        });
+                        setSubjects(subjectsResponse.data);
+                      } catch {
+                        alert('Failed to seed subjects. They may already be seeded.');
+                      } finally {
+                        setSeedingSubjects(false);
+                      }
+                    }}
+                    disabled={seedingSubjects}
+                    className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200 disabled:opacity-50"
+                  >
+                    {seedingSubjects ? '🌱 Seeding...' : '🌱 Seed Default Subjects'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+      case 'add-subject':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('subjects')}
+                className="mr-4 text-purple-600 hover:text-purple-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Add New Subject</h2>
+            </div>
+
+            <form onSubmit={handleSubjectSubmit} className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Subject Name *
+                  </label>
+                  <input
+                    type="text"
+                    value={subjectForm.name}
+                    onChange={(e) => setSubjectForm({...subjectForm, name: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
+                    placeholder="e.g., Mathematics, Physics, Chemistry"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Type *
+                  </label>
+                  <select
+                    value={subjectForm.type}
+                    onChange={(e) => setSubjectForm({...subjectForm, type: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  >
+                    <option value="main">Main Subject</option>
+                    <option value="optional">Optional Subject</option>
+                  </select>
+                </div>
+
+                {subjectForm.applicableClassLevels.includes('HSC') && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Papers (Required for H.S.C)
+                    </label>
+                    <input
+                      type="text"
+                      value={subjectForm.papers}
+                      onChange={(e) => setSubjectForm({...subjectForm, papers: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      placeholder="e.g., 1st, 2nd"
+                      required={subjectForm.applicableClassLevels.includes('HSC')}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Applicable Class Levels *
+                  </label>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'].map(level => (
+                      <label key={level} className="flex items-center">
+                        <input
+                          type="checkbox"
+                          checked={subjectForm.applicableClassLevels.includes(level)}
+                          onChange={() => handleClassLevelToggle(level)}
+                          className="mr-2"
+                        />
+                        <span className="text-sm">Class {level}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-200"
+                >
+                  Create Subject
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'edit-subject':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => {
+                  setActiveSection('subjects');
+                  setEditingSubjectId(null);
+                  setSubjectForm({
+                    name: '',
+                    type: 'main',
+                    papers: '',
+                    applicableClassLevels: []
+                  });
+                }}
+                className="mr-4 text-purple-600 hover:text-purple-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Edit Subject</h2>
+            </div>
+
+            <form onSubmit={handleSubjectSubmit} className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Subject Name *
+                  </label>
+                  <input
+                    type="text"
+                    value={subjectForm.name}
+                    onChange={(e) => setSubjectForm({...subjectForm, name: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Type *
+                  </label>
+                  <select
+                    value={subjectForm.type}
+                    onChange={(e) => setSubjectForm({...subjectForm, type: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  >
+                    <option value="main">Main Subject</option>
+                    <option value="optional">Optional Subject</option>
+                  </select>
+                </div>
+
+                {subjectForm.applicableClassLevels.includes('HSC') && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Papers (Required for H.S.C)
+                    </label>
+                    <input
+                      type="text"
+                      value={subjectForm.papers}
+                      onChange={(e) => setSubjectForm({...subjectForm, papers: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      required={subjectForm.applicableClassLevels.includes('HSC')}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Applicable Class Levels *
+                  </label>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'].map(level => (
+                      <label key={level} className="flex items-center">
+                        <input
+                          type="checkbox"
+                          checked={subjectForm.applicableClassLevels.includes(level)}
+                          onChange={() => handleClassLevelToggle(level)}
+                          className="mr-2"
+                        />
+                        <span className="text-sm">Class {level}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-200"
+                >
+                  Update Subject
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'add-routine':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('routines')}
+                className="mr-4 text-blue-600 hover:text-blue-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Add New Routine</h2>
+            </div>
+
+            <form onSubmit={handleRoutineSubmit} className="bg-white p-6 rounded-lg shadow max-w-2xl">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Class *
+                  </label>
+                  <select
+                    value={routineForm.class}
+                    onChange={(e) => setRoutineForm({...routineForm, class: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    <option value="">Select Class</option>
+                    {classes.map(cls => (
+                      <option key={cls._id} value={cls._id}>{cls.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Day of Week *
+                  </label>
+                  <select
+                    value={routineForm.dayOfWeek}
+                    onChange={(e) => setRoutineForm({...routineForm, dayOfWeek: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
+                      <option key={day} value={day}>{day}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Period *
+                  </label>
+                  <select
+                    value={routineForm.period}
+                    onChange={(e) => setRoutineForm({...routineForm, period: parseInt(e.target.value)})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    {[1,2,3,4,5,6].map(period => (
+                      <option key={period} value={period}>Period {period}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Subject *
+                  </label>
+                  <select
+                    value={routineForm.subject}
+                    onChange={(e) => setRoutineForm({...routineForm, subject: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                    disabled={!routineForm.class}
+                  >
+                    <option value="">
+                      {routineForm.class ? 'Select Subject' : 'Select a class first'}
+                    </option>
+                    {filteredSubjects.map(subject => (
+                      <option key={subject._id} value={subject._id}>{subject.name}</option>
+                    ))}
+                  </select>
+                  {routineForm.class && filteredSubjects.length === 0 && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      No subjects available for this class. Please seed subjects first.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Teacher *
+                  </label>
+                  <select
+                    value={routineForm.teacher}
+                    onChange={(e) => setRoutineForm({...routineForm, teacher: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    <option value="">Select Teacher</option>
+                    {teachers.map(teacher => (
+                      <option key={teacher._id} value={teacher._id}>{teacher.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Room *
+                  </label>
+                  <input
+                    type="text"
+                    value={routineForm.room}
+                    onChange={(e) => setRoutineForm({...routineForm, room: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="e.g., Room 101"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('routines')}
+                  className="px-6 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  Create Routine
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'routines':
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Class Routines Management</h2>
+              <button
+                onClick={() => setActiveSection('add-routine')}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+              >
+                + Add Routine
+              </button>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white p-4 rounded-lg shadow mb-6">
+              <div className="flex flex-wrap gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
+                  <select
+                    value={selectedClass}
+                    onChange={(e) => setSelectedClass(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">All Classes</option>
+                    {classes.map(cls => (
+                      <option key={cls._id} value={cls._id}>{cls.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Day</label>
+                  <select
+                    value={selectedDay}
+                    onChange={(e) => setSelectedDay(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
+                      <option key={day} value={day}>{day}</option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  onClick={() => { setSelectedClass(''); setSelectedDay('Monday'); }}
+                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            </div>
+
+            {/* Routines Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {routines
+                .filter(routine => (!selectedClass || routine.class._id === selectedClass) &&
+                                 (!selectedDay || routine.dayOfWeek === selectedDay))
+                .map((routine) => (
+                  <div key={routine._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <h3 className="font-bold text-lg">{routine.subject.name}</h3>
+                        <p className="text-gray-600 text-sm">{routine.class.name} - {routine.dayOfWeek}</p>
+                      </div>
+                      <div className="flex space-x-2">
+                        <button
+                          onClick={() => {
+                            // Edit functionality can be implemented later
+                            alert('Edit functionality coming soon!');
+                          }}
+                          className="text-blue-500 hover:text-blue-700 text-sm"
+                          title="Edit Routine"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (window.confirm('Are you sure you want to delete this routine?')) {
+                              // Handle delete
+                            }
+                          }}
+                          className="text-red-500 hover:text-red-700 text-sm"
+                          title="Delete Routine"
+                        >
+                          🗑️ Delete
+                        </button>
+                      </div>
+                    </div>
+                    <div className="text-sm text-gray-600 space-y-1">
+                      <p><strong>Period:</strong> {routine.period}</p>
+                      <p><strong>Time:</strong> {routine.startTime} - {routine.endTime}</p>
+                      <p><strong>Teacher:</strong> {routine.teacher.name}</p>
+                      <p><strong>Room:</strong> {routine.room}</p>
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            {routines.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">📅</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Routines Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Create class routines to organize your school's schedule.
+                </p>
+                <button
+                  onClick={() => setActiveSection('add-routine')}
+                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                >
+                  Create First Routine
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      default:
+        return <div>Section not found</div>;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 flex">
+      {/* Left Column - 25% */}
+      <div className="w-1/4 bg-white shadow-lg min-h-screen">
+        {/* Profile Section */}
+        <div className="p-6 border-b border-gray-200">
+          <div className="text-center">
+            <div className="w-20 h-20 rounded-full bg-red-500 flex items-center justify-center mx-auto mb-4">
+              <span className="text-2xl text-white">👑</span>
+            </div>
+            <h3 className="font-bold text-lg">{user.name}</h3>
+            <p className="text-gray-600">Administrator</p>
+          </div>
+        </div>
+
+        {/* Navigation Menu */}
+        <div className="p-4">
+          <nav className="space-y-2">
+            <button
+              onClick={() => setActiveSection('dashboard')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'dashboard' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📊 Dashboard
+            </button>
+            <button
+              onClick={() => setActiveSection('notices')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'notices' || activeSection === 'add-notice' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📢 Notices
+            </button>
+            <button
+              onClick={() => setActiveSection('news')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'news' || activeSection === 'add-news' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📰 News
+            </button>
+            <button
+              onClick={() => setActiveSection('teachers')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              👨‍🏫 Teachers
+            </button>
+            <button
+              onClick={() => setActiveSection('students')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'students' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              👨‍🎓 Students
+            </button>
+            <button
+              onClick={() => setActiveSection('subjects')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'subjects' || activeSection === 'add-subject' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📚 Subjects
+            </button>
+            <button
+              onClick={() => setActiveSection('routines')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'routines' || activeSection === 'add-routine' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📅 Routines
+            </button>
+            <button
+              onClick={handleLogout}
+              className="w-full text-left px-4 py-3 rounded-lg transition duration-200 hover:bg-red-100 text-red-600"
+            >
+              🚪 Logout
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      {/* Right Column - 75% */}
+      <div className="w-3/4">
+        {/* Top Section */}
+        <div className="bg-white shadow-sm p-6 border-b border-gray-200">
+          <div className="flex justify-between items-center">
+            <h1 className="text-2xl font-bold text-gray-800">Admin Portal</h1>
+            <div className="text-right">
+              <p className="text-sm text-gray-600">Today's Date</p>
+              <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+              })}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Content Section */}
+        <div className="p-6">
+          {renderContent()}
+        </div>
+      </div>
+
+      {/* Add Teacher Modal */}
+      <AddTeacherModal
+        isOpen={isTeacherModalOpen}
+        onClose={() => setIsTeacherModalOpen(false)}
+        onTeacherAdded={(newTeacher) => {
+          setTeachers(prev => [...prev, newTeacher]);
+        }}
+      />
+
+      {/* Add Student Modal */}
+      <AddStudentModal
+        isOpen={isStudentModalOpen}
+        onClose={() => setIsStudentModalOpen(false)}
+        onStudentAdded={async (newStudent) => {
+          setStudents(prev => [...prev, newStudent]);
+          // Refresh the students list to ensure it's up to date
+          try {
+            const response = await axios.get('http://localhost:5000/api/students', {
+              headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+              }
+            });
+            setStudents(response.data);
+          } catch (err) {
+            console.error('Error refreshing students list:', err);
+          }
+        }}
+      />
+
+      {/* Edit Teacher Modal */}
+      <EditTeacherModal
+        isOpen={isEditTeacherModalOpen}
+        onClose={() => setIsEditTeacherModalOpen(false)}
+        teacher={selectedTeacher}
+        onTeacherUpdated={handleTeacherUpdated}
+      />
+
+      {/* Edit Student Modal */}
+      <EditStudentModal
+        isOpen={isEditStudentModalOpen}
+        onClose={() => setIsEditStudentModalOpen(false)}
+        student={selectedStudent}
+        onStudentUpdated={handleStudentUpdated}
+      />
+    </div>
+  );
+};
+
+export default AdminPortal;

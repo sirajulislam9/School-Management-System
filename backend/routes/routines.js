@@ -1,0 +1,245 @@
+const express = require('express');
+const auth = require('../middleware/auth');
+const Routine = require('../models/Routine');
+
+const router = express.Router();
+
+// GET /routines - Get all routines
+router.get('/', auth, async (req, res) => {
+  try {
+    const routines = await Routine.find()
+      .populate('subject', 'name')
+      .populate('teacher', 'name email');
+    res.json(routines);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /routines/by-class/:classLevel - Get routines for a specific class
+router.get('/by-class/:classLevel', auth, async (req, res) => {
+  try {
+    const routines = await Routine.find({ classLevel: req.params.classLevel })
+      .populate('subject', 'name')
+      .populate('teacher', 'name email');
+    res.json(routines);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /routines/by-class/:classLevel/day/:day - Get routines for a specific class and day
+router.get('/by-class/:classLevel/day/:day', auth, async (req, res) => {
+  try {
+    const routines = await Routine.find({
+      classLevel: req.params.classLevel,
+      dayOfWeek: req.params.day,
+      isActive: true
+    })
+      .populate('subject', 'name')
+      .populate('teacher', 'name email')
+      .sort({ period: 1 });
+    res.json(routines);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /routines/by-teacher/:teacherId - Get routines for a specific teacher
+router.get('/by-teacher/:teacherId', auth, async (req, res) => {
+  try {
+    const routines = await Routine.find({
+      teacher: req.params.teacherId,
+      isActive: true
+    })
+      .populate('subject', 'name')
+      .populate('teacher', 'name email')
+      .sort({ dayOfWeek: 1, period: 1 });
+    res.json(routines);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /routines/standard-schedule - Get standard schedule template
+router.get('/standard-schedule', auth, async (req, res) => {
+  try {
+    const schedule = Routine.generateStandardSchedule();
+    res.json(schedule);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /routines/check-conflicts - Check for scheduling conflicts
+router.post('/check-conflicts', auth, async (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+
+  const { class: classValue, dayOfWeek, period, startTime, endTime, subject, teacher, room, excludeId } = req.body;
+
+  try {
+    const conflictData = {
+      classLevel: classValue,
+      dayOfWeek,
+      period,
+      startTime,
+      endTime,
+      subject,
+      teacher,
+      room,
+      _id: excludeId
+    };
+
+    const conflicts = await Routine.checkConflicts(conflictData);
+
+    res.json({
+      hasConflicts: conflicts.length > 0,
+      conflicts: conflicts.map(c => ({
+        type: c.teacher.toString() === teacher ? 'Teacher conflict' :
+              c.room === room ? 'Room conflict' : 'Class period conflict',
+        routine: c
+      }))
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /routines - Create a new routine
+router.post('/', auth, async (req, res) => {
+  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  const { class: classValue, dayOfWeek, period, startTime, endTime, subject, teacher, room } = req.body;
+
+  try {
+    // Validate required fields
+    if (!classValue || !dayOfWeek || !period || !startTime || !endTime || !subject || !teacher || !room) {
+      return res.status(400).json({ error: 'All fields are required' });
+    }
+
+    // Validate class enum
+    const validClasses = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'SSC'];
+    if (!validClasses.includes(classValue)) {
+      return res.status(400).json({ error: `Invalid class value: ${classValue}` });
+    }
+
+    // Check for conflicts using static method
+    const routineData = {
+      classLevel: classValue,
+      dayOfWeek,
+      period,
+      startTime,
+      endTime,
+      subject,
+      teacher,
+      room
+    };
+
+    const conflicts = await Routine.checkConflicts(routineData);
+    if (conflicts.length > 0) {
+      return res.status(400).json({
+        error: 'Schedule conflict detected',
+        conflicts: conflicts.map(c => ({
+          type: c.teacher.toString() === teacher ? 'Teacher conflict' :
+                c.room === room ? 'Room conflict' : 'Class period conflict',
+          details: `${c.dayOfWeek} at ${c.startTime} - ${c.endTime}`
+        }))
+      });
+    }
+
+    // Create and save the routine
+    console.log('Creating routine with data:', routineData);
+    const newRoutine = new Routine(routineData);
+    console.log('New routine object:', newRoutine);
+    await newRoutine.save();
+
+    const populatedRoutine = await Routine.findById(newRoutine._id)
+      .populate('subject', 'name')
+      .populate('teacher', 'name email');
+
+    res.status(201).json(populatedRoutine);
+  } catch (err) {
+    console.error('Routine creation error:', err);
+    console.error('Error details:', err.errors);
+    res.status(400).json({
+      error: err.message,
+      details: err.errors
+    });
+  }
+});
+
+// PUT /routines/:id - Update a routine
+router.put('/:id', auth, async (req, res) => {
+  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  const { class: classValue, dayOfWeek, period, startTime, endTime, subject, teacher, room, isActive } = req.body;
+
+  try {
+    const routine = await Routine.findById(req.params.id);
+    if (!routine) return res.status(404).json({ error: 'Routine not found' });
+    if (req.user.role === 'teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
+
+    // Check for conflicts if any scheduling details changed
+    if (classValue || dayOfWeek || period || startTime || endTime || teacher || room) {
+      const conflictData = {
+        classLevel: classValue || routine.classLevel,
+        dayOfWeek: dayOfWeek || routine.dayOfWeek,
+        period: period || routine.period,
+        startTime: startTime || routine.startTime,
+        endTime: endTime || routine.endTime,
+        subject: subject || routine.subject,
+        teacher: teacher || routine.teacher,
+        room: room || routine.room,
+        _id: routine._id
+      };
+
+      const conflicts = await Routine.checkConflicts(conflictData);
+      if (conflicts.length > 0) {
+        return res.status(400).json({
+          error: 'Schedule conflict detected',
+          conflicts: conflicts.map(c => ({
+            type: c.teacher.toString() === (teacher || routine.teacher.toString()) ? 'Teacher conflict' :
+                  c.room === (room || routine.room) ? 'Room conflict' : 'Class period conflict',
+            details: `${c.dayOfWeek} at ${c.startTime} - ${c.endTime}`
+          }))
+        });
+      }
+    }
+
+    // Update fields
+    if (classValue) routine.classLevel = classValue;
+    if (dayOfWeek) routine.dayOfWeek = dayOfWeek;
+    if (period) routine.period = period;
+    if (startTime) routine.startTime = startTime;
+    if (endTime) routine.endTime = endTime;
+    if (subject) routine.subject = subject;
+    if (teacher) routine.teacher = teacher;
+    if (room) routine.room = room;
+    if (isActive !== undefined) routine.isActive = isActive;
+
+    await routine.save();
+
+    const populatedRoutine = await Routine.findById(routine._id)
+      .populate('subject', 'name')
+      .populate('teacher', 'name email');
+
+    res.json(populatedRoutine);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// DELETE /routines/:id - Delete a routine
+router.delete('/:id', auth, async (req, res) => {
+  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  try {
+    const routine = await Routine.findById(req.params.id);
+    if (!routine) return res.status(404).json({ error: 'Routine not found' });
+    if (req.user.role === 'teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
+
+    await routine.remove();
+    res.json({ message: 'Routine deleted' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

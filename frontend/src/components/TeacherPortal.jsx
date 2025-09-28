@@ -7,6 +7,7 @@ import EditClassModal from './EditClassModal';
 import AddAssignmentModal from './AddAssignmentModal';
 import EditAssignmentModal from './EditAssignmentModal';
 import Settings from './Settings';
+import Messages from './Messages';
 
 const TeacherPortal = () => {
   const { user, logout, profileImage } = useContext(AuthContext);
@@ -44,7 +45,7 @@ const TeacherPortal = () => {
       }
     };
     fetchData();
-  }, []);
+  }, [user._id]);
 
   const handleClassAdded = (newClass) => {
     setClasses(prev => [...prev, newClass]);
@@ -330,6 +331,8 @@ const TeacherPortal = () => {
             </div>
           </div>
         );
+      case 'messages':
+        return <Messages userRole="teacher" userId={user._id} />;
       case 'settings':
         return <Settings />;
       default:
@@ -390,6 +393,14 @@ const TeacherPortal = () => {
               }`}
             >
               📋 Attendance
+            </button>
+            <button
+              onClick={() => setActiveSection('messages')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'messages' ? 'bg-blue-100 text-blue-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              💬 Messages
             </button>
             <button
               onClick={() => setActiveSection('settings')}

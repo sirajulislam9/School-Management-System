@@ -358,4 +358,132 @@ router.get('/photo/:filename', (req, res) => {
   }
 });
 
+// Get messages for teacher
+router.get('/:id/messages', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    // If not admin, ensure teacher can only access their own messages
+    if (req.user.role === 'teacher' && req.params.id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const Message = require('../models/Message');
+    const messages = await Message.find({
+      $or: [
+        { sender: req.params.id },
+        { receiver: req.params.id }
+      ]
+    })
+    .populate('sender', 'name role')
+    .populate('receiver', 'name role')
+    .sort({ createdAt: -1 });
+
+    res.json(messages);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Send message from teacher
+router.post('/:id/messages', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    // If not admin, ensure teacher can only send from their own account
+    if (req.user.role === 'teacher' && req.params.id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { receiver, subject, content, messageType } = req.body;
+    const Message = require('../models/Message');
+
+    const message = new Message({
+      sender: req.params.id,
+      receiver,
+      subject,
+      content,
+      messageType: messageType || 'general'
+    });
+
+    await message.save();
+    await message.populate('sender', 'name role');
+    await message.populate('receiver', 'name role');
+
+    res.status(201).json(message);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Mark message as read
+router.put('/:teacherId/messages/:messageId/read', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    // If not admin, ensure teacher can only access their own messages
+    if (req.user.role === 'teacher' && req.params.teacherId !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const Message = require('../models/Message');
+    const message = await Message.findById(req.params.messageId);
+
+    if (!message) {
+      return res.status(404).json({ error: 'Message not found' });
+    }
+
+    // Ensure the message belongs to this teacher
+    if (message.sender.toString() !== req.params.teacherId && message.receiver.toString() !== req.params.teacherId) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    message.isRead = true;
+    message.readAt = new Date();
+    await message.save();
+
+    res.json(message);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get parents of students in teacher's classes
+router.get('/:id/parents', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    // If not admin, ensure teacher can only access their own parents
+    if (req.user.role === 'teacher' && req.params.id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const Class = require('../models/Class');
+    const Parent = require('../models/Parent');
+
+    // Get all classes taught by this teacher
+    const classes = await Class.find({ teacher: req.params.id }).populate('students');
+
+    // Get all unique student IDs
+    const studentIds = [...new Set(classes.flatMap(cls => cls.students.map(s => s._id)))];
+
+    // Get parents of these students
+    const parents = await Parent.find({ children: { $in: studentIds } })
+      .populate('user', 'name email')
+      .populate('children', 'name email');
+
+    res.json(parents);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

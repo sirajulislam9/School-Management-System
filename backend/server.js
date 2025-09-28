@@ -24,6 +24,7 @@ app.use('/api/teachers', require('./routes/teachers'));
 app.use('/api/students', require('./routes/students'));
 app.use('/api/subjects', require('./routes/subjects'));
 app.use('/api/routines', require('./routes/routines'));
+app.use('/api/parents', require('./routes/parents'));
 
 app.get('/', (req, res) => res.send('API running'));
 

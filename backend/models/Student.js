@@ -43,6 +43,21 @@ const studentSchema = new mongoose.Schema({
   parentContact: {
     type: String
   },
+  parents: [{
+    parent: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    relationship: {
+      type: String,
+      enum: ['father', 'mother', 'guardian', 'other'],
+      default: 'guardian'
+    },
+    isPrimary: {
+      type: Boolean,
+      default: false
+    }
+  }],
   email: {
     type: String
   },

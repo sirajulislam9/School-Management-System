@@ -7,6 +7,8 @@ import AddTeacherModal from './AddTeacherModal';
 import AddStudentModal from './AddStudentModal';
 import EditTeacherModal from './EditTeacherModal';
 import EditStudentModal from './EditStudentModal';
+import AddParentModal from './AddParentModal';
+import EditParentModal from './EditParentModal';
 
 const AdminPortal = () => {
   const { user, logout } = useContext(AuthContext);
@@ -28,6 +30,10 @@ const AdminPortal = () => {
   const [isEditStudentModalOpen, setIsEditStudentModalOpen] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [parents, setParents] = useState([]);
+  const [isParentModalOpen, setIsParentModalOpen] = useState(false);
+  const [isEditParentModalOpen, setIsEditParentModalOpen] = useState(false);
+  const [selectedParent, setSelectedParent] = useState(null);
   const [subjects, setSubjects] = useState([]);
   const [subjectForm, setSubjectForm] = useState({
     name: '',
@@ -125,7 +131,7 @@ const AdminPortal = () => {
 
     const fetchData = async () => {
       try {
-        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes] = await Promise.all([
+        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes, parentsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/notices'),
           axios.get('http://localhost:5000/api/news/admin', {
             headers: {
@@ -156,6 +162,11 @@ const AdminPortal = () => {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
             }
+          }),
+          axios.get('http://localhost:5000/api/parents', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
           })
         ]);
         setNotices(noticesRes.data);
@@ -165,6 +176,7 @@ const AdminPortal = () => {
         setSubjects(subjectsRes.data);
         setRoutines(routinesRes.data);
         setClasses(classesRes.data);
+        setParents(parentsRes.data);
       } catch (err) {
         console.error('AdminPortal fetch error:', err);
         setError('Failed to load data');
@@ -232,6 +244,22 @@ const AdminPortal = () => {
     } catch (error) {
       console.error('Error updating student status:', error);
       alert('Failed to update student status. Please try again.');
+    }
+  };
+
+  const handleParentDelete = async (parentId) => {
+    try {
+      await axios.delete(`http://localhost:5000/api/parents/${parentId}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      setParents(prev => prev.filter(parent => parent._id !== parentId));
+      alert('Parent deleted successfully!');
+    } catch (error) {
+      console.error('Error deleting parent:', error);
+      alert('Failed to delete parent. Please try again.');
     }
   };
 
@@ -1774,6 +1802,98 @@ const AdminPortal = () => {
             )}
           </div>
         );
+      case 'parents':
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Parents</h2>
+              <button
+                onClick={() => setIsParentModalOpen(true)}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              >
+                + Add Parent
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {parents.map((parent) => (
+                <div key={parent._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex flex-col h-full">
+                    <div className="flex-1">
+                      {/* Profile Photo */}
+                      <div className="h-32 bg-gradient-to-br from-green-100 to-green-200 rounded-lg flex items-center justify-center mb-4">
+                        <div className="text-4xl text-green-400">👨‍👩‍👧‍👦</div>
+                      </div>
+
+                      <h3 className="font-bold text-lg mb-2">{parent.name}</h3>
+                      <div className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mb-2 inline-block">
+                        PA-{parent._id?.slice(-4).toUpperCase()}
+                      </div>
+                      <p className="text-gray-600 text-sm mb-2">
+                        {parent.relationship} • {parent.occupation}
+                      </p>
+
+                      <div className="text-sm text-gray-600">
+                        <p>📧 {parent.email}</p>
+                        <p>📞 {parent.phone}</p>
+                        <p>🏠 {parent.address}</p>
+                        <p>👶 {parent.children?.length || 0} children</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                      <div className="text-xs text-gray-500">
+                        Joined: {new Date(parent.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => {
+                            setSelectedParent(parent);
+                            setIsEditParentModalOpen(true);
+                          }}
+                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          title="Edit Parent"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            const confirmDeactivate = window.confirm(
+                              `Are you sure you want to delete ${parent.name}?`
+                            );
+                            if (confirmDeactivate) {
+                              handleParentDelete(parent._id);
+                            }
+                          }}
+                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                          title="Delete Parent"
+                        >
+                          🗑️ Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {parents.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">👨‍👩‍👧‍👦</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Parents Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Add your first parent to get started with parent management.
+                </p>
+                <button
+                  onClick={() => setIsParentModalOpen(true)}
+                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                >
+                  Add First Parent
+                </button>
+              </div>
+            )}
+          </div>
+        );
       case 'students': {
         const filteredStudents = students.filter(student => {
           if (studentClassFilter && student.class.toString() !== studentClassFilter) return false;
@@ -1804,18 +1924,9 @@ const AdminPortal = () => {
                     className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
                   >
                     <option value="">All Classes</option>
-                    <option value="1">Class 1</option>
-                    <option value="2">Class 2</option>
-                    <option value="3">Class 3</option>
-                    <option value="4">Class 4</option>
-                    <option value="5">Class 5</option>
-                    <option value="6">Class 6</option>
-                    <option value="7">Class 7</option>
-                    <option value="8">Class 8</option>
-                    <option value="9">Class 9</option>
-                    <option value="10">Class 10</option>
-                    <option value="HSC1">H.S.C (1st Year)</option>
-                    <option value="HSC2">H.S.C (2nd Year)</option>
+                    {classes.map(cls => (
+                      <option key={cls._id} value={cls.level}>{cls.name}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -2646,6 +2757,14 @@ const AdminPortal = () => {
               👨‍🎓 Students
             </button>
             <button
+              onClick={() => setActiveSection('parents')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'parents' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              👨‍👩‍👧‍👦 Parents
+            </button>
+            <button
               onClick={() => setActiveSection('subjects')}
               className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
                 activeSection === 'subjects' || activeSection === 'add-subject' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
@@ -2738,6 +2857,27 @@ const AdminPortal = () => {
         onClose={() => setIsEditStudentModalOpen(false)}
         student={selectedStudent}
         onStudentUpdated={handleStudentUpdated}
+      />
+
+      {/* Add Parent Modal */}
+      <AddParentModal
+        isOpen={isParentModalOpen}
+        onClose={() => setIsParentModalOpen(false)}
+        onParentAdded={(newParent) => {
+          setParents(prev => [...prev, newParent]);
+        }}
+      />
+
+      {/* Edit Parent Modal */}
+      <EditParentModal
+        isOpen={isEditParentModalOpen}
+        onClose={() => setIsEditParentModalOpen(false)}
+        parent={selectedParent}
+        onParentUpdated={(updatedParent) => {
+          setParents(prev => prev.map(parent =>
+            parent._id === updatedParent._id ? updatedParent : parent
+          ));
+        }}
       />
     </div>
   );

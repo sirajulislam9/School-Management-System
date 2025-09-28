@@ -3,6 +3,8 @@ import Layout from './components/Layout';
 import Dashboard from './components/Dashboard';
 import TeacherPortal from './components/TeacherPortal';
 import StudentPortal from './components/StudentPortal';
+import ParentPortal from './components/ParentPortal';
+import ParentLogin from './components/ParentLogin';
 import Teachers from './components/Teachers';
 import AdminPortal from './components/AdminPortal';
 import AdminLogin from './components/AdminLogin';
@@ -26,6 +28,8 @@ function App() {
           <Route path="/teacher" element={<TeacherPortal />} />
           <Route path="/teacher/classes" element={<ClassesManagement />} />
           <Route path="/student" element={<StudentPortal />} />
+          <Route path="/parent/login" element={<ParentLogin />} />
+          <Route path="/parent/dashboard" element={<ParentPortal />} />
           <Route path="/admin" element={<AdminPortal />} />
           <Route path="/admin-login" element={<AdminLogin />} />
           <Route path="/login" element={<Login />} />

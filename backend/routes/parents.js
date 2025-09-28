@@ -1,0 +1,605 @@
+const express = require('express');
+const auth = require('../middleware/auth');
+const Parent = require('../models/Parent');
+const Student = require('../models/Student');
+const User = require('../models/User');
+const Attendance = require('../models/Attendance');
+const Grade = require('../models/Grade');
+const Assignment = require('../models/Assignment');
+const Fee = require('../models/Fee');
+const Message = require('../models/Message');
+const multer = require('multer');
+const path = require('path');
+
+const router = express.Router();
+
+// Configure multer for file uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, 'backend/uploads/');
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, 'parent-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /jpeg|jpg|png|gif|webp/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype);
+
+    if (mimetype && extname) {
+      return cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed!'));
+    }
+  }
+});
+
+// Get all parents (Admin only)
+router.get('/', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parents = await Parent.find({})
+      .populate('user', 'name email')
+      .populate('children', 'name email')
+      .sort({ createdAt: -1 });
+
+    res.json(parents);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Create new parent (Admin only)
+router.post('/', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { name, email, password, phone, address, occupation, relationship, children } = req.body;
+
+    // Check if user already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ error: 'User with this email already exists' });
+    }
+
+    // Create user account
+    const hashedPassword = require('bcryptjs').hashSync(password, 10);
+    const user = new User({
+      name,
+      email,
+      password: hashedPassword,
+      role: 'parent'
+    });
+
+    await user.save();
+
+    // Create parent profile
+    const parent = new Parent({
+      user: user._id,
+      name,
+      email,
+      phone,
+      address,
+      occupation,
+      relationship,
+      children: children || []
+    });
+
+    await parent.save();
+
+    const populatedParent = await Parent.findById(parent._id)
+      .populate('user', 'name email')
+      .populate('children', 'name email');
+
+    res.status(201).json(populatedParent);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Update parent (Admin only)
+router.put('/:id', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { name, email, phone, address, occupation, relationship, children } = req.body;
+
+    const parent = await Parent.findById(req.params.id);
+    if (!parent) {
+      return res.status(404).json({ error: 'Parent not found' });
+    }
+
+    // Update user info if name or email changed
+    if (name || email) {
+      const updateUserData = {};
+      if (name) updateUserData.name = name;
+      if (email) updateUserData.email = email;
+      await User.findByIdAndUpdate(parent.user, updateUserData);
+    }
+
+    // Update parent profile
+    const updateData = {};
+    if (phone !== undefined) updateData.phone = phone;
+    if (address !== undefined) updateData.address = address;
+    if (occupation !== undefined) updateData.occupation = occupation;
+    if (relationship !== undefined) updateData.relationship = relationship;
+    if (children !== undefined) updateData.children = children;
+
+    const updatedParent = await Parent.findByIdAndUpdate(
+      req.params.id,
+      updateData,
+      { new: true }
+    )
+      .populate('user', 'name email')
+      .populate('children', 'name email');
+
+    res.json(updatedParent);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Delete parent (Admin only)
+router.delete('/:id', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findById(req.params.id);
+    if (!parent) {
+      return res.status(404).json({ error: 'Parent not found' });
+    }
+
+    // Delete user account
+    await User.findByIdAndDelete(parent.user);
+    // Delete parent profile
+    await Parent.findByIdAndDelete(req.params.id);
+
+    res.json({ message: 'Parent deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get parent profile
+router.get('/profile', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id })
+      .populate('children', 'name email')
+      .populate('user', 'name email');
+
+    if (!parent) {
+      return res.status(404).json({ error: 'Parent profile not found' });
+    }
+
+    res.json(parent);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update parent profile
+router.put('/profile', auth, upload.single('profilePhoto'), async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent) {
+      return res.status(404).json({ error: 'Parent profile not found' });
+    }
+
+    const { name, phone, address, occupation, relationship, emergencyContact } = req.body;
+
+    // Update user basic info
+    if (name) {
+      await User.findByIdAndUpdate(req.user.id, { name });
+    }
+
+    // Update parent profile
+    const updateData = {};
+    if (phone !== undefined) updateData.phone = phone;
+    if (address !== undefined) updateData.address = address;
+    if (occupation !== undefined) updateData.occupation = occupation;
+    if (relationship !== undefined) updateData.relationship = relationship;
+
+    if (emergencyContact) {
+      updateData.emergencyContact = JSON.parse(emergencyContact);
+    }
+
+    if (req.file) {
+      updateData.profilePhoto = {
+        filename: req.file.filename,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        uploadedAt: new Date()
+      };
+    }
+
+    const updatedParent = await Parent.findByIdAndUpdate(
+      parent._id,
+      updateData,
+      { new: true }
+    ).populate('children', 'name email');
+
+    res.json(updatedParent);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get children information
+router.get('/children', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.length) {
+      return res.json([]);
+    }
+
+    const children = await Student.find({ user: { $in: parent.children } })
+      .populate('user', 'name email')
+      .select('studentId name class section rollNumber dateOfBirth profilePhoto');
+
+    res.json(children);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get child's attendance
+router.get('/children/:studentId/attendance', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.includes(req.params.studentId)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { month, year } = req.query;
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month, 0);
+
+    const attendance = await Attendance.find({
+      student: req.params.studentId,
+      date: { $gte: startDate, $lte: endDate }
+    }).sort({ date: 1 });
+
+    res.json(attendance);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get child's grades
+router.get('/children/:studentId/grades', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.includes(req.params.studentId)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const grades = await Grade.find({
+      student: req.params.studentId,
+      isPublished: true
+    })
+    .populate('subject', 'name type')
+    .populate('teacher', 'name')
+    .sort({ examDate: -1 });
+
+    res.json(grades);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get child's assignments
+router.get('/children/:studentId/assignments', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.includes(req.params.studentId)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const student = await Student.findOne({ user: req.params.studentId });
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const assignments = await Assignment.find({
+      class: student.class,
+      $or: [
+        { subject: { $in: student.subjects.map(s => s.subject) } },
+        { assignedTo: req.params.studentId }
+      ]
+    })
+    .populate('subject', 'name type')
+    .populate('teacher', 'name')
+    .sort({ dueDate: 1 });
+
+    res.json(assignments);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get child's fees
+router.get('/children/:studentId/fees', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.includes(req.params.studentId)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const fees = await Fee.find({ student: req.params.studentId })
+      .populate('class', 'name')
+      .sort({ dueDate: 1 });
+
+    res.json(fees);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Pay fee online
+router.post('/fees/:feeId/pay', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const fee = await Fee.findById(req.params.feeId);
+    if (!fee) {
+      return res.status(404).json({ error: 'Fee not found' });
+    }
+
+    // Check if parent has access to this student's fee
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.includes(fee.student.toString())) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    if (fee.status === 'paid') {
+      return res.status(400).json({ error: 'Fee already paid' });
+    }
+
+    // In a real application, integrate with payment gateway
+    // For now, simulate payment
+    fee.status = 'paid';
+    fee.paymentDate = new Date();
+    fee.paymentMethod = 'online';
+    fee.transactionId = 'TXN_' + Date.now();
+
+    await fee.save();
+
+    res.json({ message: 'Payment successful', fee });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get messages for parent
+router.get('/messages', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const messages = await Message.find({
+      $or: [
+        { sender: req.user.id },
+        { receiver: req.user.id }
+      ]
+    })
+    .populate('sender', 'name role')
+    .populate('receiver', 'name role')
+    .sort({ createdAt: -1 });
+
+    res.json(messages);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Send message
+router.post('/messages', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { receiver, subject, content, messageType } = req.body;
+
+    const message = new Message({
+      sender: req.user.id,
+      receiver,
+      subject,
+      content,
+      messageType: messageType || 'general'
+    });
+
+    await message.save();
+    await message.populate('sender', 'name role');
+    await message.populate('receiver', 'name role');
+
+    res.status(201).json(message);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get news/notices relevant to parent's children
+router.get('/news-notices', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.length) {
+      return res.json({ news: [], notices: [] });
+    }
+
+    // Get children's classes
+    const children = await Student.find({ user: { $in: parent.children } });
+    const childClasses = [...new Set(children.map(c => c.class))];
+
+    // Get news and notices for these classes
+    const News = require('../models/News');
+    const Notice = require('../models/Notice');
+
+    const news = await News.find({
+      $or: [
+        { type: 'general' },
+        { class: { $in: childClasses } }
+      ],
+      published: true
+    }).sort({ createdAt: -1 }).limit(10);
+
+    const notices = await Notice.find({
+      $or: [
+        { type: 'general' },
+        { type: { $in: childClasses } }
+      ],
+      published: true
+    }).sort({ createdAt: -1 }).limit(10);
+
+    res.json({ news, notices });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get notifications for parent
+router.get('/notifications', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const Notification = require('../models/Notification');
+    const notifications = await Notification.find({
+      recipient: req.user.id
+    })
+    .sort({ createdAt: -1 })
+    .limit(50); // Limit to last 50 notifications
+
+    res.json(notifications);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Mark notification as read
+router.put('/notifications/:id/read', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const Notification = require('../models/Notification');
+    const notification = await Notification.findById(req.params.id);
+
+    if (!notification) {
+      return res.status(404).json({ error: 'Notification not found' });
+    }
+
+    if (notification.recipient.toString() !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    notification.isRead = true;
+    notification.readAt = new Date();
+    await notification.save();
+
+    res.json(notification);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get unread notification count
+router.get('/notifications/unread-count', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const Notification = require('../models/Notification');
+    const count = await Notification.countDocuments({
+      recipient: req.user.id,
+      isRead: false
+    });
+
+    res.json({ count });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Create notification (Admin/Teacher only - for sending to parents)
+router.post('/notifications', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'teacher') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const { recipients, title, message, type, priority, expiresAt } = req.body;
+    const Notification = require('../models/Notification');
+
+    const notifications = recipients.map(recipientId => ({
+      recipient: recipientId,
+      title,
+      message,
+      type: type || 'general',
+      priority: priority || 'medium',
+      expiresAt: expiresAt ? new Date(expiresAt) : undefined
+    }));
+
+    const createdNotifications = await Notification.insertMany(notifications);
+
+    res.status(201).json(createdNotifications);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+module.exports = router;

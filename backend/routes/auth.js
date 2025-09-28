@@ -44,6 +44,10 @@ router.post('/login', async (req, res) => {
         user = await User.findById(teacher.user);
         console.log('User found by teacher ID:', user ? user._id : 'not found'); // Debug log
       }
+    } else if (req.body.role === 'parent') {
+      // Parent login - find by email only
+      user = await User.findOne({ email, role: 'parent' });
+      console.log('Parent login - user found:', user ? user._id : 'not found'); // Debug log
     } else {
       // Otherwise, find by email
       user = await User.findOne({ email });
@@ -79,6 +83,13 @@ router.post('/login', async (req, res) => {
       const teacher = await Teacher.findOne({ user: user._id });
       if (teacher) {
         responseData.user.teacherId = teacher.teacherId;
+      }
+    } else if (user.role === 'parent') {
+      const Parent = require('../models/Parent');
+      const parent = await Parent.findOne({ user: user._id });
+      if (parent) {
+        responseData.user.parentId = parent._id;
+        responseData.user.children = parent.children;
       }
     }
 

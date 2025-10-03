@@ -48,7 +48,10 @@ const StudentPortal = () => {
   // Fetch student data
   const fetchStudentData = useCallback(async () => {
     try {
-      const response = await axios.get(`http://localhost:5000/api/students/student/${user.studentId}`);
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`http://localhost:5000/api/students/student/${user.studentId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       return response.data;
     } catch (err) {
       console.error('Failed to fetch student data:', err);
@@ -59,8 +62,11 @@ const StudentPortal = () => {
   // Fetch subjects for student's class
   const fetchSubjects = useCallback(async (classLevel) => {
     try {
+      const token = localStorage.getItem('token');
       const mappedLevel = mapClassLevel(classLevel);
-      const response = await axios.get(`http://localhost:5000/api/subjects/class/${mappedLevel}`);
+      const response = await axios.get(`http://localhost:5000/api/subjects/class/${mappedLevel}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setSubjects(response.data);
     } catch (err) {
       console.error('Failed to fetch subjects:', err);
@@ -68,9 +74,12 @@ const StudentPortal = () => {
   }, [mapClassLevel]);
 
   // Fetch routines for student's class
-  const fetchRoutines = useCallback(async (classId) => {
+  const fetchRoutines = useCallback(async (classLevel) => {
     try {
-      const response = await axios.get(`http://localhost:5000/api/routines/by-class/${classId}`);
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`http://localhost:5000/api/routines/by-class/${classLevel}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setRoutines(response.data);
     } catch (err) {
       console.error('Failed to fetch routines:', err);
@@ -110,11 +119,13 @@ const StudentPortal = () => {
 
   useEffect(() => {
     const fetchData = async () => {
+      const token = localStorage.getItem('token');
+      const headers = { Authorization: `Bearer ${token}` };
       try {
         const [classesRes, assignmentsRes, noticesRes] = await Promise.all([
-          axios.get('http://localhost:5000/api/classes'),
-          axios.get('http://localhost:5000/api/assignments'),
-          axios.get('http://localhost:5000/api/notices')
+          axios.get('http://localhost:5000/api/classes', { headers }),
+          axios.get('http://localhost:5000/api/assignments', { headers }),
+          axios.get('http://localhost:5000/api/notices', { headers })
         ]);
         const classesData = classesRes.data;
         setClasses(classesData);
@@ -126,11 +137,8 @@ const StudentPortal = () => {
           const student = await fetchStudentData();
           if (student) {
             await fetchSubjects(student.class);
-            // Fetch routines for student's class
-            const studentClass = classesData.find(cls => cls.level === mapClassLevel(student.class));
-            if (studentClass) {
-              await fetchRoutines(studentClass._id);
-            }
+            // Fetch routines for student's class level
+            await fetchRoutines(mapClassLevel(student.class));
           }
         }
       } catch (err) {
@@ -221,26 +229,6 @@ const StudentPortal = () => {
               </div>
             </div>
 
-            <div className="bg-purple-100 p-6 rounded-lg shadow">
-              <h2 className="text-xl font-bold text-gray-800 mb-4">Learning Resources</h2>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <div className="bg-white p-4 rounded-lg text-center hover:shadow-md transition duration-200">
-                  <div className="text-3xl mb-2">📚</div>
-                  <h4 className="font-semibold">Study Notes</h4>
-                  <p className="text-sm text-gray-600">Download class notes</p>
-                </div>
-                <div className="bg-white p-4 rounded-lg text-center hover:shadow-md transition duration-200">
-                  <div className="text-3xl mb-2">🎥</div>
-                  <h4 className="font-semibold">Video Lectures</h4>
-                  <p className="text-sm text-gray-600">Watch recorded classes</p>
-                </div>
-                <div className="bg-white p-4 rounded-lg text-center hover:shadow-md transition duration-200">
-                  <div className="text-3xl mb-2">📄</div>
-                  <h4 className="font-semibold">Past Papers</h4>
-                  <p className="text-sm text-gray-600">Practice exams</p>
-                </div>
-              </div>
-            </div>
           </div>
         );
       case 'assignments':
@@ -282,72 +270,6 @@ const StudentPortal = () => {
                     <span className="text-sm bg-green-100 text-green-800 px-2 py-1 rounded">Completed</span>
                   </div>
                 ))}
-              </div>
-            </div>
-          </div>
-        );
-      case 'exams':
-        return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">Exam Schedule</h2>
-            <div className="space-y-4">
-              <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="font-bold text-lg mb-2">Mathematics Final Exam</h3>
-                <p className="text-gray-600 mb-2">Date: December 15, 2024</p>
-                <div className="bg-red-100 p-3 rounded">
-                  <p className="text-red-800 font-semibold">⏰ 5 days remaining</p>
-                </div>
-              </div>
-
-              <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="font-bold text-lg mb-2">Science Mid-term</h3>
-                <p className="text-gray-600 mb-2">Date: December 20, 2024</p>
-                <div className="bg-yellow-100 p-3 rounded">
-                  <p className="text-yellow-800 font-semibold">⏰ 10 days remaining</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      case 'resources':
-        return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">Learning Resources</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="font-bold text-lg mb-4">📚 Study Materials</h3>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
-                    <span>Mathematics Notes - Chapter 5</span>
-                    <button className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600">
-                      Download
-                    </button>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
-                    <span>Science Lab Report Template</span>
-                    <button className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600">
-                      Download
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="font-bold text-lg mb-4">🎥 Video Lectures</h3>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
-                    <span>Algebra Fundamentals</span>
-                    <button className="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600">
-                      Watch
-                    </button>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
-                    <span>Chemistry Reactions</span>
-                    <button className="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600">
-                      Watch
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -440,7 +362,7 @@ const StudentPortal = () => {
             <div className="space-y-4">
               {routines
                 .filter(r => r.dayOfWeek === selectedDay)
-                .sort((a, b) => a.timeSlots[0].startTime.localeCompare(b.timeSlots[0].startTime))
+                .sort((a, b) => a.startTime.localeCompare(b.startTime))
                 .map(routine => (
                   <div key={routine._id} className="bg-white p-4 rounded-lg shadow">
                     <div className="flex justify-between items-center">
@@ -450,9 +372,7 @@ const StudentPortal = () => {
                         <p className="text-gray-600">Room: {routine.room}</p>
                       </div>
                       <div className="text-right">
-                        {routine.timeSlots.map((slot, idx) => (
-                          <p key={idx} className="font-semibold text-lg">{slot.startTime} - {slot.endTime}</p>
-                        ))}
+                        <p className="font-semibold text-lg">{routine.startTime} - {routine.endTime}</p>
                       </div>
                     </div>
                   </div>
@@ -505,6 +425,7 @@ const StudentPortal = () => {
             </div>
             <h3 className="font-bold text-lg">{user.name}</h3>
             <p className="text-gray-600">Student</p>
+            <p className="text-sm text-gray-500">Class: {user.class} | Roll: {user.rollNumber}</p>
           </div>
         </div>
 
@@ -526,22 +447,6 @@ const StudentPortal = () => {
               }`}
             >
               📝 Assignments
-            </button>
-            <button
-              onClick={() => setActiveSection('exams')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
-                activeSection === 'exams' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📋 Exams
-            </button>
-            <button
-              onClick={() => setActiveSection('resources')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
-                activeSection === 'resources' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📚 Resources
             </button>
             <button
               onClick={() => setActiveSection('subjects')}

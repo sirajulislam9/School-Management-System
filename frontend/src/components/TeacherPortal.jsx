@@ -422,22 +422,6 @@ const TeacherPortal = () => {
 
       {/* Right Column - 75% */}
       <div className="w-3/4">
-        {/* Top Section */}
-        <div className="bg-white shadow-sm p-6 border-b border-gray-200">
-          <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-bold text-gray-800">Welcome, {user.name}!</h1>
-            <div className="text-right">
-              <p className="text-sm text-gray-600">Today's Date</p>
-              <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}</p>
-            </div>
-          </div>
-        </div>
-
         {/* Content Section */}
         <div className="p-6">
           {renderContent()}

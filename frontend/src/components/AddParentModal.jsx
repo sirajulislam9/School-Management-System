@@ -10,25 +10,69 @@ const AddParentModal = ({ isOpen, onClose, onParentAdded }) => {
     address: '',
     occupation: '',
     relationship: 'father',
-    children: []
+    studentClass: '',
+    studentName: ''
   });
+  const [classes, setClasses] = useState([]);
   const [students, setStudents] = useState([]);
+  const [filteredStudents, setFilteredStudents] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
-      fetchStudents();
+      fetchData();
     }
   }, [isOpen]);
 
-  const fetchStudents = async () => {
+  useEffect(() => {
+    // Filter students when class changes
+    if (formData.studentClass) {
+      // Map class level to student class value
+      const classLevelToStudentClass = {
+        'I': '1',
+        'II': '2',
+        'III': '3',
+        'IV': '4',
+        'V': '5',
+        'VI': '6',
+        'VII': '7',
+        'VIII': '8',
+        'IX': '9',
+        'X': '10',
+        'HSC': 'HSC1' // Assuming HSC maps to HSC1, you might need to adjust this
+      };
+
+      const studentClassValue = classLevelToStudentClass[formData.studentClass] || formData.studentClass;
+      const filtered = students.filter(student => student.class === studentClassValue);
+      setFilteredStudents(filtered);
+
+      // Clear student selection if not in filtered list
+      if (formData.studentName) {
+        const selectedStudent = filtered.find(student => student.user._id === formData.studentName);
+        if (!selectedStudent) {
+          setFormData(prev => ({ ...prev, studentName: '' }));
+        }
+      }
+    } else {
+      setFilteredStudents([]);
+      setFormData(prev => ({ ...prev, studentName: '' }));
+    }
+  }, [formData.studentClass, students]);
+
+  const fetchData = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/students', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      setStudents(response.data);
+      const [studentsResponse, classesResponse] = await Promise.all([
+        axios.get('http://localhost:5000/api/students', {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        }),
+        axios.get('http://localhost:5000/api/classes', {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        })
+      ]);
+      setStudents(studentsResponse.data);
+      setClasses(classesResponse.data);
     } catch (error) {
-      console.error('Error fetching students:', error);
+      console.error('Error fetching data:', error);
     }
   };
 
@@ -37,7 +81,16 @@ const AddParentModal = ({ isOpen, onClose, onParentAdded }) => {
     setLoading(true);
 
     try {
-      const response = await axios.post('http://localhost:5000/api/parents', formData, {
+      // Prepare data for submission - convert single student to array
+      const submitData = {
+        ...formData,
+        children: formData.studentName ? [formData.studentName] : []
+      };
+      // Remove the individual fields
+      delete submitData.studentClass;
+      delete submitData.studentName;
+
+      const response = await axios.post('http://localhost:5000/api/parents', submitData, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
 
@@ -51,7 +104,8 @@ const AddParentModal = ({ isOpen, onClose, onParentAdded }) => {
         address: '',
         occupation: '',
         relationship: 'father',
-        children: []
+        studentClass: '',
+        studentName: ''
       });
       alert('Parent created successfully!');
     } catch (error) {
@@ -62,14 +116,6 @@ const AddParentModal = ({ isOpen, onClose, onParentAdded }) => {
     }
   };
 
-  const handleChildToggle = (studentId) => {
-    setFormData(prev => ({
-      ...prev,
-      children: prev.children.includes(studentId)
-        ? prev.children.filter(id => id !== studentId)
-        : [...prev.children, studentId]
-    }));
-  };
 
   if (!isOpen) return null;
 
@@ -184,30 +230,46 @@ const AddParentModal = ({ isOpen, onClose, onParentAdded }) => {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Children (Select students this parent is responsible for) *
-            </label>
-            <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-md p-3">
-              {students.length === 0 ? (
-                <p className="text-gray-500 text-sm">No students available. Please add students first.</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2">
-                  {students.map((student) => (
-                    <label key={student._id} className="flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={formData.children.includes(student.user._id)}
-                        onChange={() => handleChildToggle(student.user._id)}
-                        className="mr-2"
-                      />
-                      <span className="text-sm">
-                        {student.name} (Class {student.class} - {student.section})
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Student Class *
+              </label>
+              <select
+                value={formData.studentClass}
+                onChange={(e) => setFormData({...formData, studentClass: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+              >
+                <option value="">Select Class</option>
+                {classes.map((cls) => (
+                  <option key={cls._id} value={cls.level}>
+                    {cls.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Student Name *
+              </label>
+              <select
+                value={formData.studentName}
+                onChange={(e) => setFormData({...formData, studentName: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                required
+                disabled={!formData.studentClass}
+              >
+                <option value="">
+                  {formData.studentClass ? 'Select Student' : 'Select a class first'}
+                </option>
+                {filteredStudents.map((student) => (
+                  <option key={student._id} value={student.user._id}>
+                    {student.name} (Roll: {student.rollNumber})
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

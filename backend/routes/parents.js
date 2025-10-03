@@ -73,6 +73,10 @@ router.post('/', auth, async (req, res) => {
       return res.status(400).json({ error: 'User with this email already exists' });
     }
 
+    // Generate unique parent ID
+    const { generateUniqueParentId } = require('../utils/idGenerator');
+    const parentId = await generateUniqueParentId();
+
     // Create user account
     const hashedPassword = require('bcryptjs').hashSync(password, 10);
     const user = new User({
@@ -87,6 +91,7 @@ router.post('/', auth, async (req, res) => {
     // Create parent profile
     const parent = new Parent({
       user: user._id,
+      parentId,
       name,
       email,
       phone,
@@ -97,6 +102,7 @@ router.post('/', auth, async (req, res) => {
     });
 
     await parent.save();
+    console.log('Created parent with parentId:', parentId);
 
     const populatedParent = await Parent.findById(parent._id)
       .populate('user', 'name email')

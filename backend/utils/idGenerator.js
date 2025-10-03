@@ -1,4 +1,5 @@
 const Teacher = require('../models/Teacher');
+const Parent = require('../models/Parent');
 
 function generateRandomChars() {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -6,7 +7,7 @@ function generateRandomChars() {
   for (let i = 0; i < 4; i++) {
     selected.push(chars[Math.floor(Math.random() * chars.length)]);
   }
-  return selected.join('-');
+  return selected.join('');
 }
 
 async function generateUniqueTeacherId() {
@@ -20,4 +21,15 @@ async function generateUniqueTeacherId() {
   return id;
 }
 
-module.exports = { generateUniqueTeacherId };
+async function generateUniqueParentId() {
+  let id;
+  let exists = true;
+  while (exists) {
+    id = `PA-${generateRandomChars()}`;
+    const parent = await Parent.findOne({ parentId: id });
+    exists = !!parent;
+  }
+  return id;
+}
+
+module.exports = { generateUniqueTeacherId, generateUniqueParentId };

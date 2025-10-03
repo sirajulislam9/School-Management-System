@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const routineSchema = new mongoose.Schema({
-  classLevel: { type: String, enum: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'SSC'], required: true },
+  classLevel: { type: String, enum: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'], required: true },
   dayOfWeek: { type: String, enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], required: true },
   period: { type: Number, required: true, min: 1, max: 6 }, // Period number (1-6)
   startTime: { type: String, required: true }, // e.g., "09:00"
@@ -12,9 +12,9 @@ const routineSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
-// Compound index to prevent conflicts
-routineSchema.index({ teacher: 1, dayOfWeek: 1, startTime: 1 }, { unique: true });
-routineSchema.index({ room: 1, dayOfWeek: 1, startTime: 1 }, { unique: true });
+// Indexes for performance
+routineSchema.index({ teacher: 1, dayOfWeek: 1, startTime: 1 });
+routineSchema.index({ room: 1, dayOfWeek: 1, period: 1 });
 routineSchema.index({ classLevel: 1, dayOfWeek: 1, period: 1 });
 
 // Static method to generate standard schedule
@@ -68,7 +68,6 @@ routineSchema.statics.checkConflicts = async function(routineData) {
   const conflicts = await this.find({
     $or: [
       { teacher: routineData.teacher, dayOfWeek: routineData.dayOfWeek, startTime: routineData.startTime },
-      { room: routineData.room, dayOfWeek: routineData.dayOfWeek, startTime: routineData.startTime },
       { classLevel: routineData.classLevel, dayOfWeek: routineData.dayOfWeek, period: routineData.period }
     ],
     _id: { $ne: routineData._id || null },

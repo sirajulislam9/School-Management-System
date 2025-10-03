@@ -5,8 +5,9 @@ import Footer from './Footer';
 const Layout = ({ children }) => {
   const location = useLocation();
   const isPortalRoute = location.pathname.startsWith('/teacher') ||
-                          location.pathname.startsWith('/student') ||
-                          location.pathname.startsWith('/admin');
+                        location.pathname.startsWith('/student') ||
+                        location.pathname.startsWith('/admin') ||
+                        location.pathname.startsWith('/parent');
 
   return (
     <div className="min-h-screen flex flex-col">

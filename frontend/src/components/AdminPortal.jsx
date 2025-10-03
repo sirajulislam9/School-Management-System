@@ -9,6 +9,7 @@ import EditTeacherModal from './EditTeacherModal';
 import EditStudentModal from './EditStudentModal';
 import AddParentModal from './AddParentModal';
 import EditParentModal from './EditParentModal';
+import EditRoutineModal from './EditRoutineModal';
 
 const AdminPortal = () => {
   const { user, logout } = useContext(AuthContext);
@@ -56,6 +57,27 @@ const AdminPortal = () => {
     teacher: '',
     room: ''
   });
+
+  // Auto-set start and end times based on period
+  const updateTimesForPeriod = (period) => {
+    const periodTimes = {
+      1: { start: '09:00', end: '09:45' },
+      2: { start: '09:46', end: '10:30' },
+      3: { start: '10:31', end: '11:15' },
+      4: { start: '11:16', end: '12:00' },
+      5: { start: '12:01', end: '12:45' },
+      6: { start: '12:46', end: '13:30' }
+    };
+
+    const times = periodTimes[period] || { start: '09:00', end: '09:45' };
+    setRoutineForm(prev => ({
+      ...prev,
+      startTime: times.start,
+      endTime: times.end
+    }));
+  };
+  const [isEditRoutineModalOpen, setIsEditRoutineModalOpen] = useState(false);
+  const [selectedRoutine, setSelectedRoutine] = useState(null);
 
   // Filter subjects based on selected class
   const [filteredSubjects, setFilteredSubjects] = useState([]);
@@ -421,6 +443,38 @@ const AdminPortal = () => {
       console.error('Error response:', error.response?.data);
       alert(`Failed to create routine: ${error.response?.data?.error || error.message}`);
     }
+  };
+
+  const handleDeleteRoutine = async (routineId) => {
+    if (!window.confirm('Are you sure you want to delete this routine? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      await axios.delete(`http://localhost:5000/api/routines/${routineId}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      // Remove from local state
+      setRoutines(prev => prev.filter(routine => routine._id !== routineId));
+      alert('Routine deleted successfully!');
+    } catch (error) {
+      console.error('Error deleting routine:', error);
+      alert(`Failed to delete routine: ${error.response?.data?.error || error.message}`);
+    }
+  };
+
+  const handleEditRoutine = (routine) => {
+    setSelectedRoutine(routine);
+    setIsEditRoutineModalOpen(true);
+  };
+
+  const handleRoutineUpdated = (updatedRoutine) => {
+    setRoutines(prev => prev.map(routine =>
+      routine._id === updatedRoutine._id ? updatedRoutine : routine
+    ));
   };
 
   const handleClearDuplicates = async () => {
@@ -1827,7 +1881,7 @@ const AdminPortal = () => {
 
                       <h3 className="font-bold text-lg mb-2">{parent.name}</h3>
                       <div className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mb-2 inline-block">
-                        PA-{parent._id?.slice(-4).toUpperCase()}
+                        {parent.parentId || `PA-${parent._id?.slice(-4).toUpperCase()}`}
                       </div>
                       <p className="text-gray-600 text-sm mb-2">
                         {parent.relationship} • {parent.occupation}
@@ -2468,7 +2522,7 @@ const AdminPortal = () => {
                   >
                     <option value="">Select Class</option>
                     {classes.map(cls => (
-                      <option key={cls._id} value={cls._id}>{cls.name}</option>
+                      <option key={cls._id} value={cls.level}>{cls.name}</option>
                     ))}
                   </select>
                 </div>
@@ -2495,7 +2549,11 @@ const AdminPortal = () => {
                   </label>
                   <select
                     value={routineForm.period}
-                    onChange={(e) => setRoutineForm({...routineForm, period: parseInt(e.target.value)})}
+                    onChange={(e) => {
+                      const period = parseInt(e.target.value);
+                      setRoutineForm({...routineForm, period});
+                      updateTimesForPeriod(period);
+                    }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   >
@@ -2542,7 +2600,7 @@ const AdminPortal = () => {
                   >
                     <option value="">Select Teacher</option>
                     {teachers.map(teacher => (
-                      <option key={teacher._id} value={teacher._id}>{teacher.name}</option>
+                      <option key={teacher._id} value={teacher.user?._id || teacher._id}>{teacher.name}</option>
                     ))}
                   </select>
                 </div>
@@ -2605,7 +2663,7 @@ const AdminPortal = () => {
                   >
                     <option value="">All Classes</option>
                     {classes.map(cls => (
-                      <option key={cls._id} value={cls._id}>{cls.name}</option>
+                      <option key={cls._id} value={cls.level}>{cls.name}</option>
                     ))}
                   </select>
                 </div>
@@ -2633,32 +2691,27 @@ const AdminPortal = () => {
             {/* Routines Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {routines
-                .filter(routine => (!selectedClass || routine.class._id === selectedClass) &&
-                                 (!selectedDay || routine.dayOfWeek === selectedDay))
+                .filter(routine => (!selectedClass || routine?.classLevel === selectedClass) &&
+                                  (!selectedDay || routine?.dayOfWeek === selectedDay))
                 .map((routine) => (
-                  <div key={routine._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div key={routine?._id || Math.random()} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
                     <div className="flex justify-between items-start mb-3">
                       <div>
-                        <h3 className="font-bold text-lg">{routine.subject.name}</h3>
-                        <p className="text-gray-600 text-sm">{routine.class.name} - {routine.dayOfWeek}</p>
+                        <h3 className="font-bold text-lg">{routine?.subject?.name || 'Unknown Subject'}</h3>
+                        <p className="text-gray-600 text-sm">
+                          {classes?.find(c => c?.level === routine?.classLevel)?.name || routine?.classLevel || 'Unknown Class'} - {routine?.dayOfWeek || 'Unknown Day'}
+                        </p>
                       </div>
                       <div className="flex space-x-2">
                         <button
-                          onClick={() => {
-                            // Edit functionality can be implemented later
-                            alert('Edit functionality coming soon!');
-                          }}
+                          onClick={() => handleEditRoutine(routine)}
                           className="text-blue-500 hover:text-blue-700 text-sm"
                           title="Edit Routine"
                         >
                           ✏️ Edit
                         </button>
                         <button
-                          onClick={() => {
-                            if (window.confirm('Are you sure you want to delete this routine?')) {
-                              // Handle delete
-                            }
-                          }}
+                          onClick={() => handleDeleteRoutine(routine._id)}
                           className="text-red-500 hover:text-red-700 text-sm"
                           title="Delete Routine"
                         >
@@ -2667,10 +2720,10 @@ const AdminPortal = () => {
                       </div>
                     </div>
                     <div className="text-sm text-gray-600 space-y-1">
-                      <p><strong>Period:</strong> {routine.period}</p>
-                      <p><strong>Time:</strong> {routine.startTime} - {routine.endTime}</p>
-                      <p><strong>Teacher:</strong> {routine.teacher.name}</p>
-                      <p><strong>Room:</strong> {routine.room}</p>
+                      <p><strong>Period:</strong> {routine?.period || 'N/A'}</p>
+                      <p><strong>Time:</strong> {routine?.startTime || 'N/A'} - {routine?.endTime || 'N/A'}</p>
+                      <p><strong>Teacher:</strong> {routine?.teacher?.name || teachers?.find(t => String(t.user?._id) === String(routine?.teacher))?.name || 'Unknown Teacher'}</p>
+                      <p><strong>Room:</strong> {routine?.room || 'N/A'}</p>
                     </div>
                   </div>
                 ))}
@@ -2878,6 +2931,17 @@ const AdminPortal = () => {
             parent._id === updatedParent._id ? updatedParent : parent
           ));
         }}
+      />
+
+      {/* Edit Routine Modal */}
+      <EditRoutineModal
+        isOpen={isEditRoutineModalOpen}
+        onClose={() => setIsEditRoutineModalOpen(false)}
+        routine={selectedRoutine}
+        onRoutineUpdated={handleRoutineUpdated}
+        classes={classes}
+        subjects={subjects}
+        teachers={teachers}
       />
     </div>
   );

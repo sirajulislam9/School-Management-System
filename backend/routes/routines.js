@@ -117,7 +117,7 @@ router.post('/', auth, async (req, res) => {
     }
 
     // Validate class enum
-    const validClasses = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'SSC'];
+    const validClasses = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'];
     if (!validClasses.includes(classValue)) {
       return res.status(400).json({ error: `Invalid class value: ${classValue}` });
     }
@@ -235,8 +235,8 @@ router.delete('/:id', auth, async (req, res) => {
     if (!routine) return res.status(404).json({ error: 'Routine not found' });
     if (req.user.role === 'teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
 
-    await routine.remove();
-    res.json({ message: 'Routine deleted' });
+    await Routine.findByIdAndDelete(req.params.id);
+    res.json({ message: 'Routine deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

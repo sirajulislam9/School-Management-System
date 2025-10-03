@@ -21,8 +21,8 @@ router.post('/register', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-  const { email, password, studentId, teacherId } = req.body;
-  console.log('Login attempt:', { email, studentId, teacherId }); // Debug log
+  const { email, password, studentId, teacherId, parentId } = req.body;
+  console.log('Login attempt:', { email, studentId, teacherId, parentId }); // Debug log
   try {
     let user;
 
@@ -43,6 +43,15 @@ router.post('/login', async (req, res) => {
       if (teacher) {
         user = await User.findById(teacher.user);
         console.log('User found by teacher ID:', user ? user._id : 'not found'); // Debug log
+      }
+    } else if (parentId) {
+      // If parentId is provided, find user by parent ID
+      const Parent = require('../models/Parent');
+      const parent = await Parent.findOne({ parentId });
+      console.log('Parent lookup result:', parent); // Debug log
+      if (parent) {
+        user = await User.findById(parent.user);
+        console.log('User found by parent ID:', user ? user._id : 'not found'); // Debug log
       }
     } else if (req.body.role === 'parent') {
       // Parent login - find by email only
@@ -67,7 +76,7 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET);
+    const token = jwt.sign({ id: user._id, role: user.role, name: user.name }, process.env.JWT_SECRET);
 
     // Include ID in response if it's a student or teacher
     let responseData = { token, user: { id: user._id, name: user.name, role: user.role } };
@@ -77,6 +86,8 @@ router.post('/login', async (req, res) => {
       const student = await Student.findOne({ user: user._id });
       if (student) {
         responseData.user.studentId = student.studentId;
+        responseData.user.class = student.class;
+        responseData.user.rollNumber = student.rollNumber;
       }
     } else if (user.role === 'teacher') {
       const Teacher = require('../models/Teacher');

@@ -18,6 +18,8 @@ const ParentPortal = () => {
     fees: []
   });
   const [newsNotices, setNewsNotices] = useState({ news: [], notices: [] });
+  const [routines, setRoutines] = useState([]);
+  const [selectedDay, setSelectedDay] = useState(new Date().toLocaleDateString('en-US', { weekday: 'long' }));
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
 
@@ -58,6 +60,7 @@ const ParentPortal = () => {
       if (response.data.length > 0) {
         setSelectedChild(response.data[0]);
         fetchChildData(response.data[0].user._id);
+        fetchRoutines(response.data[0].class);
       }
     } catch (error) {
       console.error('Error fetching children:', error);
@@ -77,6 +80,17 @@ const ParentPortal = () => {
     }
   }, []);
 
+  const fetchRoutines = useCallback(async (classLevel) => {
+    try {
+      const response = await axios.get(`http://localhost:5000/api/routines/by-class/${classLevel}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      setRoutines(response.data);
+    } catch (error) {
+      console.error('Error fetching routines:', error);
+    }
+  }, []);
+
   useEffect(() => {
     if (!user || user.role !== 'parent') {
       navigate('/parent/login');
@@ -89,6 +103,7 @@ const ParentPortal = () => {
   const handleChildChange = (child) => {
     setSelectedChild(child);
     fetchChildData(child.user._id);
+    fetchRoutines(child.class);
   };
 
   const handleLogout = () => {
@@ -210,6 +225,14 @@ const ParentPortal = () => {
               }`}
             >
               💰 Fees
+            </button>
+            <button
+              onClick={() => setActiveTab('routine')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeTab === 'routine' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📅 Routine
             </button>
             <button
               onClick={() => setActiveTab('messages')}
@@ -404,6 +427,51 @@ const ParentPortal = () => {
 
               {activeTab === 'notifications' && (
                 <Notifications userId={user._id} />
+              )}
+
+              {activeTab === 'routine' && (
+                <div>
+                  <h3 className="text-xl font-bold mb-6">📅 Class Routine</h3>
+                  <div className="mb-6">
+                    <div className="flex space-x-2 overflow-x-auto pb-2">
+                      {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
+                        <button
+                          key={day}
+                          onClick={() => setSelectedDay(day)}
+                          className={`px-4 py-2 rounded-lg whitespace-nowrap ${
+                            selectedDay === day ? 'bg-blue-500 text-white' : 'bg-gray-200 hover:bg-gray-300'
+                          }`}
+                        >
+                          {day}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    {routines
+                      .filter(r => r.dayOfWeek === selectedDay)
+                      .sort((a, b) => a.timeSlots[0].startTime.localeCompare(b.timeSlots[0].startTime))
+                      .map(routine => (
+                        <div key={routine._id} className="bg-white p-4 rounded-lg shadow">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <h4 className="font-bold text-lg">{routine.subject.name}</h4>
+                              <p className="text-gray-600">Teacher: {routine.teacher.name}</p>
+                              <p className="text-gray-600">Room: {routine.room}</p>
+                            </div>
+                            <div className="text-right">
+                              {routine.timeSlots.map((slot, idx) => (
+                                <p key={idx} className="font-semibold text-lg">{slot.startTime} - {slot.endTime}</p>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    {routines.filter(r => r.dayOfWeek === selectedDay).length === 0 && (
+                      <p className="text-center text-gray-500 py-8">No classes scheduled for {selectedDay}</p>
+                    )}
+                  </div>
+                </div>
               )}
 
               {activeTab === 'news' && (

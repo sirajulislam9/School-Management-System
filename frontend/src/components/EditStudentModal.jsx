@@ -72,10 +72,12 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
 
       // Initialize selected subjects
       if (student.subjects && student.subjects.length > 0) {
-        setSelectedSubjects(student.subjects.map(s => ({
-          subject: s.subject._id,
-          paper: s.paper || null
-        })));
+        setSelectedSubjects(student.subjects
+          .filter(s => s.subject && s.subject._id) // Filter out null subjects
+          .map(s => ({
+            subject: s.subject._id,
+            paper: s.paper || null
+          })));
       } else {
         setSelectedSubjects([]);
       }
@@ -176,7 +178,11 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
 
       // Add all form fields
       Object.keys(formData).forEach(key => {
-        submitData.append(key, formData[key]);
+        if (key === 'isActive') {
+          submitData.append(key, formData[key].toString());
+        } else {
+          submitData.append(key, formData[key]);
+        }
       });
 
       // Add subjects
@@ -199,17 +205,23 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
         }
       });
 
+      // Show success message first
+      alert('Student updated successfully!');
+
       // Notify parent component
       if (onStudentUpdated) {
         onStudentUpdated(response.data);
       }
 
       onClose();
-      alert('Student updated successfully!');
     } catch (error) {
       console.error('Error updating student:', error);
+      console.error('Error response:', error.response?.data);
+      console.error('Error status:', error.response?.status);
       if (error.response?.data?.error) {
         alert(`Error: ${error.response.data.error}`);
+      } else if (error.response?.data) {
+        alert(`Server Error: ${JSON.stringify(error.response.data)}`);
       } else {
         alert('Failed to update student. Please try again.');
       }

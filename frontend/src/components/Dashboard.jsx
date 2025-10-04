@@ -16,6 +16,23 @@ const Dashboard = () => {
 
   console.log('Dashboard render - user:', user); // Debug log
 
+  // Sort teachers by rank priority
+  const sortTeachersByRank = (teachers) => {
+    const rankOrder = {
+      'Principal': 1,
+      'Vice Principal': 2,
+      'Senior Teacher': 3,
+      'Associate Teacher': 4,
+      'Assistant Teacher': 5
+    };
+
+    return teachers.sort((a, b) => {
+      const rankA = rankOrder[a.rank] || 99;
+      const rankB = rankOrder[b.rank] || 99;
+      return rankA - rankB;
+    });
+  };
+
   // Fetch notices, news, and teachers for all users (public content)
   useEffect(() => {
     const fetchContent = async () => {
@@ -27,7 +44,7 @@ const Dashboard = () => {
         ]);
         setNotices(noticesRes.data);
         setNews(newsRes.data.filter(item => item.published));
-        setTeachers(teachersRes.data);
+        setTeachers(sortTeachersByRank(teachersRes.data));
       } catch (error) {
         console.error('Failed to fetch content:', error);
       } finally {
@@ -335,7 +352,7 @@ const Dashboard = () => {
             {/* Our Teachers Section */}
       {teachers.length > 0 && (
         <div className="bg-white py-12 px-4">
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-5xl mx-auto">
             <div className="text-center mb-8">
               <h2 className="text-3xl font-bold text-gray-800 mb-4">Meet Our Faculty</h2>
               <p className="text-gray-600 max-w-2xl mx-auto">
@@ -343,59 +360,76 @@ const Dashboard = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-              {teachers.slice(0, 3).map((teacher) => (
-                <div key={teacher._id} className="bg-gray-50 rounded-lg shadow-md hover:shadow-lg transition duration-300 overflow-hidden">
-                  {/* Profile Photo */}
-                  <div className="h-48 bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center">
-                    {teacher.profilePhoto ? (
-                      <img
-                        src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
-                        alt={teacher.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="text-6xl text-blue-400">👨‍🏫</div>
-                    )}
-                  </div>
+            {/* Principal and Vice Principal in 2-column grid */}
+            {(() => {
+              const leadershipTeachers = teachers.filter(teacher =>
+                teacher.rank === 'Principal' || teacher.rank === 'Vice Principal'
+              );
 
-                  {/* Teacher Info */}
-                  <div className="p-6">
-                    <h3 className="text-xl font-bold text-gray-800 mb-2">{teacher.name}</h3>
-                    <p className="text-blue-600 font-medium mb-2">{teacher.educationQualification}</p>
-                    <p className="text-gray-600 text-sm mb-3">{teacher.researchSubject}</p>
+              if (leadershipTeachers.length > 0) {
+                return (
+                  <div className="mb-8">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 justify-items-center">
+                      {leadershipTeachers.map((teacher) => (
+                        <div key={teacher._id} className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg shadow-md hover:shadow-lg transition duration-300 overflow-hidden border border-blue-100 w-full max-w-md">
+                          {/* Profile Photo */}
+                          <div className="h-56 bg-gradient-to-br from-blue-100 to-indigo-200 flex items-center justify-center">
+                            {teacher.profilePhoto ? (
+                              <img
+                                src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
+                                alt={teacher.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="text-7xl text-blue-400">👨‍🏫</div>
+                            )}
+                          </div>
 
-                    {/* Subjects */}
-                    {teacher.subjects && teacher.subjects.length > 0 && (
-                      <div className="mb-3">
-                        <p className="text-sm font-medium text-gray-700">Subjects:</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {teacher.subjects.slice(0, 2).map((subject, index) => (
-                            <span key={index} className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">
-                              {subject}
-                            </span>
-                          ))}
-                          {teacher.subjects.length > 2 && (
-                            <span className="text-xs text-gray-500">+{teacher.subjects.length - 2} more</span>
-                          )}
+                          {/* Teacher Info */}
+                          <div className="p-6">
+                            <h3 className="text-2xl font-bold text-gray-800 mb-1">
+                              {teacher.name}
+                              <span className="text-lg font-semibold text-blue-600 ml-2">({teacher.rank})</span>
+                            </h3>
+                            <p className="text-blue-600 font-medium mb-3">{teacher.educationQualification}</p>
+                            <p className="text-gray-600 text-sm mb-4">{teacher.researchSubject}</p>
+
+                            {/* Subjects */}
+                            {teacher.subjects && teacher.subjects.length > 0 && (
+                              <div className="mb-4">
+                                <p className="text-sm font-medium text-gray-700">Subjects:</p>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {teacher.subjects.slice(0, 2).map((subject, index) => (
+                                    <span key={index} className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">
+                                      {subject}
+                                    </span>
+                                  ))}
+                                  {teacher.subjects.length > 2 && (
+                                    <span className="text-xs text-gray-500">+{teacher.subjects.length - 2} more</span>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Contact */}
+                            <div className="text-sm text-gray-600">
+                              <p>📞 {teacher.contactNumber}</p>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    )}
-
-                    {/* Contact */}
-                    <div className="text-sm text-gray-600">
-                      <p>📞 {teacher.contactNumber}</p>
+                      ))}
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                );
+              }
+              return null;
+            })()}
 
-            {/* More Button */}
+            {/* Meet Our Teachers Button */}
             <div className="text-center">
               <button
                 onClick={() => navigate('/meet-our-teachers')}
-                className="inline-flex items-center px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition duration-300 shadow-md hover:shadow-lg"
+                className="inline-flex items-center px-8 py-4 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition duration-300 shadow-md hover:shadow-lg text-lg"
               >
                 View All Teachers
                 <span className="ml-2">→</span>

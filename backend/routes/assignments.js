@@ -11,11 +11,18 @@ router.get('/', auth, async (req, res) => {
     if (req.query.status) {
       query.status = req.query.status;
     }
-    const assignments = await Assignment.find(query)
-      .populate('class', 'name')
-      .populate('subject', 'name')
-      .populate('teacher', 'name email');
-    res.json(assignments);
+    try {
+      const assignments = await Assignment.find(query)
+        .populate('class', 'name')
+        .populate('subject', 'name')
+        .populate('teacher', 'name email');
+      res.json(assignments);
+    } catch (populateError) {
+      console.error('Assignments populate error:', populateError);
+      // Fallback to basic query without populate
+      const assignments = await Assignment.find(query);
+      res.json(assignments);
+    }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -32,7 +39,7 @@ router.post('/', auth, async (req, res) => {
       description,
       subject,
       class: classId,
-      teacher: req.user._id,
+      teacher: req.user.id,
       dueDate,
       scheduledReleaseDate,
       status
@@ -73,7 +80,7 @@ router.put('/:id', auth, async (req, res) => {
   try {
     const assignment = await Assignment.findById(req.params.id);
     if (!assignment) return res.status(404).json({ error: 'Assignment not found' });
-    if (assignment.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
+    if (assignment.teacher.toString() !== req.user.id.toString()) return res.status(403).json({ error: 'Not authorized' });
 
     assignment.title = title || assignment.title;
     assignment.description = description || assignment.description;
@@ -96,7 +103,7 @@ router.delete('/:id', auth, async (req, res) => {
   try {
     const assignment = await Assignment.findById(req.params.id);
     if (!assignment) return res.status(404).json({ error: 'Assignment not found' });
-    if (assignment.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
+    if (assignment.teacher.toString() !== req.user.id.toString()) return res.status(403).json({ error: 'Not authorized' });
 
     await assignment.remove();
     res.json({ message: 'Assignment deleted' });

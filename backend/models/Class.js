@@ -4,7 +4,7 @@ const classSchema = new mongoose.Schema({
   name: { type: String, required: true },
   level: { type: String, enum: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'], required: true },
   subjects: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Subject' }],
-  teacher: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  teachers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   students: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
 }, { timestamps: true });
 

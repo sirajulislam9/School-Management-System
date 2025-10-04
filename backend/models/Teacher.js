@@ -59,6 +59,11 @@ const teacherSchema = new mongoose.Schema({
     type: Number, // years of experience
     default: 0
   },
+  rank: {
+    type: String,
+    enum: ['Principal', 'Vice Principal', 'Senior Teacher', 'Assistant Teacher', 'Associate Teacher'],
+    required: true
+  },
   isActive: {
     type: Boolean,
     default: true

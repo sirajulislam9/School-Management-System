@@ -51,6 +51,29 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
     }));
   };
 
+  const handlePeriodChange = (period) => {
+    const periodNum = parseInt(period);
+
+    // Calculate start time based on period with break after 4th period
+    const periodTimes = {
+      1: { start: '09:00', end: '09:45' },
+      2: { start: '09:46', end: '10:30' },
+      3: { start: '10:31', end: '11:15' },
+      4: { start: '11:16', end: '12:00' },
+      5: { start: '12:46', end: '13:30' }, // After 45-minute break
+      6: { start: '13:31', end: '14:15' }  // After period 5
+    };
+
+    const times = periodTimes[periodNum] || { start: '09:00', end: '09:45' };
+
+    setFormData(prev => ({
+      ...prev,
+      period: periodNum,
+      startTime: times.start,
+      endTime: times.end
+    }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -148,7 +171,7 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
                 <select
                   name="period"
                   value={formData.period}
-                  onChange={(e) => setFormData(prev => ({ ...prev, period: parseInt(e.target.value) }))}
+                  onChange={(e) => handlePeriodChange(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 >
@@ -156,6 +179,9 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
                     <option key={period} value={period}>Period {period}</option>
                   ))}
                 </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Times auto-adjust for 45-minute break after period 4
+                </p>
               </div>
 
               <div>

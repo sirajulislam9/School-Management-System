@@ -61,6 +61,75 @@ router.get('/by-teacher/:teacherId', auth, async (req, res) => {
   }
 });
 
+// GET /routines/by-date/:date - Get routines for a specific date (handles weekly repetition)
+router.get('/by-date/:date', auth, async (req, res) => {
+  try {
+    const date = new Date(req.params.date);
+    const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'long' });
+
+    // Get routines for this day of the week
+    const routines = await Routine.find({
+      dayOfWeek: dayOfWeek,
+      isActive: true
+    })
+      .populate('subject', 'name')
+      .populate('teacher', 'name email')
+      .sort({ period: 1 });
+
+    res.json(routines);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /routines/by-teacher/:teacherId/date/:date - Get teacher's routines for a specific date
+router.get('/by-teacher/:teacherId/date/:date', auth, async (req, res) => {
+  try {
+    const date = new Date(req.params.date);
+    const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'long' });
+
+    const routines = await Routine.find({
+      teacher: req.params.teacherId,
+      dayOfWeek: dayOfWeek,
+      isActive: true
+    })
+      .populate('subject', 'name')
+      .populate('teacher', 'name email')
+      .populate('class', 'name level')
+      .sort({ period: 1 });
+
+    res.json(routines);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /routines/by-student/:studentId/date/:date - Get student's routines for a specific date
+router.get('/by-student/:studentId/date/:date', auth, async (req, res) => {
+  try {
+    // First get the student's class
+    const Student = require('../models/Student');
+    const student = await Student.findById(req.params.studentId);
+    if (!student) return res.status(404).json({ error: 'Student not found' });
+
+    const date = new Date(req.params.date);
+    const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'long' });
+
+    const routines = await Routine.find({
+      classLevel: student.class,
+      dayOfWeek: dayOfWeek,
+      isActive: true
+    })
+      .populate('subject', 'name')
+      .populate('teacher', 'name email')
+      .sort({ period: 1 });
+
+    res.json(routines);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /routines/standard-schedule - Get standard schedule template
 router.get('/standard-schedule', auth, async (req, res) => {
   try {

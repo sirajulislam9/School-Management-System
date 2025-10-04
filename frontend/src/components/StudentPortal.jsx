@@ -367,8 +367,8 @@ const StudentPortal = () => {
                   <div key={routine._id} className="bg-white p-4 rounded-lg shadow">
                     <div className="flex justify-between items-center">
                       <div>
-                        <h3 className="font-bold text-lg">{routine.subject.name}</h3>
-                        <p className="text-gray-600">Teacher: {routine.teacher.name}</p>
+                        <h3 className="font-bold text-lg">{routine.subject?.name || 'Unknown Subject'}</h3>
+                        <p className="text-gray-600">Teacher: {routine.teacher?.name || 'Unknown Teacher'}</p>
                         <p className="text-gray-600">Room: {routine.room}</p>
                       </div>
                       <div className="text-right">

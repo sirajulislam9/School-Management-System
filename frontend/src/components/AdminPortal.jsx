@@ -10,6 +10,7 @@ import EditStudentModal from './EditStudentModal';
 import AddParentModal from './AddParentModal';
 import EditParentModal from './EditParentModal';
 import EditRoutineModal from './EditRoutineModal';
+import AddHolidayModal from './AddHolidayModal';
 
 const AdminPortal = () => {
   const { user, logout } = useContext(AuthContext);
@@ -21,6 +22,7 @@ const AdminPortal = () => {
   const [teachers, setTeachers] = useState([]);
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
+  const [pendingTeacherAssignments, setPendingTeacherAssignments] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -45,6 +47,7 @@ const AdminPortal = () => {
   const [editingSubjectId, setEditingSubjectId] = useState(null);
   const [seedingSubjects, setSeedingSubjects] = useState(false);
   const [routines, setRoutines] = useState([]);
+  const [holidays, setHolidays] = useState([]);
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedDay, setSelectedDay] = useState('Monday');
   const [routineForm, setRoutineForm] = useState({
@@ -58,15 +61,15 @@ const AdminPortal = () => {
     room: ''
   });
 
-  // Auto-set start and end times based on period
+  // Auto-set start and end times based on period with break after 4th period
   const updateTimesForPeriod = (period) => {
     const periodTimes = {
       1: { start: '09:00', end: '09:45' },
       2: { start: '09:46', end: '10:30' },
       3: { start: '10:31', end: '11:15' },
       4: { start: '11:16', end: '12:00' },
-      5: { start: '12:01', end: '12:45' },
-      6: { start: '12:46', end: '13:30' }
+      5: { start: '12:46', end: '13:30' }, // After 45-minute break
+      6: { start: '13:31', end: '14:15' }  // After period 5
     };
 
     const times = periodTimes[period] || { start: '09:00', end: '09:45' };
@@ -78,13 +81,16 @@ const AdminPortal = () => {
   };
   const [isEditRoutineModalOpen, setIsEditRoutineModalOpen] = useState(false);
   const [selectedRoutine, setSelectedRoutine] = useState(null);
+  const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
+  const [editingHoliday, setEditingHoliday] = useState(null);
 
-  // Filter subjects based on selected class
+  // Filter subjects and teachers based on selected class
   const [filteredSubjects, setFilteredSubjects] = useState([]);
+  const [filteredTeachers, setFilteredTeachers] = useState([]);
 
-  // Update filtered subjects when class changes
+  // Update filtered subjects and teachers when class changes
   useEffect(() => {
-    const { class: selectedClass, subject: selectedSubject } = routineForm;
+    const { class: selectedClass, subject: selectedSubject, teacher: selectedTeacher } = routineForm;
     if (selectedClass && subjects.length > 0) {
       const applicableSubjects = subjects.filter(subject =>
         subject.applicableClassLevels && subject.applicableClassLevels.includes(selectedClass)
@@ -98,14 +104,40 @@ const AdminPortal = () => {
           setRoutineForm(prev => ({ ...prev, subject: '' }));
         }
       }
+
+      // Filter teachers assigned to this class
+      const classObj = classes.find(cls => cls.level === selectedClass);
+      if (classObj && classObj.teachers) {
+        const assignedTeachers = teachers.filter(teacher =>
+          classObj.teachers.some(t => t._id === (teacher.user?._id || teacher._id))
+        );
+        setFilteredTeachers(assignedTeachers);
+
+        // Clear selected teacher if not assigned to the new class
+        if (selectedTeacher) {
+          const isAssigned = assignedTeachers.some(t => (t.user?._id || t._id) === selectedTeacher);
+          if (!isAssigned) {
+            setRoutineForm(prev => ({ ...prev, teacher: '' }));
+          }
+        }
+      } else {
+        setFilteredTeachers([]);
+        if (selectedTeacher) {
+          setRoutineForm(prev => ({ ...prev, teacher: '' }));
+        }
+      }
     } else {
       setFilteredSubjects([]);
-      // Clear subject selection when no class is selected
+      setFilteredTeachers([]);
+      // Clear selections when no class is selected
       if (selectedSubject) {
         setRoutineForm(prev => ({ ...prev, subject: '' }));
       }
+      if (selectedTeacher) {
+        setRoutineForm(prev => ({ ...prev, teacher: '' }));
+      }
     }
-  }, [routineForm, subjects]);
+  }, [routineForm, subjects, teachers, classes]);
 
   // Filter states
   const [newsTypeFilter, setNewsTypeFilter] = useState('');
@@ -115,6 +147,25 @@ const AdminPortal = () => {
   const [studentClassFilter, setStudentClassFilter] = useState('');
   const [studentSectionFilter, setStudentSectionFilter] = useState('');
   const [noticeTypeFilter, setNoticeTypeFilter] = useState('');
+
+  // Map class levels from student format to subject format
+  const mapClassLevel = (classLevel) => {
+    const mapping = {
+      '1': 'I',
+      '2': 'II',
+      '3': 'III',
+      '4': 'IV',
+      '5': 'V',
+      '6': 'VI',
+      '7': 'VII',
+      '8': 'VIII',
+      '9': 'IX',
+      '10': 'X',
+      'SSC': 'SSC',
+      'HSC': 'HSC'
+    };
+    return mapping[classLevel] || classLevel;
+  };
 
   // Notice form state
   const [noticeForm, setNoticeForm] = useState({
@@ -149,12 +200,16 @@ const AdminPortal = () => {
   useEffect(() => {
     console.log('AdminPortal - Current user:', user);
     console.log('AdminPortal - User role:', user?.role);
-    console.log('AdminPortal - Token:', localStorage.getItem('token'));
+    console.log('AdminPortal - Token exists:', !!localStorage.getItem('token'));
 
     const fetchData = async () => {
       try {
-        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes, parentsRes] = await Promise.all([
-          axios.get('http://localhost:5000/api/notices'),
+        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes, parentsRes, holidaysRes] = await Promise.all([
+          axios.get('http://localhost:5000/api/notices', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }),
           axios.get('http://localhost:5000/api/news/admin', {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -189,6 +244,11 @@ const AdminPortal = () => {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
             }
+          }),
+          axios.get('http://localhost:5000/api/holidays', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
           })
         ]);
         setNotices(noticesRes.data);
@@ -199,6 +259,7 @@ const AdminPortal = () => {
         setRoutines(routinesRes.data);
         setClasses(classesRes.data);
         setParents(parentsRes.data);
+        setHolidays(holidaysRes.data);
       } catch (err) {
         console.error('AdminPortal fetch error:', err);
         setError('Failed to load data');
@@ -221,10 +282,18 @@ const AdminPortal = () => {
     ));
   };
 
-  const handleStudentUpdated = (updatedStudent) => {
-    setStudents(prev => prev.map(student =>
-      student._id === updatedStudent._id ? updatedStudent : student
-    ));
+  const handleStudentUpdated = async () => {
+    // Refresh the students list to ensure changes are visible
+    try {
+      const response = await axios.get('http://localhost:5000/api/students', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setStudents(response.data);
+    } catch (err) {
+      console.error('Error refreshing students list:', err);
+    }
   };
 
   const handleTeacherStatusChange = async (teacherId, isActive) => {
@@ -408,6 +477,36 @@ const AdminPortal = () => {
     }
 
     try {
+      // Check if class exists, if not, create it
+      let classExists = classes.find(cls => cls.level === routineForm.class);
+      if (!classExists) {
+        // Create the class with applicable subjects
+        const className = `Class ${routineForm.class}`;
+        const applicableSubjects = subjects.filter(subject =>
+          subject.applicableClassLevels && subject.applicableClassLevels.includes(routineForm.class)
+        ).map(s => s._id);
+
+        const classResponse = await axios.post('http://localhost:5000/api/classes', {
+          name: className,
+          level: routineForm.class,
+          subjects: applicableSubjects
+        }, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        console.log('Class created:', classResponse.data);
+
+        // Refresh classes
+        const classesResponse = await axios.get('http://localhost:5000/api/classes', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        setClasses(classesResponse.data);
+        classExists = classesResponse.data.find(cls => cls.level === routineForm.class);
+      }
+
       const response = await axios.post('http://localhost:5000/api/routines', routineForm, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -477,6 +576,139 @@ const AdminPortal = () => {
     ));
   };
 
+  const handleHolidayAdded = (newHoliday) => {
+    setHolidays(prev => [...prev, newHoliday]);
+  };
+
+  const handleHolidayUpdated = (updatedHoliday) => {
+    setHolidays(prev => prev.map(holiday =>
+      holiday._id === updatedHoliday._id ? updatedHoliday : holiday
+    ));
+  };
+
+  const handlePendingToggleTeacher = (classId, teacherId) => {
+    // Ensure teacherId is a string
+    const id = typeof teacherId === 'object' ? teacherId._id : teacherId;
+
+    setPendingTeacherAssignments(prev => {
+      const current = prev[classId] || new Set();
+      const newSet = new Set(current);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return { ...prev, [classId]: newSet };
+    });
+  };
+
+  const handleApplyTeacherAssignments = async (classId) => {
+    try {
+      const currentClass = classes.find(cls => cls._id === classId);
+      if (!currentClass) return;
+
+      // Robustly get current teacher IDs, handling both objects and strings
+      const currentTeachers = (currentClass.teachers || []).map(t => typeof t === 'object' ? t._id : t);
+      const toggled = pendingTeacherAssignments[classId] || new Set();
+
+      let updatedTeachers = [...currentTeachers];
+      toggled.forEach(teacherId => {
+        if (updatedTeachers.includes(teacherId)) {
+          updatedTeachers = updatedTeachers.filter(id => id !== teacherId);
+        } else {
+          updatedTeachers.push(teacherId);
+        }
+      });
+
+      const response = await axios.put(`http://localhost:5000/api/classes/${classId}`, {
+        teachers: updatedTeachers
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      setClasses(prev => prev.map(cls =>
+        cls._id === classId ? response.data : cls
+      ));
+
+      // Clear pending
+      setPendingTeacherAssignments(prev => {
+        const newState = { ...prev };
+        delete newState[classId];
+        return newState;
+      });
+
+      alert('Teacher assignments updated successfully!');
+    } catch (error) {
+      console.error('Error updating teacher assignments:', error);
+      alert('Failed to update teacher assignments.');
+    }
+  };
+
+  const handleRemoveSeededTeachers = async () => {
+    if (!window.confirm('Are you sure you want to remove all seeded teachers? This will delete their accounts and profiles.')) {
+      return;
+    }
+
+    try {
+      const seededEmails = [
+        'sarah.johnson@school.edu',
+        'michael.chen@school.edu',
+        'emily.rodriguez@school.edu',
+        'jennifer.park@school.edu'
+      ];
+
+      for (const email of seededEmails) {
+        try {
+          await axios.delete(`http://localhost:5000/api/teachers/by-email/${email}`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          });
+        } catch {
+          console.log(`Teacher ${email} not found or already removed`);
+        }
+      }
+
+      // Refresh teachers list
+      const teachersResponse = await axios.get('http://localhost:5000/api/teachers/admin', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setTeachers(teachersResponse.data);
+
+      alert('Seeded teachers removed successfully!');
+    } catch (error) {
+      console.error('Error removing seeded teachers:', error);
+      alert('Failed to remove some seeded teachers.');
+    }
+  };
+
+  const handleEditHoliday = (holiday) => {
+    setEditingHoliday(holiday);
+    setIsHolidayModalOpen(true);
+  };
+
+  const handleDeleteHoliday = async (holidayId) => {
+    if (!window.confirm('Are you sure you want to delete this holiday?')) return;
+
+    try {
+      await axios.delete(`http://localhost:5000/api/holidays/${holidayId}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      setHolidays(prev => prev.filter(holiday => holiday._id !== holidayId));
+      alert('Holiday deleted successfully!');
+    } catch (error) {
+      console.error('Error deleting holiday:', error);
+      alert('Failed to delete holiday');
+    }
+  };
+
   const handleClearDuplicates = async () => {
     if (!window.confirm('Are you sure you want to clear duplicate subjects? This will keep one copy of each duplicate and remove the rest.')) {
       return;
@@ -509,6 +741,7 @@ const AdminPortal = () => {
 
   // Edit Notice
   const handleEditNotice = (notice) => {
+    console.log('handleEditNotice called with notice:', notice);
     setNoticeForm({
       title: notice.title,
       content: notice.content,
@@ -632,7 +865,11 @@ const AdminPortal = () => {
       console.log('API response:', response);
 
       // Refresh notices
-      const noticesResponse = await axios.get('http://localhost:5000/api/notices');
+      const noticesResponse = await axios.get('http://localhost:5000/api/notices', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
       setNotices(noticesResponse.data);
 
       // Reset form and state
@@ -766,30 +1003,106 @@ const AdminPortal = () => {
 
   const renderContent = () => {
     switch (activeSection) {
-      case 'dashboard':
+      case 'dashboard': {
+        // Calculate breakdowns
+        const noticeBreakdown = notices.reduce((acc, notice) => {
+          acc[notice.type] = (acc[notice.type] || 0) + 1;
+          return acc;
+        }, {});
+
+        const newsBreakdown = news.reduce((acc, item) => {
+          acc[item.type] = (acc[item.type] || 0) + 1;
+          return acc;
+        }, {});
+
+        const teacherBreakdown = teachers.reduce((acc, teacher) => {
+          acc[teacher.rank] = (acc[teacher.rank] || 0) + 1;
+          return acc;
+        }, {});
+
+        const studentBreakdown = students.reduce((acc, student) => {
+          const classLevel = mapClassLevel(student.class.toString());
+          acc[classLevel] = (acc[classLevel] || 0) + 1;
+          return acc;
+        }, {});
+
         return (
           <div>
             <h2 className="text-2xl font-bold mb-6">Admin Dashboard</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <div className="bg-blue-100 p-6 rounded-lg">
-                <h3 className="text-xl font-bold text-blue-800">{notices.length}</h3>
-                <p className="text-blue-600">Total Notices</p>
+
+            {/* Combined Statistics and Breakdowns */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {/* Notices */}
+              <div className="bg-blue-50 p-8 rounded-lg shadow text-center">
+                <div className="text-6xl font-bold text-blue-600 mb-2">{notices.length}</div>
+                <h3 className="text-xl font-semibold text-blue-800 mb-4">Total Notices</h3>
+                <div className="text-left">
+                  <h4 className="text-sm font-medium text-blue-700 mb-2">Notices by Type:</h4>
+                  <div className="space-y-1">
+                    {['academic', 'teacher', 'student'].map(type => (
+                      <div key={type} className="flex justify-between items-center text-sm">
+                        <span className="capitalize text-blue-600">{type}</span>
+                        <span className="font-semibold text-blue-800">{noticeBreakdown[type] || 0}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div className="bg-green-100 p-6 rounded-lg">
-                <h3 className="text-xl font-bold text-green-800">{news.length}</h3>
-                <p className="text-green-600">Total News</p>
+
+              {/* News */}
+              <div className="bg-green-50 p-8 rounded-lg shadow text-center">
+                <div className="text-6xl font-bold text-green-600 mb-2">{news.length}</div>
+                <h3 className="text-xl font-semibold text-green-800 mb-4">Total News</h3>
+                <div className="text-left">
+                  <h4 className="text-sm font-medium text-green-700 mb-2">News by Type:</h4>
+                  <div className="space-y-1">
+                    {['general', 'academic', 'event', 'achievement'].map(type => (
+                      <div key={type} className="flex justify-between items-center text-sm">
+                        <span className="capitalize text-green-600">{type}</span>
+                        <span className="font-semibold text-green-800">{newsBreakdown[type] || 0}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div className="bg-purple-100 p-6 rounded-lg">
-                <h3 className="text-xl font-bold text-purple-800">{teachers.length}</h3>
-                <p className="text-purple-600">Total Teachers</p>
+
+              {/* Teachers */}
+              <div className="bg-purple-50 p-8 rounded-lg shadow text-center">
+                <div className="text-6xl font-bold text-purple-600 mb-2">{teachers.length}</div>
+                <h3 className="text-xl font-semibold text-purple-800 mb-4">Total Teachers</h3>
+                <div className="text-left">
+                  <h4 className="text-sm font-medium text-purple-700 mb-2">Teachers by Rank:</h4>
+                  <div className="space-y-1 max-h-32 overflow-y-auto">
+                    {['Principal', 'Vice Principal', 'Senior Teacher', 'Associate Teacher', 'Assistant Teacher' ].map(rank => (
+                      <div key={rank} className="flex justify-between items-center text-sm">
+                        <span className="text-purple-600">{rank}</span>
+                        <span className="font-semibold text-purple-800">{teacherBreakdown[rank] || 0}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div className="bg-yellow-100 p-6 rounded-lg">
-                <h3 className="text-xl font-bold text-yellow-800">{students.length}</h3>
-                <p className="text-yellow-600">Total Students</p>
+
+              {/* Students */}
+              <div className="bg-yellow-50 p-8 rounded-lg shadow text-center">
+                <div className="text-6xl font-bold text-yellow-600 mb-2">{students.length}</div>
+                <h3 className="text-xl font-semibold text-yellow-800 mb-4">Total Students</h3>
+                <div className="text-left">
+                  <h4 className="text-sm font-medium text-yellow-700 mb-2">Students by Class:</h4>
+                  <div className="space-y-1 max-h-32 overflow-y-auto">
+                    {['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'SSC', 'HSC'].map(classLevel => (
+                      <div key={classLevel} className="flex justify-between items-center text-sm">
+                        <span className="text-yellow-600">Class {classLevel}</span>
+                        <span className="font-semibold text-yellow-800">{studentBreakdown[classLevel] || 0}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         );
+      }
       case 'notices': {
         const filteredNotices = notices.filter(notice => {
           if (noticeTypeFilter && notice.type !== noticeTypeFilter) return false;
@@ -835,15 +1148,15 @@ const AdminPortal = () => {
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredNotices.map(notice => (
-                <div key={notice._id} className="bg-white p-4 rounded-lg shadow">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="font-bold text-lg">{notice.title}</h3>
-                      <p className="text-gray-600 mt-1">{notice.content}</p>
-                      <div className="flex items-center mt-2 space-x-2">
-                        <span className={`px-2 py-1 rounded text-sm ${
+                <div key={notice._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex flex-col h-full">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{notice.title}</h3>
+                      <p className="text-gray-600 text-sm mb-3 line-clamp-3">{notice.content}</p>
+                      <div className="flex flex-wrap items-center gap-2 mb-3">
+                        <span className={`px-2 py-1 rounded text-xs font-medium ${
                           notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
                           notice.type === 'teacher' ? 'bg-green-100 text-green-800' :
                           'bg-purple-100 text-purple-800'
@@ -851,49 +1164,38 @@ const AdminPortal = () => {
                           {notice.type}
                         </span>
                         {notice.pinned && (
-                          <span className="px-2 py-1 rounded text-sm bg-red-100 text-red-800">
+                          <span className="px-2 py-1 rounded text-xs bg-red-100 text-red-800">
                             📌 Pinned
                           </span>
                         )}
                       </div>
                       {notice.attachments && notice.attachments.length > 0 && (
-                        <div className="mt-3">
-                          <h4 className="text-sm font-medium text-gray-700 mb-2">Attachments:</h4>
-                          <div className="space-y-1">
-                            {notice.attachments.map((attachment, index) => (
-                              <a
-                                key={index}
-                                href={`http://localhost:5000/api/notices/download/${attachment.filename}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-800 text-sm bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-full transition duration-200"
-                              >
-                                <span>📎</span>
-                                <span>{attachment.originalName}</span>
-                                <span className="text-xs text-gray-500">
-                                  ({(attachment.size / 1024 / 1024).toFixed(2)} MB)
-                                </span>
-                              </a>
-                            ))}
-                          </div>
+                        <div className="mb-3">
+                          <p className="text-xs text-gray-500">
+                            📎 {notice.attachments.length} attachment{notice.attachments.length !== 1 ? 's' : ''}
+                          </p>
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handleEditNotice(notice)}
-                        className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition duration-200"
-                      >
-                        ✏️ Edit
-                      </button>
-                      <button
-                        onClick={() => handleDeleteNotice(notice._id)}
-                        className="px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition duration-200"
-                      >
-                        🗑️ Delete
-                      </button>
-                      <div className="text-sm text-gray-500 ml-4">
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                      <div className="text-xs text-gray-500">
                         {new Date(notice.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleEditNotice(notice)}
+                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          title="Edit Notice"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteNotice(notice._id)}
+                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                          title="Delete Notice"
+                        >
+                          🗑️ Delete
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -903,7 +1205,7 @@ const AdminPortal = () => {
           </div>
         );
       }
-      case 'edit-notice':
+      case 'edit-notice': {
         return (
           <div>
             <div className="flex items-center mb-6">
@@ -1056,7 +1358,8 @@ const AdminPortal = () => {
             </form>
           </div>
         );
-      case 'add-notice':
+      }
+      case 'add-notice': {
         return (
           <div>
             <div className="flex items-center mb-6">
@@ -1238,6 +1541,7 @@ const AdminPortal = () => {
             </form>
           </div>
         );
+      }
       case 'news': {
         const filteredNews = news.filter(item => {
           if (newsTypeFilter && item.type !== newsTypeFilter) return false;
@@ -1610,12 +1914,6 @@ const AdminPortal = () => {
                   </p>
                   {selectedFeaturedImage && (
                     <div className="mt-2 flex items-center space-x-2">
-                      <img
-                        src={URL.createObjectURL(selectedFeaturedImage)}
-                        alt="Preview"
-                        className="w-20 h-12 object-cover rounded border"
-                      />
-                      <span className="text-sm text-gray-600">{selectedFeaturedImage.name}</span>
                       <button
                         type="button"
                         onClick={() => setSelectedFeaturedImage(null)}
@@ -1757,7 +2055,21 @@ const AdminPortal = () => {
             </form>
           </div>
         );
-      case 'teachers':
+      case 'teachers': {
+        // Sort teachers by rank priority
+        const sortedTeachers = [...teachers].sort((a, b) => {
+          const rankOrder = {
+            'Principal': 1,
+            'Vice Principal': 2,
+            'Senior Teacher': 3,
+            'Associate Teacher': 4,
+            'Assistant Teacher': 5
+          };
+          const rankA = rankOrder[a.rank] || 99;
+          const rankB = rankOrder[b.rank] || 99;
+          return rankA - rankB;
+        });
+
         return (
           <div>
             <div className="flex justify-between items-center mb-6">
@@ -1771,7 +2083,7 @@ const AdminPortal = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {teachers.map((teacher) => (
+              {sortedTeachers.map((teacher) => (
                 <div key={teacher._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
                   <div className="flex flex-col h-full">
                     <div className="flex-1">
@@ -1788,7 +2100,10 @@ const AdminPortal = () => {
                         )}
                       </div>
 
-                      <h3 className="font-bold text-lg mb-2">{teacher.name}</h3>
+                      <h3 className="font-bold text-lg mb-1">{teacher.name}</h3>
+                      {teacher.rank && (
+                        <p className="text-purple-600 font-medium text-sm mb-2">({teacher.rank})</p>
+                      )}
                       <p className="text-blue-600 text-sm mb-2">{teacher.educationQualification}</p>
                       <p className="text-gray-600 text-sm mb-3">{teacher.researchSubject}</p>
 
@@ -1856,6 +2171,7 @@ const AdminPortal = () => {
             )}
           </div>
         );
+      }
       case 'parents':
         return (
           <div>
@@ -1950,7 +2266,7 @@ const AdminPortal = () => {
         );
       case 'students': {
         const filteredStudents = students.filter(student => {
-          if (studentClassFilter && student.class.toString() !== studentClassFilter) return false;
+          if (studentClassFilter && mapClassLevel(student.class.toString()) !== studentClassFilter) return false;
           if (studentSectionFilter && student.section !== studentSectionFilter) return false;
           return true;
         });
@@ -2092,6 +2408,87 @@ const AdminPortal = () => {
                 >
                   Add First Student
                 </button>
+              </div>
+            )}
+          </div>
+        );
+      }
+      case 'classes': {
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Classes</h2>
+              <button
+                onClick={handleRemoveSeededTeachers}
+                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
+              >
+                🗑️ Remove Seeded Teachers
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {classes.map((cls) => (
+                <div key={cls._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex flex-col h-full">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-2">{cls.name}</h3>
+                      <p className="text-gray-600 mb-2">Level: {cls.level}</p>
+                      <div className="mb-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Teachers:</label>
+                        <div className="max-h-32 overflow-y-auto border border-gray-300 rounded p-2">
+                          {teachers.map(teacher => {
+                            const teacherId = teacher.user?._id || teacher._id;
+                            const isAssigned = cls.teachers && cls.teachers.some(t => t._id === teacherId);
+                            const isPending = pendingTeacherAssignments[cls._id]?.has(teacherId) || false;
+                            const willBeAssigned = isPending ? !isAssigned : isAssigned;
+                            return (
+                              <label key={teacher._id} className="flex items-center text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={willBeAssigned}
+                                  onChange={() => handlePendingToggleTeacher(cls._id, teacherId)}
+                                  className="mr-2"
+                                />
+                                {teacher.name} ({teacher.rank})
+                                {isPending && <span className="ml-1 text-orange-500">*</span>}
+                              </label>
+                            );
+                          })}
+                        </div>
+                        {pendingTeacherAssignments[cls._id] && (
+                          <button
+                            onClick={() => handleApplyTeacherAssignments(cls._id)}
+                            className="mt-2 px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
+                          >
+                            Update Teachers
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-gray-600 mb-2">
+                        Students: {students.filter(s => mapClassLevel(s.class.toString()) === cls.level).length}
+                      </p>
+                      <p className="text-gray-600 mb-2">
+                        Subjects: {cls.subjects?.length || 0}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                      <div className="text-xs text-gray-500">
+                        Created: {new Date(cls.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {classes.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">📖</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Classes Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Classes can be created by teachers or seeded from data.
+                </p>
               </div>
             )}
           </div>
@@ -2597,12 +2994,20 @@ const AdminPortal = () => {
                     onChange={(e) => setRoutineForm({...routineForm, teacher: e.target.value})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
+                    disabled={!routineForm.class}
                   >
-                    <option value="">Select Teacher</option>
-                    {teachers.map(teacher => (
-                      <option key={teacher._id} value={teacher.user?._id || teacher._id}>{teacher.name}</option>
+                    <option value="">
+                      {routineForm.class ? 'Select Teacher' : 'Select a class first'}
+                    </option>
+                    {filteredTeachers.map(teacher => (
+                      <option key={teacher._id} value={teacher.user?._id || teacher._id}>{teacher.name} ({teacher.rank})</option>
                     ))}
                   </select>
+                  {routineForm.class && filteredTeachers.length === 0 && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      No teachers assigned to this class. Please assign teachers in the Classes section first.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -2746,6 +3151,102 @@ const AdminPortal = () => {
             )}
           </div>
         );
+      case 'holidays':
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Holiday Management</h2>
+              <button
+                onClick={() => {
+                  setEditingHoliday(null);
+                  setIsHolidayModalOpen(true);
+                }}
+                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
+              >
+                + Add Holiday
+              </button>
+            </div>
+
+            {holidays.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {holidays.map(holiday => (
+                  <div key={holiday._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition-shadow">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="flex-1">
+                        <h3 className="text-xl font-bold text-gray-800 mb-2">{holiday.title}</h3>
+                        <p className="text-gray-600 mb-2">
+                          {new Date(holiday.startDate).toLocaleDateString('en-US', {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric'
+                          })}
+                          {holiday.endDate && new Date(holiday.startDate).toDateString() !== new Date(holiday.endDate).toDateString() && (
+                            <> to {new Date(holiday.endDate).toLocaleDateString('en-US', {
+                              weekday: 'long',
+                              year: 'numeric',
+                              month: 'long',
+                              day: 'numeric'
+                            })}</>
+                          )}
+                        </p>
+                        {holiday.description && (
+                          <p className="text-gray-500 text-sm mb-2">{holiday.description}</p>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          <span className={`inline-block px-2 py-1 text-xs rounded ${
+                            holiday.type === 'government' ? 'bg-blue-100 text-blue-800' :
+                            holiday.type === 'school' ? 'bg-green-100 text-green-800' :
+                            holiday.type === 'religious' ? 'bg-purple-100 text-purple-800' :
+                            'bg-gray-100 text-gray-800'
+                          }`}>
+                            {holiday.type}
+                          </span>
+                          {holiday.isRecurring && (
+                            <span className="inline-block px-2 py-1 text-xs rounded bg-orange-100 text-orange-800">
+                              Recurring
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-col space-y-2 ml-4">
+                        <button
+                          onClick={() => handleEditHoliday(holiday)}
+                          className="text-blue-600 hover:text-blue-800 text-sm px-3 py-1 rounded hover:bg-blue-50 transition-colors"
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteHoliday(holiday._id)}
+                          className="text-red-600 hover:text-red-800 text-sm px-3 py-1 rounded hover:bg-red-50 transition-colors"
+                        >
+                          🗑️ Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">🎉</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Holidays Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Add holidays to mark special days on the school calendar.
+                </p>
+                <button
+                  onClick={() => {
+                    setEditingHoliday(null);
+                    setIsHolidayModalOpen(true);
+                  }}
+                  className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition duration-200"
+                >
+                  Add First Holiday
+                </button>
+              </div>
+            )}
+          </div>
+        );
       default:
         return <div>Section not found</div>;
     }
@@ -2818,6 +3319,14 @@ const AdminPortal = () => {
               👨‍👩‍👧‍👦 Parents
             </button>
             <button
+              onClick={() => setActiveSection('classes')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'classes' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📖 Classes
+            </button>
+            <button
               onClick={() => setActiveSection('subjects')}
               className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
                 activeSection === 'subjects' || activeSection === 'add-subject' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
@@ -2832,6 +3341,14 @@ const AdminPortal = () => {
               }`}
             >
               📅 Routines
+            </button>
+            <button
+              onClick={() => setActiveSection('holidays')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'holidays' || activeSection === 'add-holiday' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              🎉 Holidays
             </button>
             <button
               onClick={handleLogout}
@@ -2942,6 +3459,18 @@ const AdminPortal = () => {
         classes={classes}
         subjects={subjects}
         teachers={teachers}
+      />
+
+      {/* Add Holiday Modal */}
+      <AddHolidayModal
+        isOpen={isHolidayModalOpen}
+        onClose={() => {
+          setIsHolidayModalOpen(false);
+          setEditingHoliday(null);
+        }}
+        onHolidayAdded={handleHolidayAdded}
+        onHolidayUpdated={handleHolidayUpdated}
+        editingHoliday={editingHoliday}
       />
     </div>
   );

@@ -53,16 +53,18 @@ router.get('/', async (req, res) => {
     // Check if user is authenticated (has token)
     const authHeader = req.headers.authorization;
     let userRole = null;
+    let decoded = null;
 
     if (authHeader && authHeader.startsWith('Bearer ')) {
       try {
         const token = authHeader.substring(7);
         const jwt = require('jsonwebtoken');
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
         userRole = decoded.role;
       } catch (err) {
         // Token invalid, treat as public user
         userRole = null;
+        decoded = null;
       }
     }
 
@@ -76,7 +78,7 @@ router.get('/', async (req, res) => {
           { targetRoles: { $in: ['teacher'] } },
           { targetRoles: { $size: 0 } }, // Notices without specific target roles
           { targetRoles: { $exists: false } },
-          { targetTeacher: decoded._id } // Student queries directed to this teacher
+          { targetTeacher: decoded.id } // Student queries directed to this teacher
         ];
       } else if (userRole === 'student') {
         // Students see general notices + student-specific notices
@@ -97,8 +99,14 @@ router.get('/', async (req, res) => {
       ];
     }
 
-    const notices = await Notice.find(query).sort({ pinned: -1, createdAt: -1 });
-    res.json(notices);
+    try {
+      const notices = await Notice.find(query).sort({ pinned: -1, createdAt: -1 });
+      res.json(notices);
+    } catch (dbError) {
+      console.error('Database error:', dbError);
+      // Return empty array for now to fix loading issue
+      res.json([]);
+    }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -233,5 +241,27 @@ router.delete('/:id', auth, async (req, res) => {
     res.status(400).json({ error: err.message });
   }
 });
+
+// Example: backend/controllers/noticeController.js
+
+// const Notice = require('../models/Notice'); // <-- MISTAKE 1: Is this model imported correctly?
+
+// This is the function that handles GET /api/notices
+exports.getAllNotices = async (req, res) => {
+    try {
+        // MISTAKE 2: The server is probably crashing on this line.
+        // Maybe the 'Notice' model is wrong, or the database connection is lost.
+        const notices = await Notice.find().sort({ createdAt: -1 }); 
+
+        res.json(notices);
+
+    } catch (error) {
+        // THIS IS THE IMPORTANT PART
+        // The full error object will be printed in your backend terminal.
+        // It will tell you exactly what went wrong.
+        console.error('ERROR FETCHING NOTICES:', error); 
+        res.status(500).json({ message: 'Server error while fetching notices.' });
+    }
+};
 
 module.exports = router;

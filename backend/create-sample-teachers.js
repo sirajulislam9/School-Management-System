@@ -18,6 +18,7 @@ const sampleTeachers = [
     bio: "Experienced computer science professor with 15+ years in AI research and teaching.",
     subjects: ["Computer Science", "Data Structures", "Algorithms", "Machine Learning"],
     experience: 15,
+    rank: "Senior Teacher",
     socialLinks: {
       linkedin: "https://linkedin.com/in/sarah-johnson",
       twitter: "https://twitter.com/sarahjohnson",
@@ -37,6 +38,7 @@ const sampleTeachers = [
     bio: "Mathematics professor specializing in applied statistics and data analysis.",
     subjects: ["Mathematics", "Statistics", "Calculus", "Linear Algebra"],
     experience: 12,
+    rank: "Assistant Teacher",
     socialLinks: {
       linkedin: "https://linkedin.com/in/michael-chen"
     }
@@ -55,6 +57,7 @@ const sampleTeachers = [
     bio: "Physics professor with expertise in quantum mechanics and nanotechnology research.",
     subjects: ["Physics", "Quantum Physics", "Thermodynamics", "Electronics"],
     experience: 18,
+    rank: "Principal",
     socialLinks: {
       linkedin: "https://linkedin.com/in/emily-rodriguez",
       youtube: "https://youtube.com/@quantumphysics"
@@ -73,6 +76,7 @@ const sampleTeachers = [
     bio: "English literature professor and published author specializing in contemporary fiction.",
     subjects: ["English Literature", "Creative Writing", "Poetry", "Journalism"],
     experience: 10,
+    rank: "Associate Teacher",
     socialLinks: {
       twitter: "https://twitter.com/jenniferpark",
       instagram: "https://instagram.com/jenniferpark_author"
@@ -122,7 +126,8 @@ async function createSampleTeachers() {
         contactNumber: teacherData.contactNumber,
         bio: teacherData.bio,
         subjects: teacherData.subjects,
-        experience: teacherData.experience
+        experience: teacherData.experience,
+        rank: teacherData.rank
       });
 
       await teacher.save();

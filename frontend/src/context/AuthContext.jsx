@@ -15,7 +15,7 @@ export const AuthProvider = ({ children }) => {
         try {
           const payload = JSON.parse(atob(token.split('.')[1]));
           setUser({
-            id: payload.id,
+            _id: payload.id,
             name: payload.name,
             email: payload.email,
             role: payload.role

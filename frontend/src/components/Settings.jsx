@@ -7,8 +7,17 @@ const Settings = () => {
     name: user?.name || '',
     email: user?.email || '',
     phone: '',
-    address: ''
+    address: '',
+    // Teacher-specific fields
+    educationQualification: '',
+    researchSubject: '',
+    contactNumber: '',
+    bio: '',
+    subjects: [],
+    experience: 0,
+    rank: ''
   });
+  const [researchLinks, setResearchLinks] = useState([{ title: '', url: '' }]);
   const [imagePreview, setImagePreview] = useState(profileImage || null);
   const [loading, setLoading] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -37,8 +46,20 @@ const Settings = () => {
             name: userData.name || '',
             email: userData.email || '',
             phone: userData.phone || '',
-            address: userData.address || ''
+            address: userData.address || '',
+            // Teacher-specific fields
+            educationQualification: userData.educationQualification || '',
+            researchSubject: userData.researchSubject || '',
+            contactNumber: userData.contactNumber || '',
+            bio: userData.bio || '',
+            subjects: userData.subjects || [],
+            experience: userData.experience || 0,
+            rank: userData.rank || ''
           });
+
+          if (userData.researchProfileLinks && userData.researchProfileLinks.length > 0) {
+            setResearchLinks(userData.researchProfileLinks);
+          }
 
           if (userData.profileImage) {
             setImagePreview(userData.profileImage);
@@ -102,7 +123,17 @@ const Settings = () => {
           name: profileData.name,
           phone: profileData.phone,
           address: profileData.address,
-          profileImage: imagePreview
+          profileImage: imagePreview,
+          // Teacher-specific fields
+          ...(user?.role === 'teacher' && {
+            educationQualification: profileData.educationQualification,
+            researchSubject: profileData.researchSubject,
+            contactNumber: profileData.contactNumber,
+            bio: profileData.bio,
+            subjects: profileData.subjects,
+            experience: parseInt(profileData.experience) || 0,
+            rank: profileData.rank
+          })
         })
       });
 
@@ -229,6 +260,129 @@ const Settings = () => {
                 </div>
               </div>
             </div>
+
+            {/* Teacher-Specific Information */}
+            {user?.role === 'teacher' && (
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Professional Information</h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="educationQualification" className="block text-sm font-medium text-gray-700 mb-1">
+                      Education Qualification
+                    </label>
+                    <input
+                      type="text"
+                      id="educationQualification"
+                      name="educationQualification"
+                      value={profileData.educationQualification}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Ph.D in Computer Science"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="researchSubject" className="block text-sm font-medium text-gray-700 mb-1">
+                      Research Subject
+                    </label>
+                    <input
+                      type="text"
+                      id="researchSubject"
+                      name="researchSubject"
+                      value={profileData.researchSubject}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Artificial Intelligence"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="contactNumber" className="block text-sm font-medium text-gray-700 mb-1">
+                      Contact Number
+                    </label>
+                    <input
+                      type="tel"
+                      id="contactNumber"
+                      name="contactNumber"
+                      value={profileData.contactNumber}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="+880 123 456 7890"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="experience" className="block text-sm font-medium text-gray-700 mb-1">
+                      Years of Experience
+                    </label>
+                    <input
+                      type="number"
+                      id="experience"
+                      name="experience"
+                      value={profileData.experience}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      min="0"
+                      placeholder="5"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="rank" className="block text-sm font-medium text-gray-700 mb-1">
+                      Academic Rank
+                    </label>
+                    <select
+                      id="rank"
+                      name="rank"
+                      value={profileData.rank}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                      <option value="">Select Rank</option>
+                      <option value="Principal">Principal</option>
+                      <option value="Vice Principal">Vice Principal</option>
+                      <option value="Senior Teacher">Senior Teacher</option>
+                      <option value="Assistant Teacher">Assistant Teacher</option>
+                      <option value="Associate Teacher">Associate Teacher</option>
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label htmlFor="subjects" className="block text-sm font-medium text-gray-700 mb-1">
+                      Subjects (comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      id="subjects"
+                      name="subjects"
+                      value={Array.isArray(profileData.subjects) ? profileData.subjects.join(', ') : profileData.subjects}
+                      onChange={(e) => {
+                        const subjects = e.target.value.split(',').map(s => s.trim()).filter(s => s);
+                        setProfileData(prev => ({ ...prev, subjects }));
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Mathematics, Physics, Chemistry"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-1">
+                      Bio/About
+                    </label>
+                    <textarea
+                      id="bio"
+                      name="bio"
+                      value={profileData.bio}
+                      onChange={handleInputChange}
+                      rows="4"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Tell us about yourself, your teaching philosophy, achievements, etc."
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {message && (
               <div className={`p-4 rounded-md ${message.includes('successfully') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>

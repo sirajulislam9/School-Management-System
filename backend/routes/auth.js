@@ -79,7 +79,7 @@ router.post('/login', async (req, res) => {
     const token = jwt.sign({ id: user._id, role: user.role, name: user.name }, process.env.JWT_SECRET);
 
     // Include ID in response if it's a student or teacher
-    let responseData = { token, user: { id: user._id, name: user.name, role: user.role } };
+    let responseData = { token, user: { _id: user._id, name: user.name, role: user.role } };
 
     if (user.role === 'student') {
       const Student = require('../models/Student');

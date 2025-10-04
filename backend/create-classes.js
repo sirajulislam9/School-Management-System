@@ -19,13 +19,6 @@ async function createClasses() {
     await Class.deleteMany({});
     console.log('Cleared existing classes');
 
-    // Get all teachers
-    const teachers = await User.find({ role: 'teacher' });
-    if (teachers.length === 0) {
-      console.log('No teachers found. Please run create-sample-teachers.js first.');
-      return;
-    }
-
     // Get all subjects
     const subjects = await Subject.find({});
     if (subjects.length === 0) {
@@ -43,14 +36,10 @@ async function createClasses() {
         subject.applicableClassLevels && subject.applicableClassLevels.includes(level)
       );
 
-      // Assign a teacher (cycle through available teachers)
-      const teacher = teachers[i % teachers.length];
-
       const newClass = new Class({
         name: classData.name,
         level: level,
-        subjects: applicableSubjects.map(s => s._id),
-        teacher: teacher._id
+        subjects: applicableSubjects.map(s => s._id)
       });
 
       await newClass.save();

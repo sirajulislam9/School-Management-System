@@ -107,6 +107,9 @@ const ClassesManagement = () => {
 
                 <div className="space-y-2 mb-4">
                   <p className="text-gray-600">
+                    <span className="font-semibold">Teachers:</span> {cls.teachers ? cls.teachers.map(t => t.name).join(', ') : 'None'}
+                  </p>
+                  <p className="text-gray-600">
                     <span className="font-semibold">Students:</span> {cls.students.length}
                   </p>
                   <p className="text-gray-600">

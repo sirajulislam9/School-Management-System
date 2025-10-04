@@ -106,7 +106,8 @@ router.post('/', auth, upload.single('profilePhoto'), async (req, res) => {
     experience,
     joiningDate,
     socialLinks,
-    teacherId
+    teacherId,
+    rank
   } = req.body;
 
   console.log('Creating teacher with data:', { name, email, teacherId }); // Debug log
@@ -202,6 +203,7 @@ router.post('/', auth, upload.single('profilePhoto'), async (req, res) => {
       bio,
       subjects: parsedSubjects,
       experience: parseInt(experience) || 0,
+      rank,
       profilePhoto
     });
 
@@ -234,7 +236,8 @@ router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
     subjects,
     experience,
     socialLinks,
-    isActive
+    isActive,
+    rank
   } = req.body;
 
   // Explicitly prevent password and teacherId updates
@@ -303,6 +306,7 @@ router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
     teacher.contactNumber = contactNumber || teacher.contactNumber;
     teacher.bio = bio || teacher.bio;
     teacher.experience = experience ? parseInt(experience) : teacher.experience;
+    teacher.rank = rank || teacher.rank;
     teacher.isActive = isActive !== undefined ? isActive === 'true' : teacher.isActive;
 
     await teacher.save();
@@ -337,8 +341,47 @@ router.delete('/:id', auth, async (req, res) => {
     // Delete teacher profile
     await Teacher.findByIdAndDelete(req.params.id);
 
-    // Optionally deactivate user account instead of deleting
-    // await User.findByIdAndUpdate(teacher.user, { isActive: false });
+    // Delete associated user account
+    await User.findByIdAndDelete(teacher.user);
+
+    res.json({ message: 'Teacher deleted successfully' });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Delete teacher by email (admin only)
+router.delete('/by-email/:email', auth, async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Not authorized' });
+  }
+
+  try {
+    // Find user by email
+    const user = await User.findOne({ email: req.params.email });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Find teacher profile
+    const teacher = await Teacher.findOne({ user: user._id });
+    if (!teacher) {
+      return res.status(404).json({ error: 'Teacher profile not found' });
+    }
+
+    // Delete profile photo if exists
+    if (teacher.profilePhoto && teacher.profilePhoto.filename) {
+      const photoPath = path.join(uploadsDir, teacher.profilePhoto.filename);
+      if (fs.existsSync(photoPath)) {
+        fs.unlinkSync(photoPath);
+      }
+    }
+
+    // Delete teacher profile
+    await Teacher.findByIdAndDelete(teacher._id);
+
+    // Delete user account
+    await User.findByIdAndDelete(user._id);
 
     res.json({ message: 'Teacher deleted successfully' });
   } catch (err) {

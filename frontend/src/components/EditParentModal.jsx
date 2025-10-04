@@ -9,13 +9,37 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
     address: '',
     occupation: '',
     relationship: 'father',
-    children: []
+    studentClass: '',
+    studentName: '',
+    additionalChildren: []
   });
   const [students, setStudents] = useState([]);
+  const [filteredStudents, setFilteredStudents] = useState([]);
+  const [additionalFilteredStudents, setAdditionalFilteredStudents] = useState([]);
+  const [additionalClass, setAdditionalClass] = useState('');
+  const [showAdditional, setShowAdditional] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (isOpen && parent) {
+      fetchStudents();
+    }
+  }, [isOpen, parent]);
+
+  useEffect(() => {
+    if (isOpen && parent && students.length > 0) {
+      // Find the primary student (first child) and set class accordingly
+      const primaryChildId = parent.children && parent.children.length > 0 ? parent.children[0] : null;
+      let primaryStudent = null;
+      let studentClass = '';
+
+      if (primaryChildId) {
+        primaryStudent = students.find(s => s.user._id === primaryChildId);
+        if (primaryStudent) {
+          studentClass = primaryStudent.class;
+        }
+      }
+
       setFormData({
         name: parent.name || '',
         email: parent.email || '',
@@ -23,29 +47,143 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
         address: parent.address || '',
         occupation: parent.occupation || '',
         relationship: parent.relationship || 'father',
-        children: parent.children || []
+        studentClass: studentClass,
+        studentName: primaryStudent ? primaryStudent.user._id : '',
+        additionalChildren: parent.children && parent.children.length > 1 ? parent.children.slice(1) : []
       });
-      fetchStudents();
     }
-  }, [isOpen, parent]);
+  }, [isOpen, parent, students]);
 
   const fetchStudents = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/students', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      const [studentsRes, parentsRes] = await Promise.all([
+        axios.get('http://localhost:5000/api/students', {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        }),
+        axios.get('http://localhost:5000/api/parents', {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        })
+      ]);
+
+      console.log('EditParentModal - Students data:', studentsRes.data);
+      console.log('EditParentModal - Parents data:', parentsRes.data);
+      console.log('EditParentModal - Current parent:', parent);
+
+      // Get all assigned student IDs from other parents (exclude current parent)
+      const assignedStudentIds = new Set();
+      parentsRes.data.forEach(p => {
+        console.log('EditParentModal - Parent:', p._id, 'children:', p.children);
+        if (p._id !== parent?._id && p.children) {
+          p.children.forEach(childId => assignedStudentIds.add(childId));
+        }
       });
-      setStudents(response.data);
+
+      console.log('EditParentModal - Assigned student IDs from other parents:', assignedStudentIds);
+
+      // Include current parent's children plus available students
+      const currentParentChildren = parent?.children || [];
+      console.log('EditParentModal - Current parent children:', currentParentChildren);
+
+      const availableStudents = studentsRes.data.filter(student => {
+        const isAssignedToOtherParent = assignedStudentIds.has(student.user._id);
+        const isCurrentParentChild = currentParentChildren.includes(student.user._id);
+        const shouldInclude = !isAssignedToOtherParent || isCurrentParentChild;
+        console.log(`EditParentModal - Student ${student.name} (${student.user._id}): assignedToOther=${isAssignedToOtherParent}, currentParentChild=${isCurrentParentChild}, include=${shouldInclude}`);
+        return shouldInclude;
+      });
+
+      console.log('EditParentModal - Available students:', availableStudents);
+
+      setStudents(availableStudents);
     } catch (error) {
       console.error('Error fetching students:', error);
     }
   };
+
+  // Filter students when class changes
+  useEffect(() => {
+    if (formData.studentClass) {
+      const classLevelToStudentClass = {
+        'I': '1',
+        'II': '2',
+        'III': '3',
+        'IV': '4',
+        'V': '5',
+        'VI': '6',
+        'VII': '7',
+        'VIII': '8',
+        'IX': '9',
+        'X': '10',
+        'HSC': 'HSC1'
+      };
+
+      const studentClassValue = classLevelToStudentClass[formData.studentClass] || formData.studentClass;
+      const filtered = students.filter(student => student.class === studentClassValue);
+      setFilteredStudents(filtered);
+
+      // Clear student selection if not in filtered list
+      if (formData.studentName) {
+        const selectedStudent = filtered.find(student => student.user._id === formData.studentName);
+        if (!selectedStudent) {
+          setFormData(prev => ({ ...prev, studentName: '' }));
+        }
+      }
+    } else {
+      setFilteredStudents([]);
+      setFormData(prev => ({ ...prev, studentName: '' }));
+    }
+  }, [formData.studentClass, students]);
+
+  // Filter additional students when additional class changes
+  useEffect(() => {
+    if (additionalClass) {
+      const classLevelToStudentClass = {
+        'I': '1',
+        'II': '2',
+        'III': '3',
+        'IV': '4',
+        'V': '5',
+        'VI': '6',
+        'VII': '7',
+        'VIII': '8',
+        'IX': '9',
+        'X': '10',
+        'HSC': 'HSC1'
+      };
+
+      const studentClassValue = classLevelToStudentClass[additionalClass] || additionalClass;
+      const filtered = students.filter(student => student.class === studentClassValue);
+      setAdditionalFilteredStudents(filtered);
+    } else {
+      setAdditionalFilteredStudents([]);
+    }
+  }, [additionalClass, students]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const response = await axios.put(`http://localhost:5000/api/parents/${parent._id}`, formData, {
+      // Combine primary student and additional children
+      const allChildren = [];
+      if (formData.studentName) {
+        allChildren.push(formData.studentName);
+      }
+      if (formData.additionalChildren && formData.additionalChildren.length > 0) {
+        allChildren.push(...formData.additionalChildren);
+      }
+
+      const submitData = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        address: formData.address,
+        occupation: formData.occupation,
+        relationship: formData.relationship,
+        children: allChildren
+      };
+
+      const response = await axios.put(`http://localhost:5000/api/parents/${parent._id}`, submitData, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
 
@@ -60,14 +198,6 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
     }
   };
 
-  const handleChildToggle = (studentId) => {
-    setFormData(prev => ({
-      ...prev,
-      children: prev.children.includes(studentId)
-        ? prev.children.filter(id => id !== studentId)
-        : [...prev.children, studentId]
-    }));
-  };
 
   if (!isOpen || !parent) return null;
 
@@ -168,31 +298,138 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Children (Select students this parent is responsible for) *
-            </label>
-            <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-md p-3">
-              {students.length === 0 ? (
-                <p className="text-gray-500 text-sm">No students available. Please add students first.</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2">
-                  {students.map((student) => (
-                    <label key={student._id} className="flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={formData.children.includes(student.user._id)}
-                        onChange={() => handleChildToggle(student.user._id)}
-                        className="mr-2"
-                      />
-                      <span className="text-sm">
-                        {student.name} (Class {student.class} - {student.section})
-                      </span>
-                    </label>
+          {/* Primary Student Selection */}
+          <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">Primary Student</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Class *
+                </label>
+                <select
+                  value={formData.studentClass}
+                  onChange={(e) => setFormData({...formData, studentClass: e.target.value, studentName: ''})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  required
+                >
+                  <option value="">Select Class</option>
+                  <option value="I">Class I</option>
+                  <option value="II">Class II</option>
+                  <option value="III">Class III</option>
+                  <option value="IV">Class IV</option>
+                  <option value="V">Class V</option>
+                  <option value="VI">Class VI</option>
+                  <option value="VII">Class VII</option>
+                  <option value="VIII">Class VIII</option>
+                  <option value="IX">Class IX</option>
+                  <option value="X">Class X</option>
+                  <option value="HSC">HSC</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Student *
+                </label>
+                <select
+                  value={formData.studentName}
+                  onChange={(e) => setFormData({...formData, studentName: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  required
+                  disabled={!formData.studentClass}
+                >
+                  <option value="">
+                    {formData.studentClass ? 'Select Student' : 'Select a class first'}
+                  </option>
+                  {filteredStudents.map((student) => (
+                    <option key={student._id} value={student.user._id}>
+                      {student.name} (Roll: {student.rollNumber})
+                    </option>
                   ))}
-                </div>
-              )}
+                </select>
+              </div>
             </div>
+          </div>
+
+          {/* Additional Students Section */}
+          <div className="border border-gray-200 rounded-lg p-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-800">Additional Students</h3>
+              <button
+                type="button"
+                onClick={() => setShowAdditional(!showAdditional)}
+                className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
+              >
+                {showAdditional ? 'Hide' : 'Add Students from Other Classes'}
+              </button>
+            </div>
+
+            {showAdditional && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Class
+                    </label>
+                    <select
+                      value={additionalClass}
+                      onChange={(e) => setAdditionalClass(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    >
+                      <option value="">Select Class</option>
+                      <option value="I">Class I</option>
+                      <option value="II">Class II</option>
+                      <option value="III">Class III</option>
+                      <option value="IV">Class IV</option>
+                      <option value="V">Class V</option>
+                      <option value="VI">Class VI</option>
+                      <option value="VII">Class VII</option>
+                      <option value="VIII">Class VIII</option>
+                      <option value="IX">Class IX</option>
+                      <option value="X">Class X</option>
+                      <option value="HSC">HSC</option>
+                    </select>
+                  </div>
+                </div>
+
+                {additionalClass && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Select Students
+                    </label>
+                    <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-md p-3">
+                      {additionalFilteredStudents.length === 0 ? (
+                        <p className="text-gray-500 text-sm">No students available in this class.</p>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-2">
+                          {additionalFilteredStudents.map((student) => (
+                            <label key={student._id} className="flex items-center">
+                              <input
+                                type="checkbox"
+                                checked={formData.additionalChildren.includes(student.user._id)}
+                                onChange={() => {
+                                  const isChecked = formData.additionalChildren.includes(student.user._id);
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    additionalChildren: isChecked
+                                      ? prev.additionalChildren.filter(id => id !== student.user._id)
+                                      : [...prev.additionalChildren, student.user._id]
+                                  }));
+                                }}
+                                className="mr-2"
+                              />
+                              <span className="text-sm">
+                                {student.name} (Roll: {student.rollNumber})
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end space-x-3 pt-4">

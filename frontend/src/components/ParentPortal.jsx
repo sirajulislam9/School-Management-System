@@ -4,6 +4,7 @@ import axios from 'axios';
 import { AuthContext } from '../context/AuthContextValue';
 import Messages from './Messages';
 import Notifications from './Notifications';
+import Settings from './Settings';
 
 const ParentPortal = () => {
   const { user, logout } = useContext(AuthContext);
@@ -259,6 +260,14 @@ const ParentPortal = () => {
               📰 News & Notices
             </button>
             <button
+              onClick={() => setActiveTab('settings')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeTab === 'settings' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              ⚙️ Settings
+            </button>
+            <button
               onClick={handleLogout}
               className="w-full text-left px-4 py-3 rounded-lg transition duration-200 hover:bg-red-100 text-red-600"
             >
@@ -472,6 +481,10 @@ const ParentPortal = () => {
                     )}
                   </div>
                 </div>
+              )}
+
+              {activeTab === 'settings' && (
+                <Settings />
               )}
 
               {activeTab === 'news' && (

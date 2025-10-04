@@ -73,6 +73,25 @@ router.post('/', auth, async (req, res) => {
       return res.status(400).json({ error: 'User with this email already exists' });
     }
 
+    // Check if any of the children are already assigned to another parent
+    if (children && children.length > 0) {
+      const existingParents = await Parent.find({
+        children: { $in: children }
+      });
+
+      if (existingParents.length > 0) {
+        // Get student details to provide better error message
+        const students = await Student.find({ user: { $in: children } });
+        const conflictingStudents = students.map(student =>
+          `${student.name} (ID: ${student.studentId}, Roll: ${student.rollNumber})`
+        ).join(', ');
+
+        return res.status(400).json({
+          error: `The following students are already assigned to another parent: ${conflictingStudents}. Each student can only have one parent account.`
+        });
+      }
+    }
+
     // Generate unique parent ID
     const { generateUniqueParentId } = require('../utils/idGenerator');
     const parentId = await generateUniqueParentId();
@@ -126,6 +145,26 @@ router.put('/:id', auth, async (req, res) => {
     const parent = await Parent.findById(req.params.id);
     if (!parent) {
       return res.status(404).json({ error: 'Parent not found' });
+    }
+
+    // Check if any of the children are already assigned to another parent (excluding current parent)
+    if (children && children.length > 0) {
+      const existingParents = await Parent.find({
+        _id: { $ne: req.params.id }, // Exclude current parent
+        children: { $in: children }
+      });
+
+      if (existingParents.length > 0) {
+        // Get student details to provide better error message
+        const students = await Student.find({ user: { $in: children } });
+        const conflictingStudents = students.map(student =>
+          `${student.name} (ID: ${student.studentId}, Roll: ${student.rollNumber})`
+        ).join(', ');
+
+        return res.status(400).json({
+          error: `The following students are already assigned to another parent: ${conflictingStudents}. Each student can only have one parent account.`
+        });
+      }
     }
 
     // Update user info if name or email changed

@@ -13,6 +13,7 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
     bio: '',
     subjects: '',
     experience: '',
+    rank: '',
     researchProfileLinks: [{ title: '', url: '' }],
     socialLinks: {
       facebook: '',
@@ -40,6 +41,7 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
         bio: teacher.bio || '',
         subjects: teacher.subjects ? teacher.subjects.join(', ') : '',
         experience: teacher.experience || '',
+        rank: teacher.rank || '',
         researchProfileLinks: teacher.researchProfileLinks || [{ title: '', url: '' }],
         socialLinks: teacher.socialLinks || {
           facebook: '',
@@ -129,8 +131,12 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
     try {
       const submitData = new FormData();
 
-      // Add all form fields
+      // Add all form fields except password and teacherId (immutable after creation)
       Object.keys(formData).forEach(key => {
+        if (key === 'password' || key === 'teacherId') {
+          // Skip password and teacherId as they cannot be updated
+          return;
+        }
         if (key === 'subjects') {
           submitData.append(key, formData[key].split(',').map(subject => subject.trim()).join(','));
         } else if (key === 'socialLinks') {
@@ -322,6 +328,25 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
                   placeholder="e.g., 5"
                   min="0"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Rank
+                </label>
+                <select
+                  name="rank"
+                  value={formData.rank}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Select Rank</option>
+                  <option value="Principal">Principal</option>
+                  <option value="Vice Principal">Vice Principal</option>
+                  <option value="Senior Teacher">Senior Teacher</option>
+                  <option value="Assistant Teacher">Assistant Teacher</option>
+                  <option value="Associate Teacher">Associate Teacher</option>
+                </select>
               </div>
             </div>
 

@@ -21,6 +21,7 @@ const TeacherPortal = () => {
   const [selectedDayDate, setSelectedDayDate] = useState(null);
   const [scheduleDate, setScheduleDate] = useState(new Date());
   const [scheduleRoutines, setScheduleRoutines] = useState([]);
+  const [upcomingRoutines, setUpcomingRoutines] = useState([]);
 
   // Assignment management state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -32,7 +33,8 @@ const TeacherPortal = () => {
     classId: '',
     dueDate: '',
     scheduledReleaseDate: '',
-    status: 'draft'
+    status: 'draft',
+    assignedSubjects: []
   });
 
   useEffect(() => {
@@ -43,6 +45,26 @@ const TeacherPortal = () => {
         setLoading(true);
         setError(null);
 
+        // Check cache first
+        const cacheKey = `teacher_dashboard_${user._id || user.id}`;
+        const cached = localStorage.getItem(cacheKey);
+        const cacheTime = localStorage.getItem(`${cacheKey}_time`);
+        const now = Date.now();
+        const cacheExpiry = 5 * 60 * 1000; // 5 minutes
+
+        if (cached && cacheTime && (now - parseInt(cacheTime)) < cacheExpiry) {
+          const cachedData = JSON.parse(cached);
+          setClasses(cachedData.classes);
+          setAssignments(cachedData.assignments);
+          setNotices(cachedData.notices);
+          setHolidays(cachedData.holidays);
+          setScheduleRoutines(cachedData.scheduleRoutines);
+          setUpcomingRoutines(cachedData.upcomingRoutines);
+          setScheduleDate(new Date(cachedData.scheduleDate));
+          setLoading(false);
+          return;
+        }
+
         const today = new Date();
         const dayOfWeek = today.getDay();
         let schedDate = new Date(today);
@@ -52,7 +74,12 @@ const TeacherPortal = () => {
         setScheduleDate(schedDate);
         const scheduleDateStr = schedDate.getFullYear() + '-' + String(schedDate.getMonth() + 1).padStart(2, '0') + '-' + String(schedDate.getDate()).padStart(2, '0');
 
-        const [classesRes, assignmentsRes, noticesRes, holidaysRes, scheduleRoutinesRes] = await Promise.all([
+        // Get tomorrow's date for upcoming routines
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = tomorrow.getFullYear() + '-' + String(tomorrow.getMonth() + 1).padStart(2, '0') + '-' + String(tomorrow.getDate()).padStart(2, '0');
+
+        const [classesRes, assignmentsRes, noticesRes, holidaysRes, scheduleRoutinesRes, teacherRoutinesRes, upcomingRoutinesRes] = await Promise.all([
           axios.get('http://localhost:5000/api/classes', {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -77,16 +104,47 @@ const TeacherPortal = () => {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
             }
-          }).catch(() => ({ data: [] })) // Handle case where no routines for the date
+          }).catch(() => ({ data: [] })), // Handle case where no routines for the date
+          axios.get(`http://localhost:5000/api/routines/by-teacher/${user._id || user.id}`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }).catch(() => ({ data: [] })), // Handle case where no routines
+          axios.get(`http://localhost:5000/api/routines/by-teacher/${user._id || user.id}/date/${tomorrowStr}`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }).catch(() => ({ data: [] })) // Handle case where no routines for tomorrow
         ]);
 
-        setClasses(classesRes.data.filter(cls => cls.teachers && cls.teachers.some(t => t._id === (user._id || user.id))));
-        setAssignments(assignmentsRes.data.filter(assignment =>
+        // Get unique class levels from teacher's routines
+        const teacherClassLevels = [...new Set(teacherRoutinesRes.data.map(routine => routine.classLevel))];
+
+        // Filter classes based on teacher's assigned class levels
+        const filteredClasses = classesRes.data.filter(cls => teacherClassLevels.includes(cls.level));
+        const filteredAssignments = assignmentsRes.data.filter(assignment =>
           assignment.teacher === (user._id || user.id)
-        ));
+        );
+
+        setClasses(filteredClasses);
+        setAssignments(filteredAssignments);
         setNotices(noticesRes.data);
         setHolidays(holidaysRes.data);
         setScheduleRoutines(scheduleRoutinesRes.data || []);
+        setUpcomingRoutines(upcomingRoutinesRes.data || []);
+
+        // Cache the data
+        const dataToCache = {
+          classes: filteredClasses,
+          assignments: filteredAssignments,
+          notices: noticesRes.data,
+          holidays: holidaysRes.data,
+          scheduleRoutines: scheduleRoutinesRes.data || [],
+          upcomingRoutines: upcomingRoutinesRes.data || [],
+          scheduleDate: schedDate.toISOString()
+        };
+        localStorage.setItem(cacheKey, JSON.stringify(dataToCache));
+        localStorage.setItem(`${cacheKey}_time`, now.toString());
       } catch (err) {
         console.error('Error fetching data:', err);
         setError('Failed to load dashboard data');
@@ -105,6 +163,19 @@ const TeacherPortal = () => {
 
   // Assignment management functions
   const handleCreateAssignment = () => {
+    // Get assigned subjects for this teacher
+    const assignedSubjects = [];
+    classes.forEach(cls => {
+      cls.teacherAssignments?.forEach(ta => {
+        if (ta.teacher._id === (user._id || user.id)) {
+          assignedSubjects.push({
+            subject: ta.subject,
+            class: cls
+          });
+        }
+      });
+    });
+
     setAssignmentForm({
       title: '',
       description: '',
@@ -112,13 +183,27 @@ const TeacherPortal = () => {
       classId: '',
       dueDate: '',
       scheduledReleaseDate: '',
-      status: 'draft'
+      status: 'draft',
+      assignedSubjects // Add assigned subjects to form
     });
     setEditingAssignment(null);
     setShowCreateModal(true);
   };
 
   const handleEditAssignment = (assignment) => {
+    // Get assigned subjects for this teacher
+    const assignedSubjects = [];
+    classes.forEach(cls => {
+      cls.teacherAssignments?.forEach(ta => {
+        if (ta.teacher._id === (user._id || user.id)) {
+          assignedSubjects.push({
+            subject: ta.subject,
+            class: cls
+          });
+        }
+      });
+    });
+
     setAssignmentForm({
       title: assignment.title,
       description: assignment.description,
@@ -126,7 +211,8 @@ const TeacherPortal = () => {
       classId: assignment.class?._id || assignment.class,
       dueDate: assignment.dueDate ? new Date(assignment.dueDate).toISOString().split('T')[0] : '',
       scheduledReleaseDate: assignment.scheduledReleaseDate ? new Date(assignment.scheduledReleaseDate).toISOString().split('T')[0] : '',
-      status: assignment.status
+      status: assignment.status,
+      assignedSubjects // Add assigned subjects to form
     });
     setEditingAssignment(assignment);
     setShowCreateModal(true);
@@ -372,40 +458,76 @@ const TeacherPortal = () => {
     </div>
   );
 
-  const renderClasses = () => (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-gray-800">My Classes</h2>
-      </div>
+  const renderClassSection = () => {
+    // Get assigned subjects for this teacher
+    const assignedSubjects = [];
+    classes.forEach(cls => {
+      cls.teacherAssignments?.forEach(ta => {
+        if (ta.teacher._id === (user._id || user.id)) {
+          assignedSubjects.push({
+            subject: ta.subject,
+            class: cls
+          });
+        }
+      });
+    });
 
-      {classes.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {classes.map(cls => (
-            <div key={cls._id} className="bg-white p-6 rounded-lg shadow">
-              <h3 className="text-xl font-bold text-gray-800 mb-2">{cls.name}</h3>
-              <p className="text-gray-600 mb-2">Level: {cls.level}</p>
-              <p className="text-gray-600 mb-4">
-                Students: {cls.students?.length || 0}
-              </p>
-              <div className="flex space-x-2">
-                <button className="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700">
-                  View Students
-                </button>
-                <button className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">
-                  View Assignments
-                </button>
-              </div>
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <h2 className="text-2xl font-bold text-gray-800">Class Section</h2>
+        </div>
+
+        {/* Assigned Subjects */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-xl font-bold text-gray-800 mb-4">My Assigned Subjects</h3>
+          {assignedSubjects.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {assignedSubjects.map((item, index) => (
+                <div key={index} className="border rounded-lg p-4">
+                  <h4 className="font-semibold text-lg text-blue-600">{item.subject.name}</h4>
+                  <p className="text-gray-600">Class: {item.class.name} - Section {item.class.section}</p>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : (
+            <p className="text-gray-500">No subjects assigned yet</p>
+          )}
         </div>
-      ) : (
-        <div className="text-center py-12">
-          <p className="text-gray-500 text-lg">No classes found</p>
-          <p className="text-gray-400">Create your first class to get started</p>
+
+        {/* Upcoming Classes */}
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-xl font-bold text-gray-800 mb-4">Next Day's Classes</h3>
+          {upcomingRoutines.length > 0 ? (
+            <div className="space-y-3">
+              {upcomingRoutines.map(routine => (
+                <div key={routine._id} className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex-1">
+                    <div className="flex items-center space-x-4">
+                      <span className="font-semibold text-gray-800">
+                        Period {routine.period}
+                      </span>
+                      <span className="text-gray-600">
+                        {routine.startTime} - {routine.endTime}
+                      </span>
+                      <span className="text-blue-600 font-medium">
+                        {routine.subject?.name || 'N/A'}
+                      </span>
+                    </div>
+                    <div className="text-sm text-gray-500 mt-1">
+                      Class {routine.classLevel} - Section {routine.section} • Room {routine.room}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-500">No classes scheduled for tomorrow</p>
+          )}
         </div>
-      )}
-    </div>
-  );
+      </div>
+    );
+  };
 
   const renderAssignments = () => (
     <div className="space-y-6">
@@ -517,18 +639,18 @@ const TeacherPortal = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Class *
+                    Subject *
                   </label>
                   <select
-                    value={assignmentForm.classId}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, classId: e.target.value})}
+                    value={assignmentForm.subject}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, subject: e.target.value, classId: ''})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   >
-                    <option value="">Select Class</option>
-                    {classes.map(cls => (
-                      <option key={cls._id} value={cls._id}>
-                        {cls.name} ({cls.level})
+                    <option value="">Select Subject</option>
+                    {assignmentForm.assignedSubjects?.map((item, index) => (
+                      <option key={index} value={item.subject._id}>
+                        {item.subject.name} (Class {item.class.level} - Section {item.class.section})
                       </option>
                     ))}
                   </select>
@@ -536,16 +658,24 @@ const TeacherPortal = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Subject *
+                    Class *
                   </label>
-                  <input
-                    type="text"
-                    value={assignmentForm.subject}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, subject: e.target.value})}
+                  <select
+                    value={assignmentForm.classId}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, classId: e.target.value})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="e.g., Mathematics"
                     required
-                  />
+                    disabled={!assignmentForm.subject}
+                  >
+                    <option value="">Select Class</option>
+                    {assignmentForm.assignedSubjects
+                      ?.filter(item => item.subject._id === assignmentForm.subject)
+                      .map((item, index) => (
+                        <option key={index} value={item.class._id}>
+                          {item.class.name} ({item.class.level} - Section {item.class.section})
+                        </option>
+                      ))}
+                  </select>
                 </div>
               </div>
 
@@ -877,8 +1007,8 @@ const TeacherPortal = () => {
     switch (activeSection) {
       case 'dashboard':
         return renderDashboard();
-      case 'classes':
-        return renderClasses();
+      case 'class-section':
+        return renderClassSection();
       case 'assignments':
         return renderAssignments();
       case 'schedule':
@@ -923,14 +1053,14 @@ const TeacherPortal = () => {
               📊 Dashboard
             </button>
             <button
-              onClick={() => setActiveSection('classes')}
+              onClick={() => setActiveSection('class-section')}
               className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
-                activeSection === 'classes'
+                activeSection === 'class-section'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'
               }`}
             >
-              📚 Classes
+              📚 Class Section
             </button>
             <button
               onClick={() => setActiveSection('assignments')}

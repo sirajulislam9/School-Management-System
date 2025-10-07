@@ -11,18 +11,24 @@ router.get('/', auth, async (req, res) => {
     try {
       if (req.user.role === 'admin') {
         classes = await Class.find({})
-          .populate('teacher', 'name')
+          .populate('teachers', 'name')
           .populate('students', 'name')
-          .populate('subjects', 'name type papers');
+          .populate('subjects', 'name type papers')
+          .populate('teacherAssignments.teacher', 'name')
+          .populate('teacherAssignments.subject', 'name');
       } else if (req.user.role === 'teacher') {
         classes = await Class.find({ teachers: req.user.id })
           .populate('students', 'name')
           .populate('subjects', 'name type papers')
-          .populate('teachers', 'name');
+          .populate('teachers', 'name')
+          .populate('teacherAssignments.teacher', 'name')
+          .populate('teacherAssignments.subject', 'name');
       } else {
         classes = await Class.find({ students: req.user.id })
           .populate('teachers', 'name')
-          .populate('subjects', 'name type papers');
+          .populate('subjects', 'name type papers')
+          .populate('teacherAssignments.teacher', 'name')
+          .populate('teacherAssignments.subject', 'name');
       }
     } catch (populateError) {
       console.error('Populate error:', populateError);
@@ -55,7 +61,7 @@ router.post('/', auth, async (req, res) => {
 });
 
 router.put('/:id', auth, async (req, res) => {
-  const { name, level, subjects, teachers } = req.body;
+  const { name, level, section, subjects, teachers, teacherAssignments } = req.body;
   try {
     const cls = await Class.findById(req.params.id);
     if (!cls) {
@@ -69,13 +75,19 @@ router.put('/:id', auth, async (req, res) => {
 
     cls.name = name;
     cls.level = level;
+    cls.section = section || cls.section;
     cls.subjects = subjects;
     if (req.user.role === 'admin' && teachers) {
       cls.teachers = teachers;
     }
+    if (req.user.role === 'admin' && teacherAssignments) {
+      cls.teacherAssignments = teacherAssignments;
+    }
     await cls.save();
     await cls.populate('subjects', 'name type papers');
     await cls.populate('teachers', 'name');
+    await cls.populate('teacherAssignments.teacher', 'name');
+    await cls.populate('teacherAssignments.subject', 'name');
     res.json(cls);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -91,6 +103,62 @@ router.delete('/:id', auth, async (req, res) => {
     }
     await Class.findByIdAndDelete(req.params.id);
     res.json({ message: 'Class deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Teacher Appointment endpoints
+router.get('/:id/teacher-appointments', auth, async (req, res) => {
+  try {
+    const cls = await Class.findById(req.params.id)
+      .populate('teacherAssignments.teacher', 'name')
+      .populate('teacherAssignments.subject', 'name');
+    if (!cls) {
+      return res.status(404).json({ error: 'Class not found' });
+    }
+    res.json(cls.teacherAssignments);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/:id/teacher-appointments', auth, async (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  const { subject, teacher } = req.body;
+  try {
+    const cls = await Class.findById(req.params.id);
+    if (!cls) {
+      return res.status(404).json({ error: 'Class not found' });
+    }
+
+    // Check if appointment already exists
+    const existing = cls.teacherAssignments.find(ta => ta.subject.toString() === subject && ta.teacher.toString() === teacher);
+    if (existing) {
+      return res.status(400).json({ error: 'Teacher already appointed to this subject' });
+    }
+
+    cls.teacherAssignments.push({ subject, teacher });
+    await cls.save();
+    await cls.populate('teacherAssignments.teacher', 'name');
+    await cls.populate('teacherAssignments.subject', 'name');
+    res.status(201).json(cls.teacherAssignments);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.delete('/:id/teacher-appointments/:appointmentId', auth, async (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  try {
+    const cls = await Class.findById(req.params.id);
+    if (!cls) {
+      return res.status(404).json({ error: 'Class not found' });
+    }
+
+    cls.teacherAssignments = cls.teacherAssignments.filter(ta => ta._id.toString() !== req.params.appointmentId);
+    await cls.save();
+    res.json({ message: 'Teacher appointment removed successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

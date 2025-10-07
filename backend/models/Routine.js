@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const routineSchema = new mongoose.Schema({
   classLevel: { type: String, enum: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'], required: true },
+  section: { type: String, required: true, default: 'A' }, // Add section field
   dayOfWeek: { type: String, enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], required: true },
   period: { type: Number, required: true, min: 1, max: 6 }, // Period number (1-6)
   startTime: { type: String, required: true }, // e.g., "09:00"
@@ -15,7 +16,7 @@ const routineSchema = new mongoose.Schema({
 // Indexes for performance
 routineSchema.index({ teacher: 1, dayOfWeek: 1, startTime: 1 });
 routineSchema.index({ room: 1, dayOfWeek: 1, period: 1 });
-routineSchema.index({ classLevel: 1, dayOfWeek: 1, period: 1 });
+routineSchema.index({ classLevel: 1, section: 1, dayOfWeek: 1, period: 1 });
 
 // Static method to generate standard schedule
 routineSchema.statics.generateStandardSchedule = function() {
@@ -54,7 +55,7 @@ routineSchema.methods.checkConflict = async function() {
     $or: [
       { teacher: this.teacher, dayOfWeek: this.dayOfWeek, startTime: this.startTime },
       { room: this.room, dayOfWeek: this.dayOfWeek, startTime: this.startTime },
-      { classLevel: this.classLevel, dayOfWeek: this.dayOfWeek, period: this.period }
+      { classLevel: this.classLevel, section: this.section, dayOfWeek: this.dayOfWeek, period: this.period }
     ],
     _id: { $ne: this._id },
     isActive: true // Only check active routines for conflicts
@@ -68,7 +69,7 @@ routineSchema.statics.checkConflicts = async function(routineData) {
   const conflicts = await this.find({
     $or: [
       { teacher: routineData.teacher, dayOfWeek: routineData.dayOfWeek, startTime: routineData.startTime },
-      { classLevel: routineData.classLevel, dayOfWeek: routineData.dayOfWeek, period: routineData.period }
+      { classLevel: routineData.classLevel, section: routineData.section, dayOfWeek: routineData.dayOfWeek, period: routineData.period }
     ],
     _id: { $ne: routineData._id || null },
     isActive: true

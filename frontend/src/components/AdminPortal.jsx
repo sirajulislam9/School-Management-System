@@ -22,7 +22,6 @@ const AdminPortal = () => {
   const [teachers, setTeachers] = useState([]);
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
-  const [pendingTeacherAssignments, setPendingTeacherAssignments] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -52,6 +51,7 @@ const AdminPortal = () => {
   const [selectedDay, setSelectedDay] = useState('Monday');
   const [routineForm, setRoutineForm] = useState({
     class: '',
+    section: 'A',
     dayOfWeek: 'Monday',
     period: 1,
     startTime: '09:00',
@@ -84,13 +84,13 @@ const AdminPortal = () => {
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
   const [editingHoliday, setEditingHoliday] = useState(null);
 
-  // Filter subjects and teachers based on selected class
+  // Filter subjects based on selected class
   const [filteredSubjects, setFilteredSubjects] = useState([]);
-  const [filteredTeachers, setFilteredTeachers] = useState([]);
+  const [availableTeachers, setAvailableTeachers] = useState([]);
 
-  // Update filtered subjects and teachers when class changes
+  // Update filtered subjects when class changes
   useEffect(() => {
-    const { class: selectedClass, subject: selectedSubject, teacher: selectedTeacher } = routineForm;
+    const { class: selectedClass, subject: selectedSubject } = routineForm;
     if (selectedClass && subjects.length > 0) {
       const applicableSubjects = subjects.filter(subject =>
         subject.applicableClassLevels && subject.applicableClassLevels.includes(selectedClass)
@@ -104,40 +104,38 @@ const AdminPortal = () => {
           setRoutineForm(prev => ({ ...prev, subject: '' }));
         }
       }
-
-      // Filter teachers assigned to this class
-      const classObj = classes.find(cls => cls.level === selectedClass);
-      if (classObj && classObj.teachers) {
-        const assignedTeachers = teachers.filter(teacher =>
-          classObj.teachers.some(t => t._id === (teacher.user?._id || teacher._id))
-        );
-        setFilteredTeachers(assignedTeachers);
-
-        // Clear selected teacher if not assigned to the new class
-        if (selectedTeacher) {
-          const isAssigned = assignedTeachers.some(t => (t.user?._id || t._id) === selectedTeacher);
-          if (!isAssigned) {
-            setRoutineForm(prev => ({ ...prev, teacher: '' }));
-          }
-        }
-      } else {
-        setFilteredTeachers([]);
-        if (selectedTeacher) {
-          setRoutineForm(prev => ({ ...prev, teacher: '' }));
-        }
-      }
     } else {
       setFilteredSubjects([]);
-      setFilteredTeachers([]);
       // Clear selections when no class is selected
       if (selectedSubject) {
         setRoutineForm(prev => ({ ...prev, subject: '' }));
       }
-      if (selectedTeacher) {
-        setRoutineForm(prev => ({ ...prev, teacher: '' }));
-      }
     }
-  }, [routineForm, subjects, teachers, classes]);
+  }, [routineForm, subjects, classes]);
+
+  // Fetch available teachers when class, section, and subject change
+  useEffect(() => {
+    const fetchAvailableTeachers = async () => {
+      const { class: selectedClass, section, subject } = routineForm;
+      if (selectedClass && section && subject) {
+        try {
+          const response = await axios.get(`http://localhost:5000/api/routines/available-teachers?classLevel=${selectedClass}&section=${section}&subject=${subject}`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          });
+          setAvailableTeachers(response.data);
+        } catch (err) {
+          console.error('Error fetching available teachers:', err);
+          setAvailableTeachers([]);
+        }
+      } else {
+        setAvailableTeachers([]);
+      }
+    };
+
+    fetchAvailableTeachers();
+  }, [routineForm.class, routineForm.section, routineForm.subject]);
 
   // Filter states
   const [newsTypeFilter, setNewsTypeFilter] = useState('');
@@ -471,7 +469,7 @@ const AdminPortal = () => {
     console.log('Filtered subjects:', filteredSubjects.length);
 
     // Validate required fields
-    if (!routineForm.class || !routineForm.subject || !routineForm.teacher || !routineForm.room) {
+    if (!routineForm.class || !routineForm.section || !routineForm.subject || !routineForm.teacher || !routineForm.room) {
       alert('Please fill in all required fields');
       return;
     }
@@ -526,6 +524,7 @@ const AdminPortal = () => {
       // Reset form
       setRoutineForm({
         class: '',
+        section: 'A',
         dayOfWeek: 'Monday',
         period: 1,
         startTime: '09:00',
@@ -586,105 +585,8 @@ const AdminPortal = () => {
     ));
   };
 
-  const handlePendingToggleTeacher = (classId, teacherId) => {
-    // Ensure teacherId is a string
-    const id = typeof teacherId === 'object' ? teacherId._id : teacherId;
 
-    setPendingTeacherAssignments(prev => {
-      const current = prev[classId] || new Set();
-      const newSet = new Set(current);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return { ...prev, [classId]: newSet };
-    });
-  };
 
-  const handleApplyTeacherAssignments = async (classId) => {
-    try {
-      const currentClass = classes.find(cls => cls._id === classId);
-      if (!currentClass) return;
-
-      // Robustly get current teacher IDs, handling both objects and strings
-      const currentTeachers = (currentClass.teachers || []).map(t => typeof t === 'object' ? t._id : t);
-      const toggled = pendingTeacherAssignments[classId] || new Set();
-
-      let updatedTeachers = [...currentTeachers];
-      toggled.forEach(teacherId => {
-        if (updatedTeachers.includes(teacherId)) {
-          updatedTeachers = updatedTeachers.filter(id => id !== teacherId);
-        } else {
-          updatedTeachers.push(teacherId);
-        }
-      });
-
-      const response = await axios.put(`http://localhost:5000/api/classes/${classId}`, {
-        teachers: updatedTeachers
-      }, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      setClasses(prev => prev.map(cls =>
-        cls._id === classId ? response.data : cls
-      ));
-
-      // Clear pending
-      setPendingTeacherAssignments(prev => {
-        const newState = { ...prev };
-        delete newState[classId];
-        return newState;
-      });
-
-      alert('Teacher assignments updated successfully!');
-    } catch (error) {
-      console.error('Error updating teacher assignments:', error);
-      alert('Failed to update teacher assignments.');
-    }
-  };
-
-  const handleRemoveSeededTeachers = async () => {
-    if (!window.confirm('Are you sure you want to remove all seeded teachers? This will delete their accounts and profiles.')) {
-      return;
-    }
-
-    try {
-      const seededEmails = [
-        'sarah.johnson@school.edu',
-        'michael.chen@school.edu',
-        'emily.rodriguez@school.edu',
-        'jennifer.park@school.edu'
-      ];
-
-      for (const email of seededEmails) {
-        try {
-          await axios.delete(`http://localhost:5000/api/teachers/by-email/${email}`, {
-            headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
-            }
-          });
-        } catch {
-          console.log(`Teacher ${email} not found or already removed`);
-        }
-      }
-
-      // Refresh teachers list
-      const teachersResponse = await axios.get('http://localhost:5000/api/teachers/admin', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-      setTeachers(teachersResponse.data);
-
-      alert('Seeded teachers removed successfully!');
-    } catch (error) {
-      console.error('Error removing seeded teachers:', error);
-      alert('Failed to remove some seeded teachers.');
-    }
-  };
 
   const handleEditHoliday = (holiday) => {
     setEditingHoliday(holiday);
@@ -2413,87 +2315,6 @@ const AdminPortal = () => {
           </div>
         );
       }
-      case 'classes': {
-        return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Classes</h2>
-              <button
-                onClick={handleRemoveSeededTeachers}
-                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
-              >
-                🗑️ Remove Seeded Teachers
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {classes.map((cls) => (
-                <div key={cls._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
-                  <div className="flex flex-col h-full">
-                    <div className="flex-1">
-                      <h3 className="font-bold text-lg mb-2">{cls.name}</h3>
-                      <p className="text-gray-600 mb-2">Level: {cls.level}</p>
-                      <div className="mb-2">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Teachers:</label>
-                        <div className="max-h-32 overflow-y-auto border border-gray-300 rounded p-2">
-                          {teachers.map(teacher => {
-                            const teacherId = teacher.user?._id || teacher._id;
-                            const isAssigned = cls.teachers && cls.teachers.some(t => t._id === teacherId);
-                            const isPending = pendingTeacherAssignments[cls._id]?.has(teacherId) || false;
-                            const willBeAssigned = isPending ? !isAssigned : isAssigned;
-                            return (
-                              <label key={teacher._id} className="flex items-center text-sm">
-                                <input
-                                  type="checkbox"
-                                  checked={willBeAssigned}
-                                  onChange={() => handlePendingToggleTeacher(cls._id, teacherId)}
-                                  className="mr-2"
-                                />
-                                {teacher.name} ({teacher.rank})
-                                {isPending && <span className="ml-1 text-orange-500">*</span>}
-                              </label>
-                            );
-                          })}
-                        </div>
-                        {pendingTeacherAssignments[cls._id] && (
-                          <button
-                            onClick={() => handleApplyTeacherAssignments(cls._id)}
-                            className="mt-2 px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
-                          >
-                            Update Teachers
-                          </button>
-                        )}
-                      </div>
-                      <p className="text-gray-600 mb-2">
-                        Students: {students.filter(s => mapClassLevel(s.class.toString()) === cls.level).length}
-                      </p>
-                      <p className="text-gray-600 mb-2">
-                        Subjects: {cls.subjects?.length || 0}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                        Created: {new Date(cls.createdAt || Date.now()).toLocaleDateString()}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {classes.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">📖</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Classes Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
-                  Classes can be created by teachers or seeded from data.
-                </p>
-              </div>
-            )}
-          </div>
-        );
-      }
       case 'subjects': {
         const filteredSubjects = subjects.filter(subject => {
           if (subjectClassFilter && !subject.applicableClassLevels.includes(subjectClassFilter)) return false;
@@ -2926,6 +2747,23 @@ const AdminPortal = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Section *
+                  </label>
+                  <select
+                    value={routineForm.section}
+                    onChange={(e) => setRoutineForm({...routineForm, section: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                    <option value="D">Section D</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
                     Day of Week *
                   </label>
                   <select
@@ -2969,7 +2807,6 @@ const AdminPortal = () => {
                     onChange={(e) => setRoutineForm({...routineForm, subject: e.target.value})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
-                    disabled={!routineForm.class}
                   >
                     <option value="">
                       {routineForm.class ? 'Select Subject' : 'Select a class first'}
@@ -2994,20 +2831,15 @@ const AdminPortal = () => {
                     onChange={(e) => setRoutineForm({...routineForm, teacher: e.target.value})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
-                    disabled={!routineForm.class}
+                    disabled={!routineForm.class || !routineForm.subject}
                   >
                     <option value="">
-                      {routineForm.class ? 'Select Teacher' : 'Select a class first'}
+                      {routineForm.class && routineForm.subject ? 'Select Teacher' : 'Select class and subject first'}
                     </option>
-                    {filteredTeachers.map(teacher => (
-                      <option key={teacher._id} value={teacher.user?._id || teacher._id}>{teacher.name} ({teacher.rank})</option>
+                    {availableTeachers.map(teacher => (
+                      <option key={teacher._id} value={teacher._id}>{teacher.name}</option>
                     ))}
                   </select>
-                  {routineForm.class && filteredTeachers.length === 0 && (
-                    <p className="text-sm text-gray-500 mt-1">
-                      No teachers assigned to this class. Please assign teachers in the Classes section first.
-                    </p>
-                  )}
                 </div>
 
                 <div>
@@ -3147,6 +2979,102 @@ const AdminPortal = () => {
                 >
                   Create First Routine
                 </button>
+              </div>
+            )}
+          </div>
+        );
+      case 'appoint-teachers':
+        return (
+          <div>
+            <h2 className="text-2xl font-bold mb-6">Appoint Teachers to Classes</h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {classes.map(cls => (
+                <div key={cls._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <h3 className="text-xl font-bold mb-4">{cls.name} - Section {cls.section}</h3>
+
+                  <div className="space-y-4">
+                    {cls.subjects.map(subject => {
+                      const assignment = cls.teacherAssignments?.find(ta => ta.subject._id === subject._id);
+                      return (
+                        <div key={subject._id} className="border rounded p-3">
+                          <div className="flex justify-between items-center mb-2">
+                            <span className="font-medium">{subject.name}</span>
+                            {assignment ? (
+                              <span className="text-green-600 text-sm">✓ Appointed</span>
+                              ) : (
+                              <span className="text-red-600 text-sm">✗ Not Appointed</span>
+                              )}
+                          </div>
+
+                          <select
+                            value={assignment?.teacher?._id || ''}
+                            onChange={async (e) => {
+                              const teacherId = e.target.value;
+                              try {
+                                if (teacherId) {
+                                  // Appoint teacher
+                                  await axios.post(`http://localhost:5000/api/classes/${cls._id}/teacher-appointments`, {
+                                    subject: subject._id,
+                                    teacher: teacherId
+                                  }, {
+                                    headers: {
+                                      'Authorization': `Bearer ${localStorage.getItem('token')}`
+                                    }
+                                  });
+                                  alert('Teacher appointed successfully!');
+                                } else if (assignment) {
+                                  // Remove appointment
+                                  await axios.delete(`http://localhost:5000/api/classes/${cls._id}/teacher-appointments/${assignment._id}`, {
+                                    headers: {
+                                      'Authorization': `Bearer ${localStorage.getItem('token')}`
+                                    }
+                                  });
+                                  alert('Teacher appointment removed successfully!');
+                                }
+ 
+                                // Refresh classes
+                                const classesResponse = await axios.get('http://localhost:5000/api/classes', {
+                                  headers: {
+                                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                                  }
+                                });
+                                setClasses(classesResponse.data);
+                              } catch (err) {
+                                console.error('Error updating teacher appointment:', err);
+                                alert(`Failed to ${teacherId ? 'appoint' : 'remove'} teacher appointment`);
+                              }
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          >
+                            <option value="">Select Teacher</option>
+                            {teachers.map(teacher => (
+                              <option key={teacher._id} value={teacher.user?._id || teacher._id}>
+                                {teacher.name} ({teacher.rank})
+                              </option>
+                            ))}
+                          </select>
+
+                          {assignment && (
+                            <p className="text-sm text-gray-600 mt-1">
+                              Appointed to: {assignment.teacher.name}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {classes.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">🏫</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Classes Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Create classes first before assigning teachers.
+                </p>
               </div>
             )}
           </div>
@@ -3319,20 +3247,20 @@ const AdminPortal = () => {
               👨‍👩‍👧‍👦 Parents
             </button>
             <button
-              onClick={() => setActiveSection('classes')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
-                activeSection === 'classes' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📖 Classes
-            </button>
-            <button
               onClick={() => setActiveSection('subjects')}
               className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
                 activeSection === 'subjects' || activeSection === 'add-subject' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
               📚 Subjects
+            </button>
+            <button
+              onClick={() => setActiveSection('appoint-teachers')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'appoint-teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              👨‍🏫 Appoint Teachers
             </button>
             <button
               onClick={() => setActiveSection('routines')}
@@ -3472,6 +3400,7 @@ const AdminPortal = () => {
         onHolidayUpdated={handleHolidayUpdated}
         editingHoliday={editingHoliday}
       />
+
     </div>
   );
 };

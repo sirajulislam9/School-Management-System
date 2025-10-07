@@ -4,6 +4,7 @@ import axios from 'axios';
 const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes, subjects, teachers }) => {
   const [formData, setFormData] = useState({
     class: '',
+    section: 'A',
     dayOfWeek: 'Monday',
     period: 1,
     startTime: '09:00',
@@ -20,6 +21,7 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
     if (routine) {
       setFormData({
         class: routine.classLevel || '',
+        section: routine.section || 'A',
         dayOfWeek: routine.dayOfWeek || 'Monday',
         period: routine.period || 1,
         startTime: routine.startTime || '09:00',
@@ -78,7 +80,7 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
     e.preventDefault();
 
     // Validate required fields
-    if (!formData.class || !formData.subject || !formData.teacher || !formData.room) {
+    if (!formData.class || !formData.section || !formData.subject || !formData.teacher || !formData.room) {
       alert('Please fill in all required fields');
       return;
     }
@@ -144,6 +146,24 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
                   {classes?.map(cls => (
                     <option key={cls._id} value={cls.level}>{cls.name}</option>
                   ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Section *
+                </label>
+                <select
+                  name="section"
+                  value={formData.section}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="A">Section A</option>
+                  <option value="B">Section B</option>
+                  <option value="C">Section C</option>
+                  <option value="D">Section D</option>
                 </select>
               </div>
 

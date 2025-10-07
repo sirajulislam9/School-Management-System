@@ -130,6 +130,29 @@ router.get('/by-student/:studentId/date/:date', auth, async (req, res) => {
   }
 });
 
+// GET /routines/available-teachers - Get teachers available for a specific class and subject
+router.get('/available-teachers', auth, async (req, res) => {
+  const { classLevel, section, subject } = req.query;
+  try {
+    const Class = require('../models/Class');
+    const cls = await Class.findOne({ level: classLevel, section })
+      .populate('teacherAssignments.teacher', 'name')
+      .populate('teacherAssignments.subject', 'name');
+
+    if (!cls) {
+      return res.status(404).json({ error: 'Class not found' });
+    }
+
+    const availableTeachers = cls.teacherAssignments
+      .filter(ta => ta.subject._id.toString() === subject)
+      .map(ta => ta.teacher);
+
+    res.json(availableTeachers);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /routines/standard-schedule - Get standard schedule template
 router.get('/standard-schedule', auth, async (req, res) => {
   try {
@@ -144,11 +167,12 @@ router.get('/standard-schedule', auth, async (req, res) => {
 router.post('/check-conflicts', auth, async (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
 
-  const { class: classValue, dayOfWeek, period, startTime, endTime, subject, teacher, room, excludeId } = req.body;
+  const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, excludeId } = req.body;
 
   try {
     const conflictData = {
       classLevel: classValue,
+      section,
       dayOfWeek,
       period,
       startTime,
@@ -177,11 +201,11 @@ router.post('/check-conflicts', auth, async (req, res) => {
 // POST /routines - Create a new routine
 router.post('/', auth, async (req, res) => {
   if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
-  const { class: classValue, dayOfWeek, period, startTime, endTime, subject, teacher, room } = req.body;
+  const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room } = req.body;
 
   try {
     // Validate required fields
-    if (!classValue || !dayOfWeek || !period || !startTime || !endTime || !subject || !teacher || !room) {
+    if (!classValue || !section || !dayOfWeek || !period || !startTime || !endTime || !subject || !teacher || !room) {
       return res.status(400).json({ error: 'All fields are required' });
     }
 
@@ -194,6 +218,7 @@ router.post('/', auth, async (req, res) => {
     // Check for conflicts using static method
     const routineData = {
       classLevel: classValue,
+      section,
       dayOfWeek,
       period,
       startTime,
@@ -239,7 +264,7 @@ router.post('/', auth, async (req, res) => {
 // PUT /routines/:id - Update a routine
 router.put('/:id', auth, async (req, res) => {
   if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
-  const { class: classValue, dayOfWeek, period, startTime, endTime, subject, teacher, room, isActive } = req.body;
+  const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, isActive } = req.body;
 
   try {
     const routine = await Routine.findById(req.params.id);
@@ -247,9 +272,10 @@ router.put('/:id', auth, async (req, res) => {
     if (req.user.role === 'teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
 
     // Check for conflicts if any scheduling details changed
-    if (classValue || dayOfWeek || period || startTime || endTime || teacher || room) {
+    if (classValue || section || dayOfWeek || period || startTime || endTime || teacher || room) {
       const conflictData = {
         classLevel: classValue || routine.classLevel,
+        section: section || routine.section,
         dayOfWeek: dayOfWeek || routine.dayOfWeek,
         period: period || routine.period,
         startTime: startTime || routine.startTime,
@@ -275,6 +301,7 @@ router.put('/:id', auth, async (req, res) => {
 
     // Update fields
     if (classValue) routine.classLevel = classValue;
+    if (section) routine.section = section;
     if (dayOfWeek) routine.dayOfWeek = dayOfWeek;
     if (period) routine.period = period;
     if (startTime) routine.startTime = startTime;

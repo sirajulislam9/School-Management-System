@@ -26,6 +26,7 @@ app.use('/api/subjects', require('./routes/subjects'));
 app.use('/api/routines', require('./routes/routines'));
 app.use('/api/parents', require('./routes/parents'));
 app.use('/api/holidays', require('./routes/holidays'));
+app.use('/api/resources', require('./routes/resources'));
 
 app.get('/', (req, res) => res.send('API running'));
 

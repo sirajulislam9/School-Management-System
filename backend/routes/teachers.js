@@ -315,7 +315,7 @@ router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
     teacher.bio = bio || teacher.bio;
     teacher.experience = experience ? parseInt(experience) : teacher.experience;
     teacher.rank = rank || teacher.rank;
-    teacher.isActive = isActive !== undefined ? isActive === 'true' : teacher.isActive;
+    teacher.isActive = isActive !== undefined ? (isActive === 'true' || isActive === true) : teacher.isActive;
 
     await teacher.save();
     await teacher.populate('user', 'name email');

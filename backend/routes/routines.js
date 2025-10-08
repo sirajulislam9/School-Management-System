@@ -134,12 +134,21 @@ router.get('/available-teachers', auth, async (req, res) => {
   const { classLevel, section, subject } = req.query;
   try {
     const Class = require('../models/Class');
-    const cls = await Class.findOne({ level: classLevel, section })
+
+    // First try to find class with exact level and section
+    let cls = await Class.findOne({ level: classLevel, section })
       .populate('teacherAssignments.teacher', 'name')
       .populate('teacherAssignments.subject', 'name');
 
+    // If not found, try to find any class with the level (ignoring section)
     if (!cls) {
-      return res.status(404).json({ error: 'Class not found' });
+      cls = await Class.findOne({ level: classLevel })
+        .populate('teacherAssignments.teacher', 'name')
+        .populate('teacherAssignments.subject', 'name');
+    }
+
+    if (!cls) {
+      return res.json([]); // Return empty array instead of error
     }
 
     const availableTeachers = cls.teacherAssignments

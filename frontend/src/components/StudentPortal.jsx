@@ -20,6 +20,7 @@ const StudentPortal = () => {
   const [activeSection, setActiveSection] = useState('dashboard');
   const [notificationModal, setNotificationModal] = useState({ isOpen: false, subject: null, teacher: null });
   const [notificationMessage, setNotificationMessage] = useState('');
+  const [resources, setResources] = useState([]);
 
   const handleLogout = () => {
     logout();
@@ -83,6 +84,22 @@ const StudentPortal = () => {
       setRoutines(response.data);
     } catch (err) {
       console.error('Failed to fetch routines:', err);
+    }
+  }, []);
+
+  // Fetch resources for student's class and subject
+  const fetchResources = useCallback(async (classLevel, subjectId) => {
+    if (!classLevel || !subjectId) return;
+
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`http://localhost:5000/api/resources/student/${classLevel}/${subjectId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setResources(response.data);
+    } catch (err) {
+      console.error('Failed to fetch resources:', err);
+      setResources([]);
     }
   }, []);
 
@@ -150,6 +167,20 @@ const StudentPortal = () => {
     };
     fetchData();
   }, [user, fetchRoutines, fetchStudentData, fetchSubjects, mapClassLevel]);
+
+  // Fetch resources when subject is selected
+  useEffect(() => {
+    const loadResources = async () => {
+      if (selectedSubject && user && user.studentId) {
+        const student = await fetchStudentData();
+        if (student) {
+          await fetchResources(mapClassLevel(student.class), selectedSubject._id);
+        }
+      }
+    };
+
+    loadResources();
+  }, [selectedSubject, user, fetchResources, fetchStudentData, mapClassLevel]);
 
   // Motivational quotes
   const motivationalQuotes = [
@@ -402,6 +433,85 @@ const StudentPortal = () => {
             </div>
           </div>
         );
+      case 'resources':
+        return (
+          <div>
+            <h2 className="text-2xl font-bold mb-6">📚 Study Resources</h2>
+
+            {selectedSubject ? (
+              <div>
+                <div className="bg-blue-50 p-4 rounded-lg mb-6">
+                  <h3 className="text-lg font-semibold text-blue-800">
+                    Resources for {selectedSubject.name}
+                  </h3>
+                  <p className="text-blue-600">
+                    Study materials uploaded by your teacher
+                  </p>
+                </div>
+
+                {resources.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {resources.map(resource => (
+                      <div key={resource._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition duration-200">
+                        <div className="flex justify-between items-start mb-4">
+                          <div className="flex-1">
+                            <h4 className="text-lg font-bold text-gray-800 mb-2">{resource.title}</h4>
+                            {resource.description && (
+                              <p className="text-gray-600 text-sm mb-2">{resource.description}</p>
+                            )}
+                            <div className="text-sm text-gray-500 space-y-1">
+                              <p><strong>Type:</strong> {resource.type}</p>
+                              <p><strong>Teacher:</strong> {resource.teacher.name}</p>
+                              <p><strong>Uploaded:</strong> {new Date(resource.createdAt).toLocaleDateString()}</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex justify-center">
+                          {resource.type === 'link' || resource.type === 'video' ? (
+                            <a
+                              href={resource.linkUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                            >
+                              🔗 Open Link
+                            </a>
+                          ) : (
+                            <a
+                              href={`http://localhost:5000${resource.fileUrl}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                            >
+                              📁 View File
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                    <div className="text-5xl mb-4">📚</div>
+                    <h3 className="text-xl font-bold text-gray-600 mb-2">No Resources Yet</h3>
+                    <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                      Your teacher hasn't uploaded any resources for this subject yet.
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">📖</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">Select a Subject</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Choose a subject from the sidebar to view available resources.
+                </p>
+              </div>
+            )}
+          </div>
+        );
       case 'settings':
         return <Settings />;
       default:
@@ -471,6 +581,14 @@ const StudentPortal = () => {
               }`}
             >
               💬 Messages
+            </button>
+            <button
+              onClick={() => setActiveSection('resources')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'resources' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📚 Resources
             </button>
             <button
               onClick={() => setActiveSection('settings')}

@@ -22,6 +22,19 @@ const TeacherPortal = () => {
   const [scheduleDate, setScheduleDate] = useState(new Date());
   const [scheduleRoutines, setScheduleRoutines] = useState([]);
   const [upcomingRoutines, setUpcomingRoutines] = useState([]);
+  const [resources, setResources] = useState([]);
+  const [showResourceModal, setShowResourceModal] = useState(false);
+  const [editingResource, setEditingResource] = useState(null);
+  const [resourceForm, setResourceForm] = useState({
+    title: '',
+    description: '',
+    type: 'pdf',
+    subject: '',
+    classLevel: '',
+    linkUrl: '',
+    file: null
+  });
+  const [isDragOver, setIsDragOver] = useState(false);
 
   // Assignment management state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -151,6 +164,187 @@ const TeacherPortal = () => {
   const handleLogout = () => {
     logout();
     navigate('/');
+  };
+
+  // Resource management functions
+  const fetchResources = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/resources/teacher', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setResources(response.data);
+    } catch (error) {
+      console.error('Error fetching resources:', error);
+    }
+  };
+
+  const handleCreateResource = () => {
+    // Get assigned subjects for this teacher
+    const assignedSubjects = [];
+    classes.forEach(cls => {
+      cls.teacherAssignments?.forEach(ta => {
+        if (String(ta.teacher._id) === String(user._id || user.id)) {
+          assignedSubjects.push({
+            subject: ta.subject,
+            class: cls
+          });
+        }
+      });
+    });
+
+    setResourceForm({
+      title: '',
+      description: '',
+      type: 'pdf',
+      subject: '',
+      classLevel: '',
+      linkUrl: '',
+      file: null,
+      assignedSubjects
+    });
+    setEditingResource(null);
+    setShowResourceModal(true);
+  };
+
+  const handleEditResource = (resource) => {
+    // Get assigned subjects for this teacher
+    const assignedSubjects = [];
+    classes.forEach(cls => {
+      cls.teacherAssignments?.forEach(ta => {
+        if (String(ta.teacher._id) === String(user._id || user.id)) {
+          assignedSubjects.push({
+            subject: ta.subject,
+            class: cls
+          });
+        }
+      });
+    });
+
+    setResourceForm({
+      title: resource.title,
+      description: resource.description || '',
+      type: resource.type,
+      subject: resource.subject._id,
+      classLevel: resource.classLevel,
+      linkUrl: resource.linkUrl || '',
+      file: null,
+      assignedSubjects
+    });
+    setEditingResource(resource);
+    setShowResourceModal(true);
+  };
+
+  const handleDeleteResource = async (resourceId) => {
+    if (!window.confirm('Are you sure you want to delete this resource?')) return;
+
+    try {
+      await axios.delete(`http://localhost:5000/api/resources/${resourceId}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      setResources(resources.filter(resource => resource._id !== resourceId));
+      alert('Resource deleted successfully!');
+    } catch (error) {
+      console.error('Error deleting resource:', error);
+      alert('Failed to delete resource');
+    }
+  };
+
+  const handleSubmitResource = async (e) => {
+    e.preventDefault();
+
+    try {
+      const formData = new FormData();
+      formData.append('title', resourceForm.title);
+      formData.append('description', resourceForm.description);
+      formData.append('type', resourceForm.type);
+      formData.append('subject', resourceForm.subject);
+      formData.append('classLevel', resourceForm.classLevel);
+
+      if (resourceForm.type === 'link') {
+        formData.append('linkUrl', resourceForm.linkUrl);
+      } else if (resourceForm.file) {
+        formData.append('file', resourceForm.file);
+      }
+
+      let response;
+      if (editingResource) {
+        response = await axios.put(
+          `http://localhost:5000/api/resources/${editingResource._id}`,
+          formData,
+          {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`,
+              'Content-Type': 'multipart/form-data'
+            }
+          }
+        );
+      } else {
+        response = await axios.post(
+          'http://localhost:5000/api/resources',
+          formData,
+          {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`,
+              'Content-Type': 'multipart/form-data'
+            }
+          }
+        );
+      }
+
+      if (editingResource) {
+        setResources(resources.map(resource =>
+          resource._id === editingResource._id ? response.data : resource
+        ));
+      } else {
+        setResources([...resources, response.data]);
+      }
+
+      setShowResourceModal(false);
+      alert(editingResource ? 'Resource updated successfully!' : 'Resource created successfully!');
+    } catch (error) {
+      console.error('Error saving resource:', error);
+      alert('Failed to save resource: ' + (error.response?.data?.error || error.message));
+    }
+  };
+
+  // Load resources when component mounts
+  useEffect(() => {
+    if (user && classes.length > 0) {
+      fetchResources();
+    }
+  }, [user, classes]);
+
+  // Drag and drop handlers
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      const file = files[0];
+      // Check file type
+      const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+      if (allowedTypes.includes(file.type)) {
+        setResourceForm({...resourceForm, file: file});
+      } else {
+        alert('Invalid file type. Only PDF, JPG, PNG, DOC, and DOCX files are allowed.');
+      }
+    }
   };
 
   // Assignment management functions
@@ -350,44 +544,6 @@ const TeacherPortal = () => {
         </div>
       </div>
 
-      {/* Upcoming Holidays */}
-      <div className="bg-white p-6 rounded-lg shadow">
-        <h3 className="text-xl font-bold text-gray-800 mb-4">Upcoming Holidays</h3>
-        {holidays.length > 0 ? (
-          <div className="space-y-3">
-            {holidays
-              .filter(holiday => new Date(holiday.startDate) >= new Date())
-              .slice(0, 3)
-              .map(holiday => (
-                <div key={holiday._id} className="border-l-4 border-green-500 pl-4">
-                  <h4 className="font-semibold text-gray-800">{holiday.title}</h4>
-                  <p className="text-gray-600 text-sm mt-1">
-                    {new Date(holiday.startDate).toLocaleDateString('en-US', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    })}
-                    {holiday.endDate && new Date(holiday.startDate).toDateString() !== new Date(holiday.endDate).toDateString() && (
-                      <> to {new Date(holiday.endDate).toLocaleDateString('en-US', {
-                        weekday: 'long',
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}</>
-                    )}
-                  </p>
-                  {holiday.description && (
-                    <p className="text-gray-500 text-xs mt-1">{holiday.description}</p>
-                  )}
-                </div>
-              ))}
-          </div>
-        ) : (
-          <p className="text-gray-500">No upcoming holidays</p>
-        )}
-      </div>
-
       {/* Schedule */}
       <div className="bg-white p-6 rounded-lg shadow">
         <h3 className="text-xl font-bold text-gray-800 mb-4">
@@ -447,6 +603,46 @@ const TeacherPortal = () => {
           <p className="text-gray-500">No notices available</p>
         )}
       </div>
+
+      {/* Upcoming Holidays */}
+      <div className="bg-white p-6 rounded-lg shadow">
+        <h3 className="text-xl font-bold text-gray-800 mb-4">Upcoming Holidays</h3>
+        {holidays.length > 0 ? (
+          <div className="space-y-3">
+            {holidays
+              .filter(holiday => new Date(holiday.startDate) >= new Date())
+              .slice(0, 3)
+              .map(holiday => (
+                <div key={holiday._id} className="border-l-4 border-green-500 pl-4">
+                  <h4 className="font-semibold text-gray-800">{holiday.title}</h4>
+                  <p className="text-gray-600 text-sm mt-1">
+                    {new Date(holiday.startDate).toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                    {holiday.endDate && new Date(holiday.startDate).toDateString() !== new Date(holiday.endDate).toDateString() && (
+                      <> to {new Date(holiday.endDate).toLocaleDateString('en-US', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                      })}</>
+                    )}
+                  </p>
+                  {holiday.description && (
+                    <p className="text-gray-500 text-xs mt-1">{holiday.description}</p>
+                  )}
+                </div>
+              ))}
+          </div>
+        ) : (
+          <p className="text-gray-500">No upcoming holidays</p>
+        )}
+      </div>
+
+      
     </div>
   );
 
@@ -734,6 +930,282 @@ const TeacherPortal = () => {
     </div>
   );
 
+  const renderResources = () => (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold text-gray-800">My Resources</h2>
+        <button
+          onClick={handleCreateResource}
+          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
+        >
+          + Add Resource
+        </button>
+      </div>
+
+      {resources.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {resources.map(resource => (
+            <div key={resource._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition duration-200">
+              <div className="flex justify-between items-start mb-4">
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-gray-800 mb-2">{resource.title}</h3>
+                  {resource.description && (
+                    <p className="text-gray-600 text-sm mb-2">{resource.description}</p>
+                  )}
+                  <div className="text-sm text-gray-500 space-y-1">
+                    <p><strong>Subject:</strong> {resource.subject.name}</p>
+                    <p><strong>Class:</strong> {resource.classLevel}</p>
+                    <p><strong>Type:</strong> {resource.type}</p>
+                    <p><strong>Uploaded:</strong> {new Date(resource.createdAt).toLocaleDateString()}</p>
+                  </div>
+                </div>
+                <div className="flex flex-col space-y-2 ml-4">
+                  {resource.type === 'link' ? (
+                    <a
+                      href={resource.linkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-800 text-sm px-3 py-1 rounded hover:bg-blue-50 transition-colors"
+                    >
+                      🔗 Open Link
+                    </a>
+                  ) : (
+                    <a
+                      href={`http://localhost:5000${resource.fileUrl}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-green-600 hover:text-green-800 text-sm px-3 py-1 rounded hover:bg-green-50 transition-colors"
+                    >
+                      📁 View File
+                    </a>
+                  )}
+                  <button
+                    onClick={() => handleEditResource(resource)}
+                    className="text-blue-500 hover:text-blue-700 text-sm px-3 py-1 rounded hover:bg-blue-50 transition-colors"
+                  >
+                    ✏️ Edit
+                  </button>
+                  <button
+                    onClick={() => handleDeleteResource(resource._id)}
+                    className="text-red-500 hover:text-red-700 text-sm px-3 py-1 rounded hover:bg-red-50 transition-colors"
+                  >
+                    🗑️ Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+          <div className="text-5xl mb-4">📚</div>
+          <h3 className="text-xl font-bold text-gray-600 mb-2">No Resources Yet</h3>
+          <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+            Upload study materials, documents, and links for your students.
+          </p>
+          <button
+            onClick={handleCreateResource}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+          >
+            Add First Resource
+          </button>
+        </div>
+      )}
+
+      {/* Resource Modal */}
+      {showResourceModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xl font-bold text-gray-800">
+                  {editingResource ? 'Edit Resource' : 'Add New Resource'}
+                </h3>
+                <button
+                  onClick={() => setShowResourceModal(false)}
+                  className="text-gray-500 hover:text-gray-700 text-xl"
+                >
+                  ×
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitResource} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={resourceForm.title}
+                    onChange={(e) => setResourceForm({...resourceForm, title: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    value={resourceForm.description}
+                    onChange={(e) => setResourceForm({...resourceForm, description: e.target.value})}
+                    rows="3"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Class Level *
+                    </label>
+                    <select
+                      value={resourceForm.classLevel}
+                      onChange={(e) => setResourceForm({...resourceForm, classLevel: e.target.value, subject: ''})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      required
+                    >
+                      <option value="">Select Class Level</option>
+                      {[...new Set(resourceForm.assignedSubjects?.map(item => item.class.level))].map(level => (
+                        <option key={level} value={level}>
+                          Class {level}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Subject *
+                    </label>
+                    <select
+                      value={resourceForm.subject}
+                      onChange={(e) => setResourceForm({...resourceForm, subject: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      required
+                      disabled={!resourceForm.classLevel}
+                    >
+                      <option value="">Select Subject</option>
+                      {resourceForm.assignedSubjects
+                        ?.filter(item => item.class.level === resourceForm.classLevel)
+                        .map((item, index) => (
+                          <option key={index} value={item.subject._id}>
+                            {item.subject.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Type *
+                  </label>
+                  <select
+                    value={resourceForm.type}
+                    onChange={(e) => setResourceForm({...resourceForm, type: e.target.value, file: null, linkUrl: ''})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    <option value="pdf">PDF Document</option>
+                    <option value="image">Image</option>
+                    <option value="document">Word Document</option>
+                    <option value="link">External Link</option>
+                    <option value="video">Video Link</option>
+                  </select>
+                </div>
+
+                {resourceForm.type === 'link' || resourceForm.type === 'video' ? (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      URL *
+                    </label>
+                    <input
+                      type="url"
+                      value={resourceForm.linkUrl}
+                      onChange={(e) => setResourceForm({...resourceForm, linkUrl: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="https://example.com"
+                      required
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      File *
+                    </label>
+                    <div
+                      className={`w-full h-48 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                        isDragOver
+                          ? 'border-blue-500 bg-blue-50'
+                          : resourceForm.file
+                          ? 'border-green-500 bg-green-50'
+                          : 'border-gray-300 hover:border-gray-400'
+                      }`}
+                      onDragOver={handleDragOver}
+                      onDragLeave={handleDragLeave}
+                      onDrop={handleDrop}
+                      onClick={() => document.getElementById('file-input').click()}
+                    >
+                      <div className="text-center">
+                        <div className="text-4xl mb-2">
+                          {resourceForm.file ? '📎' : '📎'}
+                        </div>
+                        <p className="text-gray-600 mb-1">
+                          {resourceForm.file
+                            ? `Selected: ${resourceForm.file.name}`
+                            : 'Click to select or drag and drop file here'
+                          }
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          {resourceForm.type === 'pdf' && 'PDF files only'}
+                          {resourceForm.type === 'image' && 'JPG, PNG, GIF files only'}
+                          {resourceForm.type === 'document' && 'DOC, DOCX files only'}
+                        </p>
+                      </div>
+                    </div>
+                    <input
+                      id="file-input"
+                      type="file"
+                      accept={resourceForm.type === 'pdf' ? '.pdf' :
+                             resourceForm.type === 'image' ? '.jpg,.jpeg,.png,.gif' :
+                             resourceForm.type === 'document' ? '.doc,.docx' : '*'}
+                      onChange={(e) => setResourceForm({...resourceForm, file: e.target.files[0]})}
+                      className="hidden"
+                      required={!editingResource}
+                    />
+                    {editingResource && (
+                      <p className="text-sm text-gray-500 mt-1">
+                        Leave empty to keep current file
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowResourceModal(false)}
+                    className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    {editingResource ? 'Update Resource' : 'Add Resource'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   const renderSchedule = () => {
     const currentMonth = selectedDate.getMonth();
     const currentYear = selectedDate.getFullYear();
@@ -1005,6 +1477,8 @@ const TeacherPortal = () => {
         return renderAssignments();
       case 'schedule':
         return renderSchedule();
+      case 'resources':
+        return renderResources();
       case 'settings':
         return <Settings />;
       default:
@@ -1073,6 +1547,16 @@ const TeacherPortal = () => {
               }`}
             >
               📅 Schedule
+            </button>
+            <button
+              onClick={() => setActiveSection('resources')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+                activeSection === 'resources'
+                  ? 'bg-blue-100 text-blue-700'
+                  : 'hover:bg-gray-100'
+              }`}
+            >
+              📚 Resources
             </button>
             <button
               onClick={() => setActiveSection('settings')}

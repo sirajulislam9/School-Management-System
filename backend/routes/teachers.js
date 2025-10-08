@@ -253,6 +253,14 @@ router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
       return res.status(404).json({ error: 'Teacher not found' });
     }
 
+    // Update associated User document if name or email changed
+    if (name || email) {
+      const userUpdate = {};
+      if (name) userUpdate.name = name;
+      if (email) userUpdate.email = email;
+      await User.findByIdAndUpdate(teacher.user, userUpdate);
+    }
+
     // Handle profile photo
     if (req.file) {
       // Delete old photo if exists

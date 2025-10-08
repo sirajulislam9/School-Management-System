@@ -2197,7 +2197,7 @@ const AdminPortal = () => {
                   >
                     <option value="">All Classes</option>
                     {classes.map(cls => (
-                      <option key={cls._id} value={cls.level}>{cls.name}</option>
+                      <option key={cls._id} value={cls.level}>Class {cls.level}</option>
                     ))}
                   </select>
                 </div>
@@ -2740,7 +2740,7 @@ const AdminPortal = () => {
                   >
                     <option value="">Select Class</option>
                     {classes.map(cls => (
-                      <option key={cls._id} value={cls.level}>{cls.name}</option>
+                      <option key={cls._id} value={cls.level}>Class {cls.level}</option>
                     ))}
                   </select>
                 </div>
@@ -2936,7 +2936,7 @@ const AdminPortal = () => {
                       <div>
                         <h3 className="font-bold text-lg">{routine?.subject?.name || 'Unknown Subject'}</h3>
                         <p className="text-gray-600 text-sm">
-                          {classes?.find(c => c?.level === routine?.classLevel)?.name || routine?.classLevel || 'Unknown Class'} - {routine?.dayOfWeek || 'Unknown Day'}
+                          Class {routine?.classLevel || 'Unknown'} - {routine?.dayOfWeek || 'Unknown Day'}
                         </p>
                       </div>
                       <div className="flex space-x-2">
@@ -2991,7 +2991,7 @@ const AdminPortal = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {classes.map(cls => (
                 <div key={cls._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition duration-200">
-                  <h3 className="text-xl font-bold mb-4">{cls.name} - Section {cls.section}</h3>
+                  <h3 className="text-xl font-bold mb-4">Class {cls.level}</h3>
 
                   <div className="space-y-4">
                     {cls.subjects.map(subject => {

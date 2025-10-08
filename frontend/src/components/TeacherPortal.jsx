@@ -45,24 +45,23 @@ const TeacherPortal = () => {
         setLoading(true);
         setError(null);
 
-        // Check cache first
+        // Check cache first (only for less critical data)
         const cacheKey = `teacher_dashboard_${user._id || user.id}`;
         const cached = localStorage.getItem(cacheKey);
         const cacheTime = localStorage.getItem(`${cacheKey}_time`);
         const now = Date.now();
-        const cacheExpiry = 5 * 60 * 1000; // 5 minutes
+        const cacheExpiry = 30 * 1000; // 30 seconds for frequently changing data
 
+        let useCache = false;
         if (cached && cacheTime && (now - parseInt(cacheTime)) < cacheExpiry) {
+          useCache = true;
+        }
+
+        if (useCache) {
           const cachedData = JSON.parse(cached);
-          setClasses(cachedData.classes);
-          setAssignments(cachedData.assignments);
-          setNotices(cachedData.notices);
-          setHolidays(cachedData.holidays);
-          setScheduleRoutines(cachedData.scheduleRoutines);
-          setUpcomingRoutines(cachedData.upcomingRoutines);
-          setScheduleDate(new Date(cachedData.scheduleDate));
-          setLoading(false);
-          return;
+          // Only use cache for notices and holidays, not for dynamic data
+          setNotices(cachedData.notices || []);
+          setHolidays(cachedData.holidays || []);
         }
 
         const today = new Date();
@@ -79,7 +78,7 @@ const TeacherPortal = () => {
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowStr = tomorrow.getFullYear() + '-' + String(tomorrow.getMonth() + 1).padStart(2, '0') + '-' + String(tomorrow.getDate()).padStart(2, '0');
 
-        const [classesRes, assignmentsRes, noticesRes, holidaysRes, scheduleRoutinesRes, teacherRoutinesRes, upcomingRoutinesRes] = await Promise.all([
+        const [classesRes, assignmentsRes, noticesRes, holidaysRes, scheduleRoutinesRes, upcomingRoutinesRes] = await Promise.all([
           axios.get('http://localhost:5000/api/classes', {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -105,11 +104,6 @@ const TeacherPortal = () => {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
             }
           }).catch(() => ({ data: [] })), // Handle case where no routines for the date
-          axios.get(`http://localhost:5000/api/routines/by-teacher/${user._id || user.id}`, {
-            headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
-            }
-          }).catch(() => ({ data: [] })), // Handle case where no routines
           axios.get(`http://localhost:5000/api/routines/by-teacher/${user._id || user.id}/date/${tomorrowStr}`, {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -117,8 +111,11 @@ const TeacherPortal = () => {
           }).catch(() => ({ data: [] })) // Handle case where no routines for tomorrow
         ]);
 
-        // Get unique class levels from teacher's routines
-        const teacherClassLevels = [...new Set(teacherRoutinesRes.data.map(routine => routine.classLevel))];
+        // Get unique class levels from teacher's assignments
+        const teacherClassLevels = [...new Set(classesRes.data.flatMap(cls =>
+          cls.teacherAssignments?.filter(ta => String(ta.teacher._id) === String(user._id || user.id))
+            .map(() => cls.level) || []
+        ))];
 
         // Filter classes based on teacher's assigned class levels
         const filteredClasses = classesRes.data.filter(cls => teacherClassLevels.includes(cls.level));
@@ -133,15 +130,10 @@ const TeacherPortal = () => {
         setScheduleRoutines(scheduleRoutinesRes.data || []);
         setUpcomingRoutines(upcomingRoutinesRes.data || []);
 
-        // Cache the data
+        // Cache only less critical data
         const dataToCache = {
-          classes: filteredClasses,
-          assignments: filteredAssignments,
           notices: noticesRes.data,
-          holidays: holidaysRes.data,
-          scheduleRoutines: scheduleRoutinesRes.data || [],
-          upcomingRoutines: upcomingRoutinesRes.data || [],
-          scheduleDate: schedDate.toISOString()
+          holidays: holidaysRes.data
         };
         localStorage.setItem(cacheKey, JSON.stringify(dataToCache));
         localStorage.setItem(`${cacheKey}_time`, now.toString());
@@ -195,7 +187,7 @@ const TeacherPortal = () => {
     const assignedSubjects = [];
     classes.forEach(cls => {
       cls.teacherAssignments?.forEach(ta => {
-        if (ta.teacher._id === (user._id || user.id)) {
+        if (String(ta.teacher._id) === String(user._id || user.id)) {
           assignedSubjects.push({
             subject: ta.subject,
             class: cls
@@ -463,7 +455,7 @@ const TeacherPortal = () => {
     const assignedSubjects = [];
     classes.forEach(cls => {
       cls.teacherAssignments?.forEach(ta => {
-        if (ta.teacher._id === (user._id || user.id)) {
+        if (String(ta.teacher._id) === String(user._id || user.id)) {
           assignedSubjects.push({
             subject: ta.subject,
             class: cls
@@ -486,7 +478,7 @@ const TeacherPortal = () => {
               {assignedSubjects.map((item, index) => (
                 <div key={index} className="border rounded-lg p-4">
                   <h4 className="font-semibold text-lg text-blue-600">{item.subject.name}</h4>
-                  <p className="text-gray-600">Class: {item.class.name} - Section {item.class.section}</p>
+                  <p className="text-gray-600">Class: {item.class.level}</p>
                 </div>
               ))}
             </div>
@@ -515,7 +507,7 @@ const TeacherPortal = () => {
                       </span>
                     </div>
                     <div className="text-sm text-gray-500 mt-1">
-                      Class {routine.classLevel} - Section {routine.section} • Room {routine.room}
+                      Class {routine.classLevel} • Room {routine.room}
                     </div>
                   </div>
                 </div>
@@ -650,7 +642,7 @@ const TeacherPortal = () => {
                     <option value="">Select Subject</option>
                     {assignmentForm.assignedSubjects?.map((item, index) => (
                       <option key={index} value={item.subject._id}>
-                        {item.subject.name} (Class {item.class.level} - Section {item.class.section})
+                        {item.subject.name} (Class {item.class.level})
                       </option>
                     ))}
                   </select>
@@ -672,7 +664,7 @@ const TeacherPortal = () => {
                       ?.filter(item => item.subject._id === assignmentForm.subject)
                       .map((item, index) => (
                         <option key={index} value={item.class._id}>
-                          {item.class.name} ({item.class.level} - Section {item.class.section})
+                          {item.class.level}
                         </option>
                       ))}
                   </select>

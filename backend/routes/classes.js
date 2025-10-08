@@ -17,7 +17,12 @@ router.get('/', auth, async (req, res) => {
           .populate('teacherAssignments.teacher', 'name')
           .populate('teacherAssignments.subject', 'name');
       } else if (req.user.role === 'teacher') {
-        classes = await Class.find({ teachers: req.user.id })
+        classes = await Class.find({
+          $or: [
+            { teachers: req.user.id },
+            { 'teacherAssignments.teacher': req.user.id }
+          ]
+        })
           .populate('students', 'name')
           .populate('subjects', 'name type papers')
           .populate('teachers', 'name')
@@ -132,13 +137,22 @@ router.post('/:id/teacher-appointments', auth, async (req, res) => {
       return res.status(404).json({ error: 'Class not found' });
     }
 
-    // Check if appointment already exists
-    const existing = cls.teacherAssignments.find(ta => ta.subject.toString() === subject && ta.teacher.toString() === teacher);
-    if (existing) {
-      return res.status(400).json({ error: 'Teacher already appointed to this subject' });
+    // Check if appointment already exists for this subject
+    const existingIndex = cls.teacherAssignments.findIndex(ta => ta.subject.toString() === subject);
+
+    if (existingIndex !== -1) {
+      // Update existing appointment
+      cls.teacherAssignments[existingIndex].teacher = teacher;
+    } else {
+      // Add new appointment
+      cls.teacherAssignments.push({ subject, teacher });
     }
 
-    cls.teacherAssignments.push({ subject, teacher });
+    // Add teacher to teachers array if not already present
+    if (!cls.teachers.includes(teacher)) {
+      cls.teachers.push(teacher);
+    }
+
     await cls.save();
     await cls.populate('teacherAssignments.teacher', 'name');
     await cls.populate('teacherAssignments.subject', 'name');

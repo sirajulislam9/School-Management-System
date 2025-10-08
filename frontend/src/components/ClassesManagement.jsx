@@ -95,7 +95,7 @@ const ClassesManagement = () => {
             {classes.map(cls => (
               <div key={cls._id} className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition duration-200">
                 <div className="flex justify-between items-start mb-4">
-                  <h3 className="text-xl font-bold text-gray-800">{cls.name}</h3>
+                  <h3 className="text-xl font-bold text-gray-800">Class {cls.level}</h3>
                   <button
                     onClick={() => handleDeleteClass(cls._id)}
                     className="text-red-500 hover:text-red-700 text-lg"

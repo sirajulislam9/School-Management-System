@@ -95,7 +95,6 @@ router.get('/by-teacher/:teacherId/date/:date', auth, async (req, res) => {
     })
       .populate('subject', 'name')
       .populate('teacher', 'name email')
-      .populate('class', 'name level')
       .sort({ period: 1 });
 
     res.json(routines);

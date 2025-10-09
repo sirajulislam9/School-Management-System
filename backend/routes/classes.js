@@ -29,11 +29,38 @@ router.get('/', auth, async (req, res) => {
           .populate('teacherAssignments.teacher', 'name')
           .populate('teacherAssignments.subject', 'name');
       } else {
-        classes = await Class.find({ students: req.user.id })
-          .populate('teachers', 'name')
-          .populate('subjects', 'name type papers')
-          .populate('teacherAssignments.teacher', 'name')
-          .populate('teacherAssignments.subject', 'name');
+        // For students, find classes by their class level (since students aren't directly in students array)
+        const Student = require('../models/Student');
+        const student = await Student.findOne({ user: req.user.id });
+        if (student) {
+          // Map numeric class level to Roman numerals
+          const mapClassLevel = (classLevel) => {
+            const mapping = {
+              '1': 'I',
+              '2': 'II',
+              '3': 'III',
+              '4': 'IV',
+              '5': 'V',
+              '6': 'VI',
+              '7': 'VII',
+              '8': 'VIII',
+              '9': 'IX',
+              '10': 'X',
+              'SSC': 'SSC',
+              'HSC': 'HSC'
+            };
+            return mapping[classLevel] || classLevel;
+          };
+
+          const mappedLevel = mapClassLevel(student.class);
+          classes = await Class.find({ level: mappedLevel })
+            .populate('teachers', 'name')
+            .populate('subjects', 'name type papers')
+            .populate('teacherAssignments.teacher', 'name')
+            .populate('teacherAssignments.subject', 'name');
+        } else {
+          classes = [];
+        }
       }
     } catch (populateError) {
       console.error('Populate error:', populateError);

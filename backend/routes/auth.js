@@ -76,10 +76,9 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign({ id: user._id, role: user.role, name: user.name }, process.env.JWT_SECRET);
-
-    // Include ID in response if it's a student or teacher
-    let responseData = { token, user: { _id: user._id, name: user.name, role: user.role } };
+    // Include ID in response and token if it's a student or teacher
+    let responseData = { user: { _id: user._id, name: user.name, role: user.role } };
+    let tokenPayload = { id: user._id, role: user.role, name: user.name };
 
     if (user.role === 'student') {
       const Student = require('../models/Student');
@@ -88,12 +87,16 @@ router.post('/login', async (req, res) => {
         responseData.user.studentId = student.studentId;
         responseData.user.class = student.class;
         responseData.user.rollNumber = student.rollNumber;
+        tokenPayload.studentId = student.studentId;
+        tokenPayload.class = student.class;
+        tokenPayload.rollNumber = student.rollNumber;
       }
     } else if (user.role === 'teacher') {
       const Teacher = require('../models/Teacher');
       const teacher = await Teacher.findOne({ user: user._id });
       if (teacher) {
         responseData.user.teacherId = teacher.teacherId;
+        tokenPayload.teacherId = teacher.teacherId;
       }
     } else if (user.role === 'parent') {
       const Parent = require('../models/Parent');
@@ -101,8 +104,13 @@ router.post('/login', async (req, res) => {
       if (parent) {
         responseData.user.parentId = parent._id;
         responseData.user.children = parent.children;
+        tokenPayload.parentId = parent._id;
+        tokenPayload.children = parent.children;
       }
     }
+
+    const token = jwt.sign(tokenPayload, process.env.JWT_SECRET);
+    responseData.token = token;
 
     res.json(responseData);
   } catch (err) {

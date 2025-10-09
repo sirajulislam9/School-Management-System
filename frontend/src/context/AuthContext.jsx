@@ -14,13 +14,27 @@ export const AuthProvider = ({ children }) => {
       if (token && !user) {
         try {
           const payload = JSON.parse(atob(token.split('.')[1]));
-          setUser({
+          const userData = {
             _id: payload.id,
             name: payload.name,
             email: payload.email,
             role: payload.role
-          });
-          console.log('User restored from token:', payload);
+          };
+
+          // Add role-specific data from token
+          if (payload.role === 'student' && payload.studentId) {
+            userData.studentId = payload.studentId;
+            userData.class = payload.class;
+            userData.rollNumber = payload.rollNumber;
+          } else if (payload.role === 'teacher' && payload.teacherId) {
+            userData.teacherId = payload.teacherId;
+          } else if (payload.role === 'parent' && payload.parentId) {
+            userData.parentId = payload.parentId;
+            userData.children = payload.children;
+          }
+
+          setUser(userData);
+          console.log('User restored from token:', userData);
         } catch (error) {
           console.error('Error decoding token:', error);
           // If token is invalid, clear it

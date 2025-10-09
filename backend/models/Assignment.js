@@ -13,6 +13,18 @@ const assignmentSchema = new mongoose.Schema({
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     submittedAt: Date,
     content: String,
+    file: {
+      filename: String,
+      originalName: String,
+      mimetype: String,
+      size: Number,
+      path: String
+    },
+    fileUrl: String,
+    status: { type: String, enum: ['submitted', 'graded'], default: 'submitted' },
+    grade: String,
+    feedback: String,
+    gradedAt: Date
   }],
 }, { timestamps: true });
 

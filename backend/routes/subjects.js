@@ -82,6 +82,14 @@ router.post('/', auth, async (req, res) => {
     });
 
     await subject.save();
+
+    // Add this subject to existing classes that match the applicable class levels
+    const Class = require('../models/Class');
+    await Class.updateMany(
+      { level: { $in: applicableClassLevels } },
+      { $addToSet: { subjects: subject._id } }
+    );
+
     res.status(201).json(subject);
   } catch (err) {
     res.status(400).json({ error: err.message });

@@ -25,6 +25,9 @@ const TeacherPortal = () => {
   const [resources, setResources] = useState([]);
   const [showResourceModal, setShowResourceModal] = useState(false);
   const [editingResource, setEditingResource] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [answerModal, setAnswerModal] = useState({ isOpen: false, question: null });
+  const [answerForm, setAnswerForm] = useState('');
   const [resourceForm, setResourceForm] = useState({
     title: '',
     description: '',
@@ -49,6 +52,8 @@ const TeacherPortal = () => {
     status: 'draft',
     assignedSubjects: []
   });
+  const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const [showSubmissionsModal, setShowSubmissionsModal] = useState(false);
 
   useEffect(() => {
     if (!user || (!user._id && !user.id)) return;
@@ -133,7 +138,7 @@ const TeacherPortal = () => {
         // Filter classes based on teacher's assigned class levels
         const filteredClasses = classesRes.data.filter(cls => teacherClassLevels.includes(cls.level));
         const filteredAssignments = assignmentsRes.data.filter(assignment =>
-          assignment.teacher === (user._id || user.id)
+          String(assignment.teacher) === String(user._id || user.id)
         );
 
         setClasses(filteredClasses);
@@ -312,12 +317,50 @@ const TeacherPortal = () => {
     }
   };
 
-  // Load resources when component mounts
+  // Load resources and questions when component mounts
   useEffect(() => {
     if (user && classes.length > 0) {
       fetchResources();
+      fetchQuestions();
     }
   }, [user, classes]);
+
+  // Fetch questions for this teacher
+  const fetchQuestions = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/questions', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setQuestions(response.data);
+    } catch (error) {
+      console.error('Error fetching questions:', error);
+    }
+  };
+
+  // Answer a question
+  const answerQuestion = async (question) => {
+    try {
+      await axios.put(`http://localhost:5000/api/questions/${question._id}/answer`, {
+        answer: answerForm
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      alert('Answer sent successfully!');
+      setAnswerModal({ isOpen: false, question: null });
+      setAnswerForm('');
+
+      // Refresh questions
+      fetchQuestions();
+    } catch (error) {
+      console.error('Error answering question:', error);
+      alert('Failed to send answer. Please try again.');
+    }
+  };
 
   // Drag and drop handlers
   const handleDragOver = (e) => {
@@ -353,7 +396,7 @@ const TeacherPortal = () => {
     const assignedSubjects = [];
     classes.forEach(cls => {
       cls.teacherAssignments?.forEach(ta => {
-        if (ta.teacher._id === (user._id || user.id)) {
+        if (String(ta.teacher._id) === String(user._id || user.id)) {
           assignedSubjects.push({
             subject: ta.subject,
             class: cls
@@ -430,6 +473,7 @@ const TeacherPortal = () => {
         description: assignmentForm.description,
         subject: assignmentForm.subject,
         class: assignmentForm.classId,
+        teacher: user._id || user.id,
         dueDate: assignmentForm.dueDate,
         scheduledReleaseDate: assignmentForm.scheduledReleaseDate || undefined,
         status: assignmentForm.status
@@ -469,6 +513,40 @@ const TeacherPortal = () => {
     } catch (error) {
       console.error('Error saving assignment:', error);
       alert('Failed to save assignment: ' + (error.response?.data?.error || error.message));
+    }
+  };
+
+  const handleViewSubmissions = (assignment) => {
+    setSelectedAssignment(assignment);
+    setShowSubmissionsModal(true);
+  };
+
+  const handleGradeSubmission = async (submissionId, grade, feedback) => {
+    try {
+      await axios.put(
+        `http://localhost:5000/api/assignments/submissions/${submissionId}/grade`,
+        { grade, feedback },
+        {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        }
+      );
+
+      // Refresh assignments to get updated submission data
+      const response = await axios.get('http://localhost:5000/api/assignments', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setAssignments(response.data.filter(assignment =>
+        assignment.teacher === (user._id || user.id)
+      ));
+
+      alert('Submission graded successfully!');
+    } catch (error) {
+      console.error('Error grading submission:', error);
+      alert('Failed to grade submission');
     }
   };
 
@@ -579,6 +657,36 @@ const TeacherPortal = () => {
           </div>
         ) : (
           <p className="text-gray-500">No classes scheduled for this day</p>
+        )}
+      </div>
+
+      {/* Recent Assignments */}
+      <div className="bg-white p-6 rounded-lg shadow">
+        <h3 className="text-xl font-bold text-gray-800 mb-4">Recent Assignments</h3>
+        {assignments.length > 0 ? (
+          <div className="space-y-3">
+            {assignments.slice(0, 3).map(assignment => (
+              <div key={assignment._id} className="border-l-4 border-green-500 pl-4">
+                <h4 className="font-semibold text-gray-800">{assignment.title}</h4>
+                <p className="text-gray-600 text-sm mt-1">
+                  {assignment.description?.substring(0, 100)}...
+                </p>
+                <div className="flex items-center space-x-4 text-sm text-gray-500 mt-2">
+                  <span>Class: {assignment.class?.name || 'N/A'}</span>
+                  <span>Due: {new Date(assignment.dueDate).toLocaleDateString()}</span>
+                  <span className={`px-2 py-1 rounded text-xs ${
+                    assignment.status === 'published'
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-yellow-100 text-yellow-800'
+                  }`}>
+                    {assignment.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500">No assignments available</p>
         )}
       </div>
 
@@ -712,8 +820,162 @@ const TeacherPortal = () => {
           ) : (
             <p className="text-gray-500">No classes scheduled for tomorrow</p>
           )}
+  
+          {/* Submissions Modal */}
+          {showSubmissionsModal && selectedAssignment && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+                <div className="p-6">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-xl font-bold text-gray-800">
+                      Submissions for: {selectedAssignment.title}
+                    </h3>
+                    <button
+                      onClick={() => setShowSubmissionsModal(false)}
+                      className="text-gray-500 hover:text-gray-700 text-xl"
+                    >
+                      ×
+                    </button>
+                  </div>
+  
+                  <div className="space-y-4">
+                    {selectedAssignment.submissions && selectedAssignment.submissions.length > 0 ? (
+                      selectedAssignment.submissions.map(submission => (
+                        <div key={submission._id} className="border rounded-lg p-4">
+                          <div className="flex justify-between items-start mb-4">
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-4 mb-2">
+                                <h4 className="font-semibold text-gray-800">
+                                  {submission.student?.name || 'Unknown Student'}
+                                </h4>
+                                <span className={`px-2 py-1 text-xs rounded ${
+                                  submission.status === 'graded'
+                                    ? 'bg-green-100 text-green-800'
+                                    : 'bg-yellow-100 text-yellow-800'
+                                }`}>
+                                  {submission.status === 'graded' ? 'Graded' : 'Pending Grade'}
+                                </span>
+                              </div>
+                              <p className="text-sm text-gray-600 mb-2">
+                                Submitted: {new Date(submission.submittedAt).toLocaleDateString()}
+                              </p>
+                              {submission.fileUrl && (
+                                <a
+                                  href={`http://localhost:5000${submission.fileUrl}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-blue-600 hover:text-blue-800 text-sm underline"
+                                >
+                                  📁 View Submitted File
+                                </a>
+                              )}
+                            </div>
+  
+                            {submission.status !== 'graded' && (
+                              <GradeSubmissionForm
+                                onGrade={(grade, feedback) => handleGradeSubmission(submission._id, grade, feedback)}
+                              />
+                            )}
+                          </div>
+  
+                          {submission.status === 'graded' && (
+                            <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                              <div className="flex items-center space-x-2 mb-2">
+                                <span className="font-semibold text-green-800">Grade:</span>
+                                <span className="text-lg font-bold text-green-600">{submission.grade}/100</span>
+                              </div>
+                              {submission.feedback && (
+                                <div>
+                                  <span className="font-semibold text-green-800">Feedback:</span>
+                                  <p className="text-green-700 mt-1">{submission.feedback}</p>
+                                </div>
+                              )}
+                              <p className="text-sm text-green-600 mt-2">
+                                Graded on: {new Date(submission.gradedAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        No submissions yet for this assignment.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+    );
+  };
+  
+  // Grade Submission Form Component
+  const GradeSubmissionForm = ({ onGrade }) => {
+    const [grade, setGrade] = useState('');
+    const [feedback, setFeedback] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+  
+    const handleSubmit = async (e) => {
+      e.preventDefault();
+      if (!grade || grade < 0 || grade > 100) {
+        alert('Please enter a valid grade between 0 and 100');
+        return;
+      }
+  
+      setIsSubmitting(true);
+      try {
+        await onGrade(grade, feedback);
+        setGrade('');
+        setFeedback('');
+      } catch (error) {
+        console.error('Error grading submission:', error);
+      } finally {
+        setIsSubmitting(false);
+      }
+    };
+  
+    return (
+      <form onSubmit={handleSubmit} className="bg-gray-50 p-4 rounded-lg">
+        <h5 className="font-semibold text-gray-800 mb-3">Grade Submission</h5>
+        <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Grade (0-100) *
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              value={grade}
+              onChange={(e) => setGrade(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Feedback
+            </label>
+            <textarea
+              value={feedback}
+              onChange={(e) => setFeedback(e.target.value)}
+              rows={3}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Optional feedback for the student..."
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSubmitting ? 'Grading...' : 'Submit Grade'}
+          </button>
+        </div>
+      </form>
     );
   };
 
@@ -758,6 +1020,12 @@ const TeacherPortal = () => {
                   )}
                 </div>
                 <div className="flex space-x-2">
+                  <button
+                    onClick={() => handleViewSubmissions(assignment)}
+                    className="text-green-600 hover:text-green-800 px-3 py-1 rounded"
+                  >
+                    View Submissions
+                  </button>
                   <button
                     onClick={() => handleEditAssignment(assignment)}
                     className="text-blue-600 hover:text-blue-800 px-3 py-1 rounded"
@@ -827,40 +1095,43 @@ const TeacherPortal = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Subject *
+                    Class *
                   </label>
                   <select
-                    value={assignmentForm.subject}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, subject: e.target.value, classId: ''})}
+                    value={assignmentForm.classId}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, classId: e.target.value, subject: ''})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   >
-                    <option value="">Select Subject</option>
-                    {assignmentForm.assignedSubjects?.map((item, index) => (
-                      <option key={index} value={item.subject._id}>
-                        {item.subject.name} (Class {item.class.level})
-                      </option>
-                    ))}
+                    <option value="">Select Class</option>
+                    {[...new Set(assignmentForm.assignedSubjects?.map(item => item.class._id))].map(classId => {
+                      const classItem = assignmentForm.assignedSubjects.find(item => item.class._id === classId);
+                      return (
+                        <option key={classId} value={classId}>
+                          Class {classItem.class.level} - Section {classItem.class.section}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Class *
+                    Subject *
                   </label>
                   <select
-                    value={assignmentForm.classId}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, classId: e.target.value})}
+                    value={assignmentForm.subject}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, subject: e.target.value})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
-                    disabled={!assignmentForm.subject}
+                    disabled={!assignmentForm.classId}
                   >
-                    <option value="">Select Class</option>
+                    <option value="">Select Subject</option>
                     {assignmentForm.assignedSubjects
-                      ?.filter(item => item.subject._id === assignmentForm.subject)
+                      ?.filter(item => item.class._id === assignmentForm.classId)
                       .map((item, index) => (
-                        <option key={index} value={item.class._id}>
-                          {item.class.level}
+                        <option key={index} value={item.subject._id}>
+                          {item.subject.name}
                         </option>
                       ))}
                   </select>
@@ -1463,6 +1734,67 @@ const TeacherPortal = () => {
             </p>
           </div>
         )}
+  
+        {/* Answer Question Modal */}
+        {answerModal.isOpen && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg max-w-2xl w-full">
+              <div className="p-6">
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="text-lg font-bold text-gray-800">
+                    Answer Question: {answerModal.question?.subject?.name}
+                  </h3>
+                  <button
+                    onClick={() => setAnswerModal({ isOpen: false, question: null })}
+                    className="text-gray-500 hover:text-gray-700 text-xl"
+                  >
+                    ×
+                  </button>
+                </div>
+  
+                <div className="space-y-4">
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <h4 className="font-semibold text-gray-800 mb-2">Student's Question:</h4>
+                    <p className="text-gray-700">{answerModal.question?.question}</p>
+                    <p className="text-sm text-gray-500 mt-2">
+                      Asked by {answerModal.question?.student?.name} • {new Date(answerModal.question?.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Your Answer
+                    </label>
+                    <textarea
+                      value={answerForm}
+                      onChange={(e) => setAnswerForm(e.target.value)}
+                      placeholder="Type your answer here..."
+                      rows={6}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      required
+                    />
+                  </div>
+  
+                  <div className="flex justify-end space-x-3">
+                    <button
+                      onClick={() => setAnswerModal({ isOpen: false, question: null })}
+                      className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition duration-200"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => answerQuestion(answerModal.question)}
+                      disabled={!answerForm.trim()}
+                      className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Send Answer
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -1479,6 +1811,68 @@ const TeacherPortal = () => {
         return renderSchedule();
       case 'resources':
         return renderResources();
+      case 'questions':
+        return (
+          <div>
+            <h2 className="text-2xl font-bold mb-6">Student Questions</h2>
+
+            {questions.length === 0 ? (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">❓</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Questions Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                  Students haven't asked any questions yet.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {questions.map(question => (
+                  <div key={question._id} className="bg-white p-6 rounded-lg shadow">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-2 mb-2">
+                          <h3 className="text-lg font-semibold">{question.subject?.name}</h3>
+                          <span className={`px-2 py-1 text-xs rounded ${
+                            question.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'
+                          }`}>
+                            {question.status === 'pending' ? 'Pending Answer' : 'Answered'}
+                          </span>
+                        </div>
+                        <p className="text-gray-700 mb-3">{question.question}</p>
+                        <p className="text-sm text-gray-500">
+                          Asked by {question.student?.name} • {new Date(question.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {question.status === 'pending' && (
+                        <button
+                          onClick={() => {
+                            setAnswerModal({ isOpen: true, question });
+                            setAnswerForm('');
+                          }}
+                          className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition duration-200"
+                        >
+                          Answer
+                        </button>
+                      )}
+                    </div>
+
+                    {question.status === 'answered' && (
+                      <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                        <div className="flex items-center space-x-2 mb-2">
+                          <span className="font-semibold text-green-800">Your Answer:</span>
+                          <span className="text-sm text-green-600">
+                            {new Date(question.answeredAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <p className="text-green-700">{question.answer}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
       case 'settings':
         return <Settings />;
       default:
@@ -1557,6 +1951,16 @@ const TeacherPortal = () => {
               }`}
             >
               📚 Resources
+            </button>
+            <button
+              onClick={() => setActiveSection('questions')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+                activeSection === 'questions'
+                  ? 'bg-blue-100 text-blue-700'
+                  : 'hover:bg-gray-100'
+              }`}
+            >
+              ❓ Student Questions
             </button>
             <button
               onClick={() => setActiveSection('settings')}

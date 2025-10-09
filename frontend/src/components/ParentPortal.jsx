@@ -459,19 +459,17 @@ const ParentPortal = () => {
                   <div className="space-y-4">
                     {routines
                       .filter(r => r.dayOfWeek === selectedDay)
-                      .sort((a, b) => a.timeSlots[0].startTime.localeCompare(b.timeSlots[0].startTime))
+                      .sort((a, b) => a.startTime.localeCompare(b.startTime))
                       .map(routine => (
                         <div key={routine._id} className="bg-white p-4 rounded-lg shadow">
                           <div className="flex justify-between items-center">
                             <div>
-                              <h4 className="font-bold text-lg">{routine.subject.name}</h4>
-                              <p className="text-gray-600">Teacher: {routine.teacher.name}</p>
+                              <h4 className="font-bold text-lg">{routine.subject?.name || 'Unknown Subject'}</h4>
+                              <p className="text-gray-600">Teacher: {routine.teacher?.name || 'Unknown Teacher'}</p>
                               <p className="text-gray-600">Room: {routine.room}</p>
                             </div>
                             <div className="text-right">
-                              {routine.timeSlots.map((slot, idx) => (
-                                <p key={idx} className="font-semibold text-lg">{slot.startTime} - {slot.endTime}</p>
-                              ))}
+                              <p className="font-semibold text-lg">{routine.startTime} - {routine.endTime}</p>
                             </div>
                           </div>
                         </div>

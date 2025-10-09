@@ -21,6 +21,15 @@ const StudentPortal = () => {
   const [notificationModal, setNotificationModal] = useState({ isOpen: false, subject: null, teacher: null });
   const [notificationMessage, setNotificationMessage] = useState('');
   const [resources, setResources] = useState([]);
+  const [submissionModal, setSubmissionModal] = useState({ isOpen: false, assignment: null });
+  const [submissionForm, setSubmissionForm] = useState({
+    content: '',
+    file: null
+  });
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [questions, setQuestions] = useState([]);
+  const [questionModal, setQuestionModal] = useState({ isOpen: false, subject: null });
+  const [questionForm, setQuestionForm] = useState('');
 
   const handleLogout = () => {
     logout();
@@ -46,18 +55,17 @@ const StudentPortal = () => {
     return mapping[classLevel] || classLevel;
   }, []);
 
-  // Fetch student data
-  const fetchStudentData = useCallback(async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`http://localhost:5000/api/students/student/${user.studentId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      return response.data;
-    } catch (err) {
-      console.error('Failed to fetch student data:', err);
-      return null;
+  // Get student data from user object (now available from token)
+  const getStudentData = useCallback(() => {
+    if (user && user.role === 'student' && user.studentId) {
+      return {
+        studentId: user.studentId,
+        class: user.class,
+        rollNumber: user.rollNumber,
+        name: user.name
+      };
     }
+    return null;
   }, [user]);
 
   // Fetch subjects for student's class
@@ -126,10 +134,152 @@ const StudentPortal = () => {
     }
   };
 
-  // Filter assignments for current student (simplified - in real app, would check student's enrolled classes)
+  // Ask question to teacher
+  const askQuestion = async (subject) => {
+    try {
+      await axios.post('http://localhost:5000/api/questions', {
+        subject: subject._id,
+        question: questionForm
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      alert('Question sent to teacher successfully!');
+      setQuestionModal({ isOpen: false, subject: null });
+      setQuestionForm('');
+
+      // Refresh questions
+      fetchQuestions();
+    } catch (error) {
+      console.error('Failed to send question:', error);
+      alert('Failed to send question. Please try again.');
+    }
+  };
+
+  // Fetch questions
+  const fetchQuestions = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/questions', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setQuestions(response.data);
+    } catch (error) {
+      console.error('Failed to fetch questions:', error);
+    }
+  };
+
+  // Mark question as read
+  const markQuestionAsRead = async (questionId) => {
+    try {
+      await axios.put(`http://localhost:5000/api/questions/${questionId}/read`, {}, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      // Update local state
+      setQuestions(questions.map(q =>
+        q._id === questionId ? { ...q, isReadByStudent: true } : q
+      ));
+    } catch (error) {
+      console.error('Failed to mark question as read:', error);
+    }
+  };
+
+  // Filter assignments for current student (assignments for their class level)
   const myAssignments = assignments.filter(assignment =>
-    classes.some(cls => cls._id === assignment.class)
+    classes.some(cls => cls._id === (assignment.class?._id || assignment.class))
   );
+
+  // Handle assignment submission
+  const handleSubmitAssignment = async (e) => {
+    e.preventDefault();
+
+    try {
+      const formData = new FormData();
+      formData.append('content', submissionForm.content);
+
+      if (submissionForm.file) {
+        formData.append('file', submissionForm.file);
+      }
+
+      await axios.post(
+        `http://localhost:5000/api/assignments/${submissionModal.assignment._id}/submit`,
+        formData,
+        {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`,
+            'Content-Type': 'multipart/form-data'
+          }
+        }
+      );
+
+      alert('Assignment submitted successfully!');
+      setSubmissionModal({ isOpen: false, assignment: null });
+      setSubmissionForm({ content: '', file: null });
+
+      // Refresh assignments
+      const response = await axios.get('http://localhost:5000/api/assignments', {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      setAssignments(response.data);
+    } catch (error) {
+      console.error('Error submitting assignment:', error);
+      alert('Failed to submit assignment: ' + (error.response?.data?.error || error.message));
+    }
+  };
+
+  // Handle file selection
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg',
+                           'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+
+      if (!allowedTypes.includes(file.type)) {
+        alert('Invalid file type. Only PDF, JPG, PNG, DOC, and DOCX files are allowed.');
+        return;
+      }
+
+      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+        alert('File size too large. Maximum size is 10MB.');
+        return;
+      }
+
+      setSubmissionForm({...submissionForm, file: file});
+    }
+  };
+
+  // Handle drag and drop
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      handleFileSelect({ target: { files: [files[0]] } });
+    }
+  };
+
+  // Check if student has submitted an assignment
+  const getSubmissionStatus = (assignment) => {
+    if (!user) return null;
+    return assignment.submissions?.find(sub => sub.student === user._id);
+  };
 
   // Get today's classes (placeholder logic)
   // const todaysClasses = classes.slice(0, 3); // In real app, would filter by actual schedule
@@ -139,19 +289,21 @@ const StudentPortal = () => {
       const token = localStorage.getItem('token');
       const headers = { Authorization: `Bearer ${token}` };
       try {
-        const [classesRes, assignmentsRes, noticesRes] = await Promise.all([
+        const [classesRes, assignmentsRes, noticesRes, questionsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/classes', { headers }),
           axios.get('http://localhost:5000/api/assignments', { headers }),
-          axios.get('http://localhost:5000/api/notices', { headers })
+          axios.get('http://localhost:5000/api/notices', { headers }),
+          axios.get('http://localhost:5000/api/questions', { headers })
         ]);
         const classesData = classesRes.data;
         setClasses(classesData);
         setAssignments(assignmentsRes.data);
         setNotices(noticesRes.data);
+        setQuestions(questionsRes.data);
 
-        // Fetch student data and subjects
-        if (user && user.studentId) {
-          const student = await fetchStudentData();
+        // Get student data and subjects
+        if (user && user.role === 'student') {
+          const student = getStudentData();
           if (student) {
             await fetchSubjects(student.class);
             // Fetch routines for student's class level
@@ -166,13 +318,13 @@ const StudentPortal = () => {
       }
     };
     fetchData();
-  }, [user, fetchRoutines, fetchStudentData, fetchSubjects, mapClassLevel]);
+  }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel]);
 
   // Fetch resources when subject is selected
   useEffect(() => {
     const loadResources = async () => {
-      if (selectedSubject && user && user.studentId) {
-        const student = await fetchStudentData();
+      if (selectedSubject && user && user.role === 'student') {
+        const student = getStudentData();
         if (student) {
           await fetchResources(mapClassLevel(student.class), selectedSubject._id);
         }
@@ -180,7 +332,7 @@ const StudentPortal = () => {
     };
 
     loadResources();
-  }, [selectedSubject, user, fetchResources, fetchStudentData, mapClassLevel]);
+  }, [selectedSubject, user, fetchResources, getStudentData, mapClassLevel]);
 
   // Motivational quotes
   const motivationalQuotes = [
@@ -267,42 +419,135 @@ const StudentPortal = () => {
           <div>
             <h2 className="text-2xl font-bold mb-6">My Assignments</h2>
 
-            <div className="space-y-4">
-              <div className="bg-red-50 border-l-4 border-red-400 p-4">
-                <h3 className="font-bold text-red-800 mb-2">Due Soon</h3>
-                {myAssignments.filter(a => new Date(a.dueDate) > new Date() && !a.submitted).slice(0, 2).map(assignment => (
-                  <div key={assignment._id} className="bg-white p-3 rounded mb-2">
-                    <h4 className="font-semibold">{assignment.title}</h4>
-                    <p className="text-sm text-gray-600">Due: {new Date(assignment.dueDate).toLocaleDateString()}</p>
-                    <button className="mt-2 bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600">
-                      Submit Assignment
-                    </button>
-                  </div>
-                ))}
+            {myAssignments.length === 0 ? (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">📝</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Assignments Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                  Your teachers haven't assigned any assignments yet.
+                </p>
               </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Due Soon */}
+                <div className="bg-white p-6 rounded-lg shadow">
+                  <h3 className="text-lg font-bold text-red-600 mb-4">📅 Due Soon</h3>
+                  {myAssignments.filter(a => {
+                    const submission = getSubmissionStatus(a);
+                    return new Date(a.dueDate) > new Date() && !submission;
+                  }).length === 0 ? (
+                    <p className="text-gray-500">No assignments due soon</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {myAssignments.filter(a => {
+                        const submission = getSubmissionStatus(a);
+                        return new Date(a.dueDate) > new Date() && !submission;
+                      }).map(assignment => (
+                        <div key={assignment._id} className="border rounded-lg p-4">
+                          <div className="flex justify-between items-start mb-3">
+                            <div className="flex-1">
+                              <h4 className="font-semibold text-lg">{assignment.title}</h4>
+                              <p className="text-gray-600 text-sm mb-2">{assignment.description}</p>
+                              <div className="text-sm text-gray-500 space-y-1">
+                                <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
+                                <p><strong>Due:</strong> {new Date(assignment.dueDate).toLocaleDateString()}</p>
+                                <p><strong>Teacher:</strong> {assignment.teacher?.name || 'N/A'}</p>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setSubmissionModal({ isOpen: true, assignment });
+                                setSubmissionForm({ content: '', file: null });
+                              }}
+                              className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 transition duration-200"
+                            >
+                              Submit Assignment
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-              <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4">
-                <h3 className="font-bold text-yellow-800 mb-2">Submitted</h3>
-                {myAssignments.filter(a => a.submitted && !a.graded).slice(0, 2).map(assignment => (
-                  <div key={assignment._id} className="bg-white p-3 rounded mb-2">
-                    <h4 className="font-semibold">{assignment.title}</h4>
-                    <p className="text-sm text-gray-600">Submitted on: {new Date().toLocaleDateString()}</p>
-                    <span className="text-sm bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Pending Review</span>
-                  </div>
-                ))}
-              </div>
+                {/* Submitted */}
+                <div className="bg-white p-6 rounded-lg shadow">
+                  <h3 className="text-lg font-bold text-yellow-600 mb-4">📤 Submitted</h3>
+                  {myAssignments.filter(a => {
+                    const submission = getSubmissionStatus(a);
+                    return submission && submission.status === 'submitted';
+                  }).length === 0 ? (
+                    <p className="text-gray-500">No submitted assignments</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {myAssignments.filter(a => {
+                        const submission = getSubmissionStatus(a);
+                        return submission && submission.status === 'submitted';
+                      }).map(assignment => {
+                        const submission = getSubmissionStatus(assignment);
+                        return (
+                          <div key={assignment._id} className="border rounded-lg p-4">
+                            <div className="flex justify-between items-start mb-3">
+                              <div className="flex-1">
+                                <h4 className="font-semibold text-lg">{assignment.title}</h4>
+                                <p className="text-gray-600 text-sm mb-2">{assignment.description}</p>
+                                <div className="text-sm text-gray-500 space-y-1">
+                                  <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
+                                  <p><strong>Submitted:</strong> {new Date(submission.submittedAt).toLocaleDateString()}</p>
+                                  <p><strong>Teacher:</strong> {assignment.teacher?.name || 'N/A'}</p>
+                                </div>
+                              </div>
+                              <span className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded text-sm">
+                                Pending Review
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
 
-              <div className="bg-green-50 border-l-4 border-green-400 p-4">
-                <h3 className="font-bold text-green-800 mb-2">Graded</h3>
-                {myAssignments.filter(a => a.graded).slice(0, 2).map(assignment => (
-                  <div key={assignment._id} className="bg-white p-3 rounded mb-2">
-                    <h4 className="font-semibold">{assignment.title}</h4>
-                    <p className="text-sm text-gray-600">Grade: A+ (95%)</p>
-                    <span className="text-sm bg-green-100 text-green-800 px-2 py-1 rounded">Completed</span>
-                  </div>
-                ))}
+                {/* Graded */}
+                <div className="bg-white p-6 rounded-lg shadow">
+                  <h3 className="text-lg font-bold text-green-600 mb-4">✅ Graded</h3>
+                  {myAssignments.filter(a => {
+                    const submission = getSubmissionStatus(a);
+                    return submission && submission.status === 'graded';
+                  }).length === 0 ? (
+                    <p className="text-gray-500">No graded assignments</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {myAssignments.filter(a => {
+                        const submission = getSubmissionStatus(a);
+                        return submission && submission.status === 'graded';
+                      }).map(assignment => {
+                        const submission = getSubmissionStatus(assignment);
+                        return (
+                          <div key={assignment._id} className="border rounded-lg p-4">
+                            <div className="flex justify-between items-start mb-3">
+                              <div className="flex-1">
+                                <h4 className="font-semibold text-lg">{assignment.title}</h4>
+                                <p className="text-gray-600 text-sm mb-2">{assignment.description}</p>
+                                <div className="text-sm text-gray-500 space-y-1">
+                                  <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
+                                  <p><strong>Grade:</strong> {submission.grade || 'N/A'}</p>
+                                  {submission.feedback && <p><strong>Feedback:</strong> {submission.feedback}</p>}
+                                  <p><strong>Teacher:</strong> {assignment.teacher?.name || 'N/A'}</p>
+                                </div>
+                              </div>
+                              <span className="bg-green-100 text-green-800 px-3 py-1 rounded text-sm">
+                                Completed
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         );
       case 'subjects':
@@ -353,12 +598,20 @@ const StudentPortal = () => {
                           Content and materials for {selectedSubject.name} will be displayed here.
                           This includes notes, assignments, and other learning resources.
                         </p>
-                        <button
-                          onClick={() => setNotificationModal({ isOpen: true, subject: selectedSubject, teacher: null })}
-                          className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition duration-200"
-                        >
-                          📢 Ask Teacher a Question
-                        </button>
+                        <div className="flex space-x-3">
+                          <button
+                            onClick={() => setQuestionModal({ isOpen: true, subject: selectedSubject })}
+                            className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition duration-200"
+                          >
+                            ❓ Ask Question
+                          </button>
+                          <button
+                            onClick={() => setNotificationModal({ isOpen: true, subject: selectedSubject, teacher: null })}
+                            className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition duration-200"
+                          >
+                            📢 Send Message
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -438,6 +691,27 @@ const StudentPortal = () => {
           <div>
             <h2 className="text-2xl font-bold mb-6">📚 Study Resources</h2>
 
+            {/* Subject Selection */}
+            <div className="bg-white p-4 rounded-lg shadow mb-6">
+              <h3 className="text-lg font-semibold mb-4">Select a Subject</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {subjects.map(subject => (
+                  <button
+                    key={subject._id}
+                    onClick={() => setSelectedSubject(subject)}
+                    className={`p-3 rounded-lg border-2 transition duration-200 ${
+                      selectedSubject && selectedSubject._id === subject._id
+                        ? 'border-blue-500 bg-blue-50 text-blue-700'
+                        : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50'
+                    }`}
+                  >
+                    <div className="font-medium text-sm">{subject.name}</div>
+                    <div className="text-xs text-gray-500 mt-1">{subject.type}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {selectedSubject ? (
               <div>
                 <div className="bg-blue-50 p-4 rounded-lg mb-6">
@@ -504,10 +778,211 @@ const StudentPortal = () => {
             ) : (
               <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
                 <div className="text-5xl mb-4">📖</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">Select a Subject</h3>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">Select a Subject Above</h3>
                 <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
-                  Choose a subject from the sidebar to view available resources.
+                  Choose a subject from the selection above to view available resources.
                 </p>
+              </div>
+            )}
+          </div>
+        );
+      case 'questions':
+        return (
+          <div>
+            <h2 className="text-2xl font-bold mb-6">My Questions & Answers</h2>
+
+            {questions.length === 0 ? (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">❓</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Questions Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Ask questions to your teachers from the Subjects section.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {questions.map(question => (
+                  <div key={question._id} className={`bg-white p-6 rounded-lg shadow ${!question.isReadByStudent && question.status === 'answered' ? 'border-l-4 border-green-500' : ''}`}>
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-2 mb-2">
+                          <h3 className="text-lg font-semibold">{question.subject?.name}</h3>
+                          <span className={`px-2 py-1 text-xs rounded ${
+                            question.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'
+                          }`}>
+                            {question.status === 'pending' ? 'Pending Answer' : 'Answered'}
+                          </span>
+                          {!question.isReadByStudent && question.status === 'answered' && (
+                            <span className="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">
+                              New Answer
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-gray-700 mb-3">{question.question}</p>
+                        <p className="text-sm text-gray-500">
+                          Asked to {question.teacher?.name} • {new Date(question.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {!question.isReadByStudent && question.status === 'answered' && (
+                        <button
+                          onClick={() => markQuestionAsRead(question._id)}
+                          className="text-blue-600 hover:text-blue-800 text-sm"
+                        >
+                          Mark as Read
+                        </button>
+                      )}
+                    </div>
+
+                    {question.status === 'answered' && (
+                      <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                        <div className="flex items-center space-x-2 mb-2">
+                          <span className="font-semibold text-green-800">Teacher's Answer:</span>
+                          <span className="text-sm text-green-600">
+                            {new Date(question.answeredAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <p className="text-green-700">{question.answer}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      case 'grades':
+        return (
+          <div>
+            <h2 className="text-2xl font-bold mb-6">My Grades</h2>
+
+            {myAssignments.filter(a => {
+              const submission = getSubmissionStatus(a);
+              return submission && submission.status === 'graded';
+            }).length === 0 ? (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">📊</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Grades Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                  Your teachers haven't graded any of your assignments yet.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Group grades by subject */}
+                {Object.entries(
+                  myAssignments
+                    .filter(a => {
+                      const submission = getSubmissionStatus(a);
+                      return submission && submission.status === 'graded';
+                    })
+                    .reduce((acc, assignment) => {
+                      const subjectName = assignment.subject?.name || 'Unknown Subject';
+                      if (!acc[subjectName]) {
+                        acc[subjectName] = [];
+                      }
+                      acc[subjectName].push(assignment);
+                      return acc;
+                    }, {})
+                ).map(([subjectName, subjectAssignments]) => (
+                  <div key={subjectName} className="bg-white p-6 rounded-lg shadow">
+                    <h3 className="text-xl font-bold text-gray-800 mb-4">{subjectName}</h3>
+                    <div className="space-y-3">
+                      {subjectAssignments.map(assignment => {
+                        const submission = getSubmissionStatus(assignment);
+                        return (
+                          <div key={assignment._id} className="border rounded-lg p-4 bg-gray-50">
+                            <div className="flex justify-between items-start mb-3">
+                              <div className="flex-1">
+                                <h4 className="font-semibold text-lg">{assignment.title}</h4>
+                                <p className="text-gray-600 text-sm mb-2">{assignment.description}</p>
+                                <div className="text-sm text-gray-500 space-y-1">
+                                  <p><strong>Teacher:</strong> {assignment.teacher?.name || 'N/A'}</p>
+                                  <p><strong>Submitted:</strong> {new Date(submission.submittedAt).toLocaleDateString()}</p>
+                                  <p><strong>Graded:</strong> {new Date(submission.gradedAt).toLocaleDateString()}</p>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-3xl font-bold text-green-600">{submission.grade}/100</div>
+                                <div className="text-sm text-gray-500">Grade</div>
+                              </div>
+                            </div>
+
+                            {submission.feedback && (
+                              <div className="bg-blue-50 p-3 rounded-lg border-l-4 border-blue-400">
+                                <h5 className="font-semibold text-blue-800 mb-1">Teacher's Feedback:</h5>
+                                <p className="text-blue-700">{submission.feedback}</p>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Subject Average */}
+                    <div className="mt-4 pt-4 border-t border-gray-200">
+                      <div className="flex justify-between items-center">
+                        <span className="font-semibold text-gray-700">Subject Average:</span>
+                        <span className="text-xl font-bold text-blue-600">
+                          {(subjectAssignments.reduce((sum, assignment) => {
+                            const submission = getSubmissionStatus(assignment);
+                            return sum + parseInt(submission.grade || 0);
+                          }, 0) / subjectAssignments.length).toFixed(1)}/100
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Overall Statistics */}
+                <div className="bg-white p-6 rounded-lg shadow">
+                  <h3 className="text-xl font-bold text-gray-800 mb-4">Overall Performance</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-blue-600">
+                        {myAssignments.filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded';
+                        }).length}
+                      </div>
+                      <div className="text-sm text-gray-600">Assignments Graded</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-green-600">
+                        {(() => {
+                          const gradedAssignments = myAssignments.filter(a => {
+                            const submission = getSubmissionStatus(a);
+                            return submission && submission.status === 'graded';
+                          });
+                          if (gradedAssignments.length === 0) return '0.0';
+                          const average = gradedAssignments.reduce((sum, assignment) => {
+                            const submission = getSubmissionStatus(assignment);
+                            return sum + parseInt(submission.grade || 0);
+                          }, 0) / gradedAssignments.length;
+                          return average.toFixed(1);
+                        })()}/100
+                      </div>
+                      <div className="text-sm text-gray-600">Overall Average</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-purple-600">
+                        {myAssignments.filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded' && parseInt(submission.grade) >= 90;
+                        }).length}
+                      </div>
+                      <div className="text-sm text-gray-600">A Grades (90+)</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-orange-600">
+                        {myAssignments.filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded' && parseInt(submission.grade) < 60;
+                        }).length}
+                      </div>
+                      <div className="text-sm text-gray-600">Needs Improvement (&lt;60)</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -589,6 +1064,22 @@ const StudentPortal = () => {
               }`}
             >
               📚 Resources
+            </button>
+            <button
+              onClick={() => setActiveSection('questions')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'questions' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              ❓ My Questions
+            </button>
+            <button
+              onClick={() => setActiveSection('grades')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+                activeSection === 'grades' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              📊 My Grades
             </button>
             <button
               onClick={() => setActiveSection('settings')}
@@ -677,6 +1168,171 @@ const StudentPortal = () => {
                     className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Send Notification
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assignment Submission Modal */}
+      {submissionModal.isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xl font-bold text-gray-800">
+                  Submit Assignment: {submissionModal.assignment?.title}
+                </h3>
+                <button
+                  onClick={() => setSubmissionModal({ isOpen: false, assignment: null })}
+                  className="text-gray-500 hover:text-gray-700 text-xl"
+                >
+                  ×
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitAssignment} className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Additional Comments (Optional)
+                  </label>
+                  <textarea
+                    value={submissionForm.content}
+                    onChange={(e) => setSubmissionForm({...submissionForm, content: e.target.value})}
+                    placeholder="Add any comments or notes for your teacher..."
+                    rows={3}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Upload File (Optional)
+                  </label>
+                  <div
+                    className={`w-full h-48 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                      isDragOver
+                        ? 'border-blue-500 bg-blue-50'
+                        : submissionForm.file
+                        ? 'border-green-500 bg-green-50'
+                        : 'border-gray-300 hover:border-gray-400'
+                    }`}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    onClick={() => document.getElementById('assignment-file-input').click()}
+                  >
+                    <div className="text-center">
+                      <div className="text-4xl mb-2">
+                        {submissionForm.file ? '📎' : '📎'}
+                      </div>
+                      <p className="text-gray-600 mb-1">
+                        {submissionForm.file
+                          ? `Selected: ${submissionForm.file.name}`
+                          : 'Click to select or drag and drop file here'
+                        }
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        PDF, JPG, PNG, DOC, DOCX files only (Max 10MB)
+                      </p>
+                    </div>
+                  </div>
+                  <input
+                    id="assignment-file-input"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                    onChange={handleFileSelect}
+                    className="hidden"
+                  />
+                  {submissionForm.file && (
+                    <button
+                      type="button"
+                      onClick={() => setSubmissionForm({...submissionForm, file: null})}
+                      className="mt-2 text-red-600 hover:text-red-800 text-sm"
+                    >
+                      Remove file
+                    </button>
+                  )}
+                </div>
+
+                <div className="bg-blue-50 p-4 rounded-lg">
+                  <h4 className="font-semibold text-blue-800 mb-2">Assignment Details</h4>
+                  <div className="text-sm text-blue-700 space-y-1">
+                    <p><strong>Title:</strong> {submissionModal.assignment?.title}</p>
+                    <p><strong>Subject:</strong> {submissionModal.assignment?.subject?.name}</p>
+                    <p><strong>Due Date:</strong> {new Date(submissionModal.assignment?.dueDate).toLocaleDateString()}</p>
+                    <p><strong>Teacher:</strong> {submissionModal.assignment?.teacher?.name}</p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setSubmissionModal({ isOpen: false, assignment: null })}
+                    className="px-6 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    Submit Assignment
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Question Modal */}
+      {questionModal.isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-md w-full">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-bold text-gray-800">
+                  Ask Question about {questionModal.subject?.name}
+                </h3>
+                <button
+                  onClick={() => setQuestionModal({ isOpen: false, subject: null })}
+                  className="text-gray-500 hover:text-gray-700 text-xl"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Your Question
+                  </label>
+                  <textarea
+                    value={questionForm}
+                    onChange={(e) => setQuestionForm(e.target.value)}
+                    placeholder="Type your question here..."
+                    rows={4}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div className="flex justify-end space-x-3">
+                  <button
+                    onClick={() => setQuestionModal({ isOpen: false, subject: null })}
+                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition duration-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => askQuestion(questionModal.subject)}
+                    disabled={!questionForm.trim()}
+                    className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Ask Question
                   </button>
                 </div>
               </div>

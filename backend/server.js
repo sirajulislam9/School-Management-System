@@ -28,6 +28,8 @@ app.use('/api/routines', require('./routes/routines'));
 app.use('/api/parents', require('./routes/parents'));
 app.use('/api/holidays', require('./routes/holidays'));
 app.use('/api/resources', require('./routes/resources'));
+app.use('/api/hero-sliders', require('./routes/hero-sliders'));
+app.use('/api/carousels', require('./routes/carousels'));
 
 app.get('/', (req, res) => res.send('API running'));
 

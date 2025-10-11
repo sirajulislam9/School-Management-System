@@ -7,7 +7,8 @@ const Layout = ({ children }) => {
   const isPortalRoute = location.pathname.startsWith('/teacher') ||
                         location.pathname.startsWith('/student') ||
                         location.pathname.startsWith('/admin') ||
-                        location.pathname.startsWith('/parent');
+                        location.pathname.startsWith('/parent') ||
+                        location.pathname === '/login-selection';
 
   return (
     <div className="min-h-screen flex flex-col">

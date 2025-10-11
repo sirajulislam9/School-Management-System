@@ -3,6 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContextValue';
 import Settings from './Settings';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const TeacherPortal = () => {
   const { user, logout, profileImage } = useContext(AuthContext);
@@ -165,6 +169,26 @@ const TeacherPortal = () => {
 
     fetchData();
   }, [user]);
+
+  // GSAP animations
+  useEffect(() => {
+    gsap.from('.card', {
+      opacity: 0,
+      y: 50,
+      duration: 0.8,
+      stagger: 0.2,
+      ease: 'power2.out'
+    });
+
+    gsap.from('.menu-item', {
+      opacity: 0,
+      x: -30,
+      duration: 0.6,
+      stagger: 0.1,
+      delay: 0.3,
+      ease: 'power2.out'
+    });
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -593,49 +617,49 @@ const TeacherPortal = () => {
   }
 
   const renderDashboard = () => (
-    <div className="space-y-6">
-      {/* Welcome Section */}
-      <div className="bg-blue-50 p-6 rounded-lg shadow">
-        <h2 className="text-2xl font-bold text-gray-800 mb-2">
-          Welcome back, {user.name}!
-        </h2>
-        <p className="text-gray-600">
-          You have {classes.length} classes and {assignments.length} assignments
-        </p>
-      </div>
+   <div className="space-y-8">
+     {/* Welcome Section */}
+     <div className="bg-gradient-to-r from-blue-100 to-purple-100 p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+       <h2 className="text-3xl font-heading font-bold text-gray-800 mb-4">
+         Welcome back, {user.name}!
+       </h2>
+       <p className="text-gray-600 font-sans text-lg">
+         You have {classes.length} classes and {assignments.length} assignments
+       </p>
+     </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-lg font-semibold text-gray-800 mb-2">Total Classes</h3>
-          <p className="text-3xl font-bold text-blue-600">{classes.length}</p>
-        </div>
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-lg font-semibold text-gray-800 mb-2">Total Assignments</h3>
-          <p className="text-3xl font-bold text-green-600">{assignments.length}</p>
-        </div>
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-lg font-semibold text-gray-800 mb-2">Total Students</h3>
-          <p className="text-3xl font-bold text-purple-600">
-            {classes.reduce((sum, cls) => sum + (cls.students?.length || 0), 0)}
-          </p>
-        </div>
-      </div>
+     {/* Stats Cards */}
+     <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+       <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center teacher-card">
+         <h3 className="text-xl font-heading font-semibold text-gray-800 mb-4">Total Classes</h3>
+         <p className="text-4xl font-heading font-bold text-blue-600">{classes.length}</p>
+       </div>
+       <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center teacher-card">
+         <h3 className="text-xl font-heading font-semibold text-gray-800 mb-4">Total Assignments</h3>
+         <p className="text-4xl font-heading font-bold text-green-600">{assignments.length}</p>
+       </div>
+       <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center teacher-card">
+         <h3 className="text-xl font-heading font-semibold text-gray-800 mb-4">Total Students</h3>
+         <p className="text-4xl font-heading font-bold text-purple-600">
+           {classes.reduce((sum, cls) => sum + (cls.students?.length || 0), 0)}
+         </p>
+       </div>
+     </div>
 
-      {/* Schedule */}
-      <div className="bg-white p-6 rounded-lg shadow">
-        <h3 className="text-xl font-bold text-gray-800 mb-4">
-          Schedule for {scheduleDate.toLocaleDateString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-          })}
-        </h3>
+     {/* Schedule */}
+     <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+       <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">
+         Schedule for {scheduleDate.toLocaleDateString('en-US', {
+           weekday: 'long',
+           year: 'numeric',
+           month: 'long',
+           day: 'numeric'
+         })}
+       </h3>
         {scheduleRoutines.length > 0 ? (
           <div className="space-y-3">
             {scheduleRoutines.map(routine => (
-              <div key={routine._id} className="flex items-center justify-between p-4 border rounded-lg">
+              <div key={routine._id} className="flex items-center justify-between p-4 bg-white/60 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 teacher-card">
                 <div className="flex-1">
                   <div className="flex items-center space-x-4">
                     <span className="font-semibold text-gray-800">
@@ -661,12 +685,12 @@ const TeacherPortal = () => {
       </div>
 
       {/* Recent Assignments */}
-      <div className="bg-white p-6 rounded-lg shadow">
-        <h3 className="text-xl font-bold text-gray-800 mb-4">Recent Assignments</h3>
+      <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+        <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Recent Assignments</h3>
         {assignments.length > 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {assignments.slice(0, 3).map(assignment => (
-              <div key={assignment._id} className="border-l-4 border-green-500 pl-4">
+              <div key={assignment._id} className="border-l-4 border-green-500 pl-6 bg-gradient-to-r from-green-50 to-transparent rounded-r-2xl p-4">
                 <h4 className="font-semibold text-gray-800">{assignment.title}</h4>
                 <p className="text-gray-600 text-sm mt-1">
                   {assignment.description?.substring(0, 100)}...
@@ -691,39 +715,39 @@ const TeacherPortal = () => {
       </div>
 
       {/* Recent Notices */}
-      <div className="bg-white p-6 rounded-lg shadow">
-        <h3 className="text-xl font-bold text-gray-800 mb-4">Recent Notices</h3>
+      <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+        <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Recent Notices</h3>
         {notices.length > 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {notices.slice(0, 3).map(notice => (
-              <div key={notice._id} className="border-l-4 border-blue-500 pl-4">
-                <h4 className="font-semibold text-gray-800">{notice.title}</h4>
-                <p className="text-gray-600 text-sm mt-1">
+              <div key={notice._id} className="border-l-4 border-blue-500 pl-6 bg-gradient-to-r from-blue-50 to-transparent rounded-r-2xl p-4">
+                <h4 className="font-semibold text-gray-800 font-heading text-lg">{notice.title}</h4>
+                <p className="text-gray-600 text-sm mt-2 font-sans">
                   {notice.content?.substring(0, 100)}...
                 </p>
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-xs text-gray-500 mt-3 font-sans">
                   {new Date(notice.createdAt).toLocaleDateString()}
                 </p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-gray-500">No notices available</p>
+          <p className="text-gray-500 font-sans">No notices available</p>
         )}
       </div>
 
       {/* Upcoming Holidays */}
-      <div className="bg-white p-6 rounded-lg shadow">
-        <h3 className="text-xl font-bold text-gray-800 mb-4">Upcoming Holidays</h3>
+      <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+        <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Upcoming Holidays</h3>
         {holidays.length > 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {holidays
               .filter(holiday => new Date(holiday.startDate) >= new Date())
               .slice(0, 3)
               .map(holiday => (
-                <div key={holiday._id} className="border-l-4 border-green-500 pl-4">
-                  <h4 className="font-semibold text-gray-800">{holiday.title}</h4>
-                  <p className="text-gray-600 text-sm mt-1">
+                <div key={holiday._id} className="border-l-4 border-green-500 pl-6 bg-gradient-to-r from-green-50 to-transparent rounded-r-2xl p-4">
+                  <h4 className="font-semibold text-gray-800 font-heading text-lg">{holiday.title}</h4>
+                  <p className="text-gray-600 text-sm mt-2 font-sans">
                     {new Date(holiday.startDate).toLocaleDateString('en-US', {
                       weekday: 'long',
                       year: 'numeric',
@@ -740,13 +764,13 @@ const TeacherPortal = () => {
                     )}
                   </p>
                   {holiday.description && (
-                    <p className="text-gray-500 text-xs mt-1">{holiday.description}</p>
+                    <p className="text-gray-500 text-xs mt-2 font-sans">{holiday.description}</p>
                   )}
                 </div>
               ))}
           </div>
         ) : (
-          <p className="text-gray-500">No upcoming holidays</p>
+          <p className="text-gray-500 font-sans">No upcoming holidays</p>
         )}
       </div>
 
@@ -769,53 +793,53 @@ const TeacherPortal = () => {
     });
 
     return (
-      <div className="space-y-6">
+      <div className="space-y-8">
         <div className="flex justify-between items-center">
-          <h2 className="text-2xl font-bold text-gray-800">Class Section</h2>
+          <h2 className="text-3xl font-heading font-bold text-gray-800">Class Section</h2>
         </div>
 
         {/* Assigned Subjects */}
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-xl font-bold text-gray-800 mb-4">My Assigned Subjects</h3>
+        <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
+          <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">My Assigned Subjects</h3>
           {assignedSubjects.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {assignedSubjects.map((item, index) => (
-                <div key={index} className="border rounded-lg p-4">
-                  <h4 className="font-semibold text-lg text-blue-600">{item.subject.name}</h4>
-                  <p className="text-gray-600">Class: {item.class.level}</p>
+                <div key={index} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
+                  <h4 className="font-semibold text-lg text-blue-600 font-heading">{item.subject.name}</h4>
+                  <p className="text-gray-600 font-sans">Class: {item.class.level}</p>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-gray-500">No subjects assigned yet</p>
+            <p className="text-gray-500 font-sans">No subjects assigned yet</p>
           )}
         </div>
 
         {/* Upcoming Classes */}
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-xl font-bold text-gray-800 mb-4">Next Day's Classes</h3>
+        <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+          <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">Next Day's Classes</h3>
           {upcomingRoutines.length > 0 ? (
             <div className="space-y-3">
               {upcomingRoutines.map(routine => (
-                <div key={routine._id} className="flex items-center justify-between p-4 border rounded-lg">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-4">
-                      <span className="font-semibold text-gray-800">
-                        Period {routine.period}
-                      </span>
-                      <span className="text-gray-600">
-                        {routine.startTime} - {routine.endTime}
-                      </span>
-                      <span className="text-blue-600 font-medium">
-                        {routine.subject?.name || 'N/A'}
-                      </span>
-                    </div>
-                    <div className="text-sm text-gray-500 mt-1">
-                      Class {routine.classLevel} • Room {routine.room}
-                    </div>
-                  </div>
-                </div>
-              ))}
+                 <div key={routine._id} className="flex items-center justify-between p-4 bg-white/60 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 teacher-card">
+                   <div className="flex-1">
+                     <div className="flex items-center space-x-4">
+                       <span className="font-semibold text-gray-800">
+                         Period {routine.period}
+                       </span>
+                       <span className="text-gray-600">
+                         {routine.startTime} - {routine.endTime}
+                       </span>
+                       <span className="text-blue-600 font-medium">
+                         {routine.subject?.name || 'N/A'}
+                       </span>
+                     </div>
+                     <div className="text-sm text-gray-500 mt-1">
+                       Class {routine.classLevel} • Room {routine.room}
+                     </div>
+                   </div>
+                 </div>
+               ))}
             </div>
           ) : (
             <p className="text-gray-500">No classes scheduled for tomorrow</p>
@@ -841,7 +865,7 @@ const TeacherPortal = () => {
                   <div className="space-y-4">
                     {selectedAssignment.submissions && selectedAssignment.submissions.length > 0 ? (
                       selectedAssignment.submissions.map(submission => (
-                        <div key={submission._id} className="border rounded-lg p-4">
+                        <div key={submission._id} className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20 teacher-card">
                           <div className="flex justify-between items-start mb-4">
                             <div className="flex-1">
                               <div className="flex items-center space-x-4 mb-2">
@@ -980,21 +1004,21 @@ const TeacherPortal = () => {
   };
 
   const renderAssignments = () => (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-gray-800">My Assignments</h2>
+        <h2 className="text-3xl font-heading font-bold text-gray-800">My Assignments</h2>
         <button
           onClick={handleCreateAssignment}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
+          className="bg-blue-600 text-white px-6 py-3 rounded-2xl hover:bg-blue-700 transition-colors font-sans"
         >
           + Create Assignment
         </button>
       </div>
 
       {assignments.length > 0 ? (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {assignments.map(assignment => (
-            <div key={assignment._id} className="bg-white p-6 rounded-lg shadow">
+            <div key={assignment._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <h3 className="text-xl font-bold text-gray-800 mb-2">
@@ -1202,21 +1226,21 @@ const TeacherPortal = () => {
   );
 
   const renderResources = () => (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-gray-800">My Resources</h2>
+        <h2 className="text-3xl font-heading font-bold text-gray-800">My Resources</h2>
         <button
           onClick={handleCreateResource}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
+          className="bg-blue-600 text-white px-6 py-3 rounded-2xl hover:bg-blue-700 transition-colors font-sans"
         >
           + Add Resource
         </button>
       </div>
 
       {resources.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {resources.map(resource => (
-            <div key={resource._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition duration-200">
+            <div key={resource._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 hover:shadow-3xl transition duration-300 teacher-card">
               <div className="flex justify-between items-start mb-4">
                 <div className="flex-1">
                   <h3 className="text-xl font-bold text-gray-800 mb-2">{resource.title}</h3>
@@ -1555,15 +1579,15 @@ const TeacherPortal = () => {
     };
 
     return (
-      <div className="space-y-6">
+      <div className="space-y-8">
         <div className="flex justify-between items-center">
-          <h2 className="text-2xl font-bold text-gray-800">My Schedule</h2>
+          <h2 className="text-3xl font-heading font-bold text-gray-800">My Schedule</h2>
         </div>
 
         {/* Legend */}
-        <div className="bg-white rounded-lg shadow p-4">
-          <h3 className="text-lg font-semibold mb-3">Calendar Legend</h3>
-          <div className="flex flex-wrap gap-4 text-sm">
+        <div className="bg-white/80 backdrop-blur-sm rounded-3xl shadow-2xl border border-white/20 p-6 teacher-card">
+          <h3 className="text-xl font-heading font-semibold mb-4">Calendar Legend</h3>
+          <div className="flex flex-wrap gap-6 text-sm font-sans">
             <div className="flex items-center">
               <div className="w-4 h-4 bg-blue-100 border border-blue-300 rounded mr-2"></div>
               <span>Today</span>
@@ -1584,26 +1608,26 @@ const TeacherPortal = () => {
         </div>
 
         {/* Month Navigation */}
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-6">
           <button
             onClick={() => handleMonthChange(-1)}
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            className="px-6 py-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 font-sans"
           >
             ← Previous
           </button>
-          <h3 className="text-xl font-bold text-gray-800">
+          <h3 className="text-2xl font-heading font-bold text-gray-800">
             {monthNames[currentMonth]} {currentYear}
           </h3>
           <button
             onClick={() => handleMonthChange(1)}
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            className="px-6 py-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 font-sans"
           >
             Next →
           </button>
         </div>
 
         {/* Calendar Grid */}
-        <div className="bg-white rounded-lg shadow p-6">
+        <div className="bg-white/80 backdrop-blur-sm rounded-3xl shadow-2xl border border-white/20 p-8 teacher-card">
           <div className="grid grid-cols-7 gap-2 mb-4">
             {dayNames.map(day => (
               <div key={day} className="text-center font-bold text-gray-700 py-2">
@@ -1626,9 +1650,12 @@ const TeacherPortal = () => {
               const isToday = new Date().toDateString() === date.toDateString();
               const offDay = isOffDay(dayOfWeek);
               const holiday = getHoliday(date);
+              const isSelected = selectedDayDate && date.toDateString() === selectedDayDate.toDateString();
 
-              let dayClass = 'h-12 rounded-lg border hover:bg-blue-50 transition-colors ';
-              if (isToday) {
+              let dayClass = 'h-12 rounded-lg border hover:bg-blue-50 hover:cursor-pointer transition-colors ';
+              if (isSelected) {
+                dayClass += 'bg-purple-200 border-purple-400 ';
+              } else if (isToday) {
                 dayClass += 'bg-blue-100 border-blue-300 ';
               } else if (offDay) {
                 dayClass += 'bg-red-100 border-red-300 ';
@@ -1662,8 +1689,8 @@ const TeacherPortal = () => {
 
         {/* Selected Day Routines */}
         {selectedDayRoutines.length > 0 && (
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-xl font-bold text-gray-800 mb-4">
+          <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">
               Schedule for {selectedDayDate.toLocaleDateString('en-US', {
                 weekday: 'long',
                 year: 'numeric',
@@ -1672,9 +1699,9 @@ const TeacherPortal = () => {
               })}
             </h3>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               {selectedDayRoutines.map(routine => (
-                <div key={routine._id} className="flex items-center justify-between p-4 border rounded-lg">
+                <div key={routine._id} className="flex items-center justify-between p-4 bg-white/60 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 teacher-card">
                   <div className="flex-1">
                     <div className="flex items-center space-x-4">
                       <span className="font-semibold text-gray-800">
@@ -1699,8 +1726,8 @@ const TeacherPortal = () => {
 
         {/* Selected Holiday */}
         {selectedHoliday && (
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-xl font-bold text-gray-800 mb-4">
+          <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">
               Holiday on {selectedDayDate.toLocaleDateString('en-US', {
                 weekday: 'long',
                 year: 'numeric',
@@ -1709,11 +1736,11 @@ const TeacherPortal = () => {
               })}
             </h3>
 
-            <div className="space-y-3">
-              <div className="border rounded-lg p-4">
-                <h4 className="font-semibold text-gray-800">{selectedHoliday.title}</h4>
-                <p className="text-gray-600 mt-1">{selectedHoliday.description}</p>
-                <p className="text-sm text-gray-500 mt-2">
+            <div className="space-y-4">
+              <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20 teacher-card">
+                <h4 className="font-semibold text-gray-800 font-heading text-lg">{selectedHoliday.title}</h4>
+                <p className="text-gray-600 mt-2 font-sans">{selectedHoliday.description}</p>
+                <p className="text-sm text-gray-500 mt-3 font-sans">
                   {new Date(selectedHoliday.startDate).toLocaleDateString()}
                   {selectedHoliday.endDate && new Date(selectedHoliday.startDate).toDateString() !== new Date(selectedHoliday.endDate).toDateString() && (
                     <> to {new Date(selectedHoliday.endDate).toLocaleDateString()}</>
@@ -1725,8 +1752,8 @@ const TeacherPortal = () => {
         )}
 
         {(selectedDayRoutines.length === 0 && !selectedHoliday) && (
-          <div className="bg-white rounded-lg shadow p-6 text-center">
-            <p className="text-gray-500">
+          <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card text-center">
+            <p className="text-gray-500 font-sans text-lg">
               {selectedDayRoutines === null ?
                 'Click on a regular day to view your schedule' :
                 'No classes scheduled for this day'
@@ -1813,21 +1840,21 @@ const TeacherPortal = () => {
         return renderResources();
       case 'questions':
         return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">Student Questions</h2>
+          <div className="space-y-8">
+            <h2 className="text-3xl font-heading font-bold text-gray-800">Student Questions</h2>
 
             {questions.length === 0 ? (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+              <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-dashed border-gray-300 teacher-card">
                 <div className="text-5xl mb-4">❓</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Questions Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">No Questions Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto font-sans">
                   Students haven't asked any questions yet.
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {questions.map(question => (
-                  <div key={question._id} className="bg-white p-6 rounded-lg shadow">
+                  <div key={question._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
                     <div className="flex justify-between items-start mb-4">
                       <div className="flex-1">
                         <div className="flex items-center space-x-2 mb-2">
@@ -1904,7 +1931,7 @@ const TeacherPortal = () => {
           <div className="space-y-2">
             <button
               onClick={() => setActiveSection('dashboard')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
                 activeSection === 'dashboard'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'
@@ -1914,7 +1941,7 @@ const TeacherPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('class-section')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
                 activeSection === 'class-section'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'
@@ -1924,7 +1951,7 @@ const TeacherPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('assignments')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
                 activeSection === 'assignments'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'
@@ -1934,7 +1961,7 @@ const TeacherPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('schedule')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
                 activeSection === 'schedule'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'
@@ -1944,7 +1971,7 @@ const TeacherPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('resources')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
                 activeSection === 'resources'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'
@@ -1954,7 +1981,7 @@ const TeacherPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('questions')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
                 activeSection === 'questions'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'
@@ -1964,7 +1991,7 @@ const TeacherPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('settings')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
                 activeSection === 'settings'
                   ? 'bg-blue-100 text-blue-700'
                   : 'hover:bg-gray-100'

@@ -49,16 +49,10 @@ const Header = () => {
               ❤️ Donate
             </button>
             <button
-              onClick={() => navigate('/parent/login')}
-              className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition duration-200 shadow-md hover:shadow-lg"
+              onClick={() => navigate('/login-selection')}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition duration-200 shadow-md hover:shadow-lg"
             >
-              👨‍👩‍👧 Parent Login
-            </button>
-            <button
-              onClick={() => navigate('/student-login')}
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition duration-200 shadow-md hover:shadow-lg"
-            >
-              👨‍🎓 Student Login
+              🔐 Login
             </button>
           </div>
 
@@ -109,21 +103,12 @@ const Header = () => {
               </button>
               <button
                 onClick={() => {
-                  navigate('/parent/login');
+                  navigate('/login-selection');
                   setIsMenuOpen(false);
                 }}
-                className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium text-left"
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium text-left"
               >
-                👨‍👩‍👧 Parent Login
-              </button>
-              <button
-                onClick={() => {
-                  navigate('/student-login');
-                  setIsMenuOpen(false);
-                }}
-                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium text-left"
-              >
-                👨‍🎓 Student Login
+                🔐 Login
               </button>
             </div>
           </div>

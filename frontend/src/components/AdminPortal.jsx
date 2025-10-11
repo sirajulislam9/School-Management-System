@@ -11,6 +11,10 @@ import AddParentModal from './AddParentModal';
 import EditParentModal from './EditParentModal';
 import EditRoutineModal from './EditRoutineModal';
 import AddHolidayModal from './AddHolidayModal';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const AdminPortal = () => {
   const { user, logout } = useContext(AuthContext);
@@ -47,8 +51,12 @@ const AdminPortal = () => {
   const [seedingSubjects, setSeedingSubjects] = useState(false);
   const [routines, setRoutines] = useState([]);
   const [holidays, setHolidays] = useState([]);
+  const [heroSliders, setHeroSliders] = useState([]);
+  const [carousels, setCarousels] = useState([]);
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedDay, setSelectedDay] = useState('Monday');
+  const [editingHeroSlider, setEditingHeroSlider] = useState(null);
+  const [editingCarousel, setEditingCarousel] = useState(null);
   const [routineForm, setRoutineForm] = useState({
     class: '',
     section: 'A',
@@ -202,7 +210,7 @@ const AdminPortal = () => {
 
     const fetchData = async () => {
       try {
-        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes, parentsRes, holidaysRes] = await Promise.all([
+        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes, parentsRes, holidaysRes, heroSlidersRes, carouselsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/notices', {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -247,6 +255,16 @@ const AdminPortal = () => {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
             }
+          }),
+          axios.get('http://localhost:5000/api/hero-sliders/admin', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/carousels/admin', {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
           })
         ]);
         setNotices(noticesRes.data);
@@ -258,6 +276,8 @@ const AdminPortal = () => {
         setClasses(classesRes.data);
         setParents(parentsRes.data);
         setHolidays(holidaysRes.data);
+        setHeroSliders(heroSlidersRes.data);
+        setCarousels(carouselsRes.data);
       } catch (err) {
         console.error('AdminPortal fetch error:', err);
         setError('Failed to load data');
@@ -267,6 +287,26 @@ const AdminPortal = () => {
     };
     fetchData();
   }, [user]);
+
+  // GSAP animations
+  useEffect(() => {
+    gsap.from('.admin-card', {
+      opacity: 0,
+      y: 50,
+      duration: 0.8,
+      stagger: 0.2,
+      ease: 'power2.out'
+    });
+
+    gsap.from('.admin-menu-item', {
+      opacity: 0,
+      x: -30,
+      duration: 0.6,
+      stagger: 0.1,
+      delay: 0.3,
+      ease: 'power2.out'
+    });
+  }, []);
 
 
   const handleLogout = () => {
@@ -929,20 +969,20 @@ const AdminPortal = () => {
         }, {});
 
         return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">Admin Dashboard</h2>
+          <div className="space-y-8">
+            <h2 className="text-3xl font-heading font-bold text-gray-800">Admin Dashboard</h2>
 
             {/* Combined Statistics and Breakdowns */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {/* Notices */}
-              <div className="bg-blue-50 p-8 rounded-lg shadow text-center">
-                <div className="text-6xl font-bold text-blue-600 mb-2">{notices.length}</div>
-                <h3 className="text-xl font-semibold text-blue-800 mb-4">Total Notices</h3>
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
+                <div className="text-6xl font-heading font-bold text-blue-600 mb-2">{notices.length}</div>
+                <h3 className="text-xl font-heading font-semibold text-blue-800 mb-4">Total Notices</h3>
                 <div className="text-left">
-                  <h4 className="text-sm font-medium text-blue-700 mb-2">Notices by Type:</h4>
+                  <h4 className="text-sm font-medium text-blue-700 mb-2 font-sans">Notices by Type:</h4>
                   <div className="space-y-1">
                     {['academic', 'teacher', 'student'].map(type => (
-                      <div key={type} className="flex justify-between items-center text-sm">
+                      <div key={type} className="flex justify-between items-center text-sm font-sans">
                         <span className="capitalize text-blue-600">{type}</span>
                         <span className="font-semibold text-blue-800">{noticeBreakdown[type] || 0}</span>
                       </div>
@@ -952,14 +992,14 @@ const AdminPortal = () => {
               </div>
 
               {/* News */}
-              <div className="bg-green-50 p-8 rounded-lg shadow text-center">
-                <div className="text-6xl font-bold text-green-600 mb-2">{news.length}</div>
-                <h3 className="text-xl font-semibold text-green-800 mb-4">Total News</h3>
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
+                <div className="text-6xl font-heading font-bold text-green-600 mb-2">{news.length}</div>
+                <h3 className="text-xl font-heading font-semibold text-green-800 mb-4">Total News</h3>
                 <div className="text-left">
-                  <h4 className="text-sm font-medium text-green-700 mb-2">News by Type:</h4>
+                  <h4 className="text-sm font-medium text-green-700 mb-2 font-sans">News by Type:</h4>
                   <div className="space-y-1">
                     {['general', 'academic', 'event', 'achievement'].map(type => (
-                      <div key={type} className="flex justify-between items-center text-sm">
+                      <div key={type} className="flex justify-between items-center text-sm font-sans">
                         <span className="capitalize text-green-600">{type}</span>
                         <span className="font-semibold text-green-800">{newsBreakdown[type] || 0}</span>
                       </div>
@@ -969,14 +1009,14 @@ const AdminPortal = () => {
               </div>
 
               {/* Teachers */}
-              <div className="bg-purple-50 p-8 rounded-lg shadow text-center">
-                <div className="text-6xl font-bold text-purple-600 mb-2">{teachers.length}</div>
-                <h3 className="text-xl font-semibold text-purple-800 mb-4">Total Teachers</h3>
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
+                <div className="text-6xl font-heading font-bold text-purple-600 mb-2">{teachers.length}</div>
+                <h3 className="text-xl font-heading font-semibold text-purple-800 mb-4">Total Teachers</h3>
                 <div className="text-left">
-                  <h4 className="text-sm font-medium text-purple-700 mb-2">Teachers by Rank:</h4>
+                  <h4 className="text-sm font-medium text-purple-700 mb-2 font-sans">Teachers by Rank:</h4>
                   <div className="space-y-1 max-h-32 overflow-y-auto">
                     {['Principal', 'Vice Principal', 'Senior Teacher', 'Associate Teacher', 'Assistant Teacher' ].map(rank => (
-                      <div key={rank} className="flex justify-between items-center text-sm">
+                      <div key={rank} className="flex justify-between items-center text-sm font-sans">
                         <span className="text-purple-600">{rank}</span>
                         <span className="font-semibold text-purple-800">{teacherBreakdown[rank] || 0}</span>
                       </div>
@@ -986,16 +1026,16 @@ const AdminPortal = () => {
               </div>
 
               {/* Students */}
-              <div className="bg-yellow-50 p-8 rounded-lg shadow text-center">
-                <div className="text-6xl font-bold text-yellow-600 mb-2">{students.length}</div>
-                <h3 className="text-xl font-semibold text-yellow-800 mb-4">Total Students</h3>
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
+                <div className="text-6xl font-heading font-bold text-orange-600 mb-2">{students.length}</div>
+                <h3 className="text-xl font-heading font-semibold text-orange-800 mb-4">Total Students</h3>
                 <div className="text-left">
-                  <h4 className="text-sm font-medium text-yellow-700 mb-2">Students by Class:</h4>
+                  <h4 className="text-sm font-medium text-orange-700 mb-2 font-sans">Students by Class:</h4>
                   <div className="space-y-1 max-h-32 overflow-y-auto">
                     {['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'SSC', 'HSC'].map(classLevel => (
-                      <div key={classLevel} className="flex justify-between items-center text-sm">
-                        <span className="text-yellow-600">Class {classLevel}</span>
-                        <span className="font-semibold text-yellow-800">{studentBreakdown[classLevel] || 0}</span>
+                      <div key={classLevel} className="flex justify-between items-center text-sm font-sans">
+                        <span className="text-orange-600">Class {classLevel}</span>
+                        <span className="font-semibold text-orange-800">{studentBreakdown[classLevel] || 0}</span>
                       </div>
                     ))}
                   </div>
@@ -2990,8 +3030,8 @@ const AdminPortal = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {classes.map(cls => (
-                <div key={cls._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition duration-200">
-                  <h3 className="text-xl font-bold mb-4">Class {cls.level}</h3>
+                <div key={cls._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 admin-card">
+                  <h3 className="text-xl font-heading font-bold mb-4">Class {cls.level}</h3>
 
                   <div className="space-y-4">
                     {cls.subjects.map(subject => {
@@ -3077,6 +3117,825 @@ const AdminPortal = () => {
                 </p>
               </div>
             )}
+          </div>
+        );
+      case 'hero-sliders':
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Hero Sliders</h2>
+              <button
+                onClick={() => setActiveSection('add-hero-slider')}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+              >
+                + Add Hero Slider
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6">
+              {heroSliders.map((slider) => (
+                <div key={slider._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-2">{slider.title}</h3>
+                      <p className="text-gray-600 text-sm mb-2">{slider.text}</p>
+                      <div className="text-sm text-gray-500">
+                        <p>Order: {slider.order}</p>
+                        <p>Status: {slider.active ? 'Active' : 'Inactive'}</p>
+                        {slider.buttons && slider.buttons.length > 0 && (
+                          <p>Buttons: {slider.buttons.length}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={() => {
+                          setEditingHeroSlider(slider);
+                          setActiveSection('edit-hero-slider');
+                        }}
+                        className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                        title="Edit Slider"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (window.confirm('Are you sure you want to delete this hero slider?')) {
+                            // Delete functionality
+                            axios.delete(`http://localhost:5000/api/hero-sliders/${slider._id}`, {
+                              headers: {
+                                'Authorization': `Bearer ${localStorage.getItem('token')}`
+                              }
+                            }).then(() => {
+                              setHeroSliders(prev => prev.filter(s => s._id !== slider._id));
+                              alert('Hero slider deleted successfully!');
+                            }).catch(() => {
+                              alert('Failed to delete hero slider');
+                            });
+                          }
+                        }}
+                        className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                        title="Delete Slider"
+                      >
+                        🗑️ Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {heroSliders.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">🎠</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Hero Sliders Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Create hero sliders to customize your homepage banner.
+                </p>
+                <button
+                  onClick={() => setActiveSection('add-hero-slider')}
+                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                >
+                  Add First Hero Slider
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      case 'carousels':
+        return (
+          <div>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">Manage Carousels</h2>
+              <button
+                onClick={() => setActiveSection('add-carousel')}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              >
+                + Add Carousel
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6">
+              {carousels.map((carousel) => (
+                <div key={carousel._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-2">{carousel.title}</h3>
+                      <p className="text-gray-600 text-sm mb-2">{carousel.text}</p>
+                      <div className="text-sm text-gray-500">
+                        <p>Order: {carousel.order}</p>
+                        <p>Status: {carousel.active ? 'Active' : 'Inactive'}</p>
+                      </div>
+                    </div>
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={() => {
+                          setEditingCarousel(carousel);
+                          setActiveSection('edit-carousel');
+                        }}
+                        className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                        title="Edit Carousel"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (window.confirm('Are you sure you want to delete this carousel?')) {
+                            // Delete functionality
+                            axios.delete(`http://localhost:5000/api/carousels/${carousel._id}`, {
+                              headers: {
+                                'Authorization': `Bearer ${localStorage.getItem('token')}`
+                              }
+                            }).then(() => {
+                              setCarousels(prev => prev.filter(c => c._id !== carousel._id));
+                              alert('Carousel deleted successfully!');
+                            }).catch(() => {
+                              alert('Failed to delete carousel');
+                            });
+                          }
+                        }}
+                        className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                        title="Delete Carousel"
+                      >
+                        🗑️ Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {carousels.length === 0 && (
+              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                <div className="text-5xl mb-4">🎡</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No Carousels Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+                  Create carousels to showcase events and activities.
+                </p>
+                <button
+                  onClick={() => setActiveSection('add-carousel')}
+                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                >
+                  Add First Carousel
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      case 'add-hero-slider':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('hero-sliders')}
+                className="mr-4 text-blue-600 hover:text-blue-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Add New Hero Slider</h2>
+            </div>
+
+            <form className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title *
+                  </label>
+                  <input
+                    type="text"
+                    name="title"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter slider title"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Text *
+                  </label>
+                  <textarea
+                    rows={3}
+                    name="text"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter slider text"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Image (Optional)
+                  </label>
+                  <input
+                    type="file"
+                    name="image"
+                    accept="image/*"
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                </div>
+
+                {/* Buttons Section */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                    Buttons (Optional)
+                  </label>
+                  <div id="buttons-container" className="space-y-3">
+                    {/* Dynamic buttons will be added here */}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const container = document.getElementById('buttons-container');
+                      const buttonDiv = document.createElement('div');
+                      buttonDiv.className = 'flex items-center space-x-2 p-3 bg-gray-50 rounded-md';
+                      buttonDiv.innerHTML = `
+                        <input type="text" placeholder="Button Text" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <input type="text" placeholder="Button Link" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <input type="text" placeholder="CSS Class (optional)" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <button type="button" onclick="this.parentElement.remove()" class="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">Remove</button>
+                      `;
+                      container.appendChild(buttonDiv);
+                    }}
+                    className="mt-3 px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 text-sm"
+                  >
+                    + Add Button
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Order
+                  </label>
+                  <input
+                    type="number"
+                    name="order"
+                    defaultValue={0}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    defaultChecked={true}
+                    className="mr-2"
+                  />
+                  <label className="text-sm font-medium text-gray-700">
+                    Active
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async (e) => {
+                    e.preventDefault();
+
+                    const form = e.target.closest('form');
+                    const formData = new FormData();
+
+                    // Collect button data
+                    const buttons = [];
+                    const buttonElements = form.querySelectorAll('#buttons-container > div');
+                    buttonElements.forEach(buttonDiv => {
+                      const inputs = buttonDiv.querySelectorAll('input');
+                      const text = inputs[0]?.value?.trim();
+                      const link = inputs[1]?.value?.trim();
+                      const cssClass = inputs[2]?.value?.trim();
+
+                      if (text && link) {
+                        buttons.push({ text, link, cssClass: cssClass || '' });
+                      }
+                    });
+
+                    // Add form fields
+                    const title = form.querySelector('input[name="title"]')?.value?.trim();
+                    const text = form.querySelector('textarea[name="text"]')?.value?.trim();
+                    const order = form.querySelector('input[name="order"]')?.value || '0';
+                    const active = form.querySelector('input[type="checkbox"]').checked;
+
+                    // Validate required fields
+                    if (!title || !text) {
+                      alert('Title and text are required');
+                      return;
+                    }
+
+                    formData.append('title', title);
+                    formData.append('text', text);
+                    formData.append('buttons', JSON.stringify(buttons));
+                    formData.append('order', order);
+                    formData.append('active', active.toString());
+
+                    // Add image if selected
+                    const imageFile = form.querySelector('input[name="image"]').files[0];
+                    if (imageFile) {
+                      formData.append('image', imageFile);
+                    }
+
+                    try {
+                      await axios.post('http://localhost:5000/api/hero-sliders', formData, {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                          'Content-Type': 'multipart/form-data'
+                        }
+                      });
+
+                      // Refresh hero sliders
+                      const slidersResponse = await axios.get('http://localhost:5000/api/hero-sliders/admin', {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        }
+                      });
+                      setHeroSliders(slidersResponse.data);
+
+                      alert('Hero slider created successfully!');
+                      setActiveSection('hero-sliders');
+                    } catch (error) {
+                      console.error('Error creating hero slider:', error);
+                      alert(`Failed to create hero slider: ${error.response?.data?.error || error.message}`);
+                    }
+                  }}
+                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
+                >
+                  Create Hero Slider
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'add-carousel':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('carousels')}
+                className="mr-4 text-green-600 hover:text-green-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Add New Carousel</h2>
+            </div>
+
+            <form className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title *
+                  </label>
+                  <input
+                    type="text"
+                    name="title"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    placeholder="Enter carousel title"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Text *
+                  </label>
+                  <textarea
+                    rows={3}
+                    name="text"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    placeholder="Enter carousel description text"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Image (Optional)
+                  </label>
+                  <input
+                    type="file"
+                    name="image"
+                    accept="image/*"
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Order
+                  </label>
+                  <input
+                    type="number"
+                    name="order"
+                    defaultValue={0}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    defaultChecked={true}
+                    className="mr-2"
+                  />
+                  <label className="text-sm font-medium text-gray-700">
+                    Active
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async (e) => {
+                    e.preventDefault();
+
+                    const form = e.target.closest('form');
+                    const formData = new FormData();
+
+                    // Add form fields
+                    const title = form.querySelector('input[name="title"]')?.value?.trim();
+                    const text = form.querySelector('textarea[name="text"]')?.value?.trim();
+                    const order = form.querySelector('input[name="order"]')?.value || '0';
+                    const active = form.querySelector('input[type="checkbox"]').checked;
+
+                    // Validate required fields
+                    if (!title || !text) {
+                      alert('Title and text are required');
+                      return;
+                    }
+
+                    formData.append('title', title);
+                    formData.append('text', text);
+                    formData.append('order', order);
+                    formData.append('active', active.toString());
+
+                    // Add image if selected
+                    const imageFile = form.querySelector('input[name="image"]').files[0];
+                    if (imageFile) {
+                      formData.append('image', imageFile);
+                    }
+
+                    try {
+                      await axios.post('http://localhost:5000/api/carousels', formData, {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                          'Content-Type': 'multipart/form-data'
+                        }
+                      });
+
+                      // Refresh carousels
+                      const carouselsResponse = await axios.get('http://localhost:5000/api/carousels/admin', {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        }
+                      });
+                      setCarousels(carouselsResponse.data);
+
+                      alert('Carousel created successfully!');
+                      setActiveSection('carousels');
+                    } catch (error) {
+                      console.error('Error creating carousel:', error);
+                      alert(`Failed to create carousel: ${error.response?.data?.error || error.message}`);
+                    }
+                  }}
+                  className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-200"
+                >
+                  Create Carousel
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'edit-hero-slider':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => {
+                  setEditingHeroSlider(null);
+                  setActiveSection('hero-sliders');
+                }}
+                className="mr-4 text-blue-600 hover:text-blue-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Edit Hero Slider</h2>
+            </div>
+
+            <form className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title *
+                  </label>
+                  <input
+                    type="text"
+                    name="title"
+                    defaultValue={editingHeroSlider?.title || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter slider title"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Text *
+                  </label>
+                  <textarea
+                    rows={3}
+                    name="text"
+                    defaultValue={editingHeroSlider?.text || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter slider text"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Image (Optional - leave empty to keep current)
+                  </label>
+                  <input
+                    type="file"
+                    name="image"
+                    accept="image/*"
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  {editingHeroSlider?.image && (
+                    <p className="text-sm text-gray-500 mt-1">Current image will be kept if no new image is selected</p>
+                  )}
+                </div>
+
+                {/* Buttons Section */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                    Buttons (Optional)
+                  </label>
+                  <div id="edit-buttons-container" className="space-y-3">
+                    {/* Load existing buttons */}
+                    {editingHeroSlider?.buttons?.map((button, index) => (
+                      <div key={index} className="flex items-center space-x-2 p-3 bg-gray-50 rounded-md">
+                        <input type="text" defaultValue={button.text} placeholder="Button Text" className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <input type="text" defaultValue={button.link} placeholder="Button Link" className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <input type="text" defaultValue={button.cssClass || ''} placeholder="CSS Class (optional)" className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <button type="button" onclick="this.parentElement.remove()" class="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">Remove</button>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const container = document.getElementById('edit-buttons-container');
+                      const buttonDiv = document.createElement('div');
+                      buttonDiv.className = 'flex items-center space-x-2 p-3 bg-gray-50 rounded-md';
+                      buttonDiv.innerHTML = `
+                        <input type="text" placeholder="Button Text" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <input type="text" placeholder="Button Link" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <input type="text" placeholder="CSS Class (optional)" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                        <button type="button" onclick="this.parentElement.remove()" class="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">Remove</button>
+                      `;
+                      container.appendChild(buttonDiv);
+                    }}
+                    className="mt-3 px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 text-sm"
+                  >
+                    + Add Button
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Order
+                  </label>
+                  <input
+                    type="number"
+                    name="order"
+                    defaultValue={editingHeroSlider?.order || 0}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    defaultChecked={editingHeroSlider?.active ?? true}
+                    className="mr-2"
+                  />
+                  <label className="text-sm font-medium text-gray-700">
+                    Active
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async (e) => {
+                    e.preventDefault();
+
+                    const form = e.target.closest('form');
+                    const formData = new FormData();
+
+                    // Collect button data
+                    const buttons = [];
+                    const buttonElements = form.querySelectorAll('#edit-buttons-container > div');
+                    buttonElements.forEach(buttonDiv => {
+                      const inputs = buttonDiv.querySelectorAll('input');
+                      const text = inputs[0]?.value?.trim();
+                      const link = inputs[1]?.value?.trim();
+                      const cssClass = inputs[2]?.value?.trim();
+
+                      if (text && link) {
+                        buttons.push({ text, link, cssClass: cssClass || '' });
+                      }
+                    });
+
+                    // Add form fields
+                    const title = form.querySelector('input[name="title"]')?.value?.trim();
+                    const text = form.querySelector('textarea[name="text"]')?.value?.trim();
+                    const order = form.querySelector('input[name="order"]')?.value || '0';
+                    const active = form.querySelector('input[type="checkbox"]').checked;
+
+                    // Validate required fields
+                    if (!title || !text) {
+                      alert('Title and text are required');
+                      return;
+                    }
+
+                    formData.append('title', title);
+                    formData.append('text', text);
+                    formData.append('buttons', JSON.stringify(buttons));
+                    formData.append('order', order);
+                    formData.append('active', active.toString());
+
+                    // Add image if selected
+                    const imageFile = form.querySelector('input[name="image"]').files[0];
+                    if (imageFile) {
+                      formData.append('image', imageFile);
+                    }
+
+                    try {
+                      await axios.put(`http://localhost:5000/api/hero-sliders/${editingHeroSlider._id}`, formData, {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                          'Content-Type': 'multipart/form-data'
+                        }
+                      });
+
+                      // Refresh hero sliders
+                      const slidersResponse = await axios.get('http://localhost:5000/api/hero-sliders/admin', {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        }
+                      });
+                      setHeroSliders(slidersResponse.data);
+
+                      alert('Hero slider updated successfully!');
+                      setEditingHeroSlider(null);
+                      setActiveSection('hero-sliders');
+                    } catch (error) {
+                      console.error('Error updating hero slider:', error);
+                      alert(`Failed to update hero slider: ${error.response?.data?.error || error.message}`);
+                    }
+                  }}
+                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
+                >
+                  Update Hero Slider
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      case 'edit-carousel':
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => {
+                  setEditingCarousel(null);
+                  setActiveSection('carousels');
+                }}
+                className="mr-4 text-green-600 hover:text-green-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Edit Carousel</h2>
+            </div>
+
+            <form className="bg-white p-6 rounded-lg shadow">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title *
+                  </label>
+                  <input
+                    type="text"
+                    name="title"
+                    defaultValue={editingCarousel?.title || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    placeholder="Enter carousel title"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Text *
+                  </label>
+                  <textarea
+                    rows={3}
+                    name="text"
+                    defaultValue={editingCarousel?.text || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    placeholder="Enter carousel description text"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Image (Optional - leave empty to keep current)
+                  </label>
+                  <input
+                    type="file"
+                    name="image"
+                    accept="image/*"
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  {editingCarousel?.image && (
+                    <p className="text-sm text-gray-500 mt-1">Current image will be kept if no new image is selected</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Order
+                  </label>
+                  <input
+                    type="number"
+                    name="order"
+                    defaultValue={editingCarousel?.order || 0}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    defaultChecked={editingCarousel?.active ?? true}
+                    className="mr-2"
+                  />
+                  <label className="text-sm font-medium text-gray-700">
+                    Active
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async (e) => {
+                    e.preventDefault();
+
+                    const form = e.target.closest('form');
+                    const formData = new FormData();
+
+                    // Add form fields
+                    const title = form.querySelector('input[name="title"]')?.value?.trim();
+                    const text = form.querySelector('textarea[name="text"]')?.value?.trim();
+                    const order = form.querySelector('input[name="order"]')?.value || '0';
+                    const active = form.querySelector('input[type="checkbox"]').checked;
+
+                    // Validate required fields
+                    if (!title || !text) {
+                      alert('Title and text are required');
+                      return;
+                    }
+
+                    formData.append('title', title);
+                    formData.append('text', text);
+                    formData.append('order', order);
+                    formData.append('active', active.toString());
+
+                    // Add image if selected
+                    const imageFile = form.querySelector('input[name="image"]').files[0];
+                    if (imageFile) {
+                      formData.append('image', imageFile);
+                    }
+
+                    try {
+                      await axios.put(`http://localhost:5000/api/carousels/${editingCarousel._id}`, formData, {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                          'Content-Type': 'multipart/form-data'
+                        }
+                      });
+
+                      // Refresh carousels
+                      const carouselsResponse = await axios.get('http://localhost:5000/api/carousels/admin', {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        }
+                      });
+                      setCarousels(carouselsResponse.data);
+
+                      alert('Carousel updated successfully!');
+                      setEditingCarousel(null);
+                      setActiveSection('carousels');
+                    } catch (error) {
+                      console.error('Error updating carousel:', error);
+                      alert(`Failed to update carousel: ${error.response?.data?.error || error.message}`);
+                    }
+                  }}
+                  className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-200"
+                >
+                  Update Carousel
+                </button>
+              </div>
+            </form>
           </div>
         );
       case 'holidays':
@@ -3200,7 +4059,7 @@ const AdminPortal = () => {
           <nav className="space-y-2">
             <button
               onClick={() => setActiveSection('dashboard')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'dashboard' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3208,7 +4067,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('notices')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'notices' || activeSection === 'add-notice' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3216,7 +4075,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('news')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'news' || activeSection === 'add-news' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3224,7 +4083,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('teachers')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3232,7 +4091,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('students')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'students' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3240,7 +4099,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('parents')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'parents' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3248,7 +4107,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('subjects')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'subjects' || activeSection === 'add-subject' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3256,7 +4115,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('appoint-teachers')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'appoint-teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3264,15 +4123,31 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('routines')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'routines' || activeSection === 'add-routine' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
               📅 Routines
             </button>
             <button
+              onClick={() => setActiveSection('hero-sliders')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+                activeSection === 'hero-sliders' || activeSection === 'add-hero-slider' || activeSection === 'edit-hero-slider' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              🎠 Hero Sliders
+            </button>
+            <button
+              onClick={() => setActiveSection('carousels')}
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+                activeSection === 'carousels' || activeSection === 'add-carousel' || activeSection === 'edit-carousel' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+              }`}
+            >
+              🎡 Carousels
+            </button>
+            <button
               onClick={() => setActiveSection('holidays')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
                 activeSection === 'holidays' || activeSection === 'add-holiday' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -3280,7 +4155,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={handleLogout}
-              className="w-full text-left px-4 py-3 rounded-lg transition duration-200 hover:bg-red-100 text-red-600"
+              className="w-full text-left px-4 py-3 rounded-lg transition duration-200 hover:bg-red-100 text-red-600 admin-menu-item"
             >
               🚪 Logout
             </button>

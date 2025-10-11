@@ -19,6 +19,7 @@ import News from './components/News';
 import About from './components/About';
 import Contact from './components/Contact';
 import Donate from './components/Donate';
+import LoginSelection from './components/LoginSelection';
 
 function App() {
   return (
@@ -44,6 +45,7 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/donate" element={<Donate />} />
+          <Route path="/login-selection" element={<LoginSelection />} />
         </Routes>
       </Layout>
     </Router>

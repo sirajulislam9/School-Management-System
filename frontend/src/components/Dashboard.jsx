@@ -3,6 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContextValue';
 import RoleSelectionModal from './RoleSelectionModal';
 import axios from 'axios';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Navigation, Pagination, Autoplay } from 'swiper/modules';
+import { Carousel } from 'react-responsive-carousel';
+import 'swiper/css';
+import 'swiper/css/navigation';
+import 'swiper/css/pagination';
+import 'react-responsive-carousel/lib/styles/carousel.min.css';
+import '../styles/HomePage.css';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const Dashboard = () => {
   const { user, logout } = useContext(AuthContext);
@@ -11,8 +23,12 @@ const Dashboard = () => {
   const [notices, setNotices] = useState([]);
   const [news, setNews] = useState([]);
   const [teachers, setTeachers] = useState([]);
+  const [heroSliders, setHeroSliders] = useState([]);
+  const [carousels, setCarousels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [noticeFilter, setNoticeFilter] = useState('all');
+  const [noticePage, setNoticePage] = useState(0);
+  const noticesPerPage = 5;
 
   console.log('Dashboard render - user:', user); // Debug log
 
@@ -33,18 +49,22 @@ const Dashboard = () => {
     });
   };
 
-  // Fetch notices, news, and teachers for all users (public content)
+  // Fetch notices, news, teachers, hero sliders, and carousels for all users (public content)
   useEffect(() => {
     const fetchContent = async () => {
       try {
-        const [noticesRes, newsRes, teachersRes] = await Promise.all([
+        const [noticesRes, newsRes, teachersRes, heroSlidersRes, carouselsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/notices'),
           axios.get('http://localhost:5000/api/news'),
-          axios.get('http://localhost:5000/api/teachers')
+          axios.get('http://localhost:5000/api/teachers'),
+          axios.get('http://localhost:5000/api/hero-sliders'),
+          axios.get('http://localhost:5000/api/carousels')
         ]);
         setNotices(noticesRes.data);
         setNews(newsRes.data.filter(item => item.published));
         setTeachers(sortTeachersByRank(teachersRes.data));
+        setHeroSliders(heroSlidersRes.data);
+        setCarousels(carouselsRes.data);
       } catch (error) {
         console.error('Failed to fetch content:', error);
       } finally {
@@ -54,6 +74,90 @@ const Dashboard = () => {
 
     fetchContent();
   }, []);
+
+  // GSAP animations - only for public dashboard (unauthenticated users)
+  useEffect(() => {
+    // Only run animations after loading is complete and for unauthenticated users
+    if (loading || user) return;
+
+    const initAnimations = () => {
+      // Create a timeline for better control
+      const tl = gsap.timeline();
+
+      // Hero section animation
+      tl.from('.hero-slide', {
+        opacity: 0,
+        y: 50,
+        duration: 1,
+        stagger: 0.3,
+        ease: 'power2.out'
+      });
+
+      // Bento cards animation with ScrollTrigger
+      gsap.from('.bento-card', {
+        opacity: 0,
+        y: 30,
+        duration: 0.8,
+        stagger: 0.2,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: '.bento-card',
+          start: 'top 80%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      // News cards animation with ScrollTrigger
+      gsap.from('.news-card', {
+        opacity: 0,
+        scale: 0.9,
+        duration: 0.6,
+        stagger: 0.1,
+        ease: 'back.out(1.7)',
+        scrollTrigger: {
+          trigger: '.news-card',
+          start: 'top 85%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      // Carousel animation with ScrollTrigger
+      gsap.from('.carousel-section', {
+        opacity: 0,
+        x: -50,
+        duration: 1,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: '.carousel-section',
+          start: 'top 80%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      // Teachers section animation with ScrollTrigger
+      gsap.from('.teacher-card', {
+        opacity: 0,
+        y: 40,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: '.teacher-card',
+          start: 'top 80%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+    };
+
+    // Initialize animations after DOM is ready
+    const timer = setTimeout(initAnimations, 500);
+
+    return () => {
+      clearTimeout(timer);
+      // Kill all ScrollTrigger instances on cleanup
+      ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+    };
+  }, [loading, user]);
 
   // Redirect authenticated users to their role-specific dashboard
   useEffect(() => {
@@ -147,297 +251,515 @@ const Dashboard = () => {
 
   // Public Dashboard
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Hero Section */}
-      <div className="bg-blue-500 text-white p-8 text-center">
-        <h1 className="text-3xl font-bold mb-4">Welcome to Our School</h1>
-        <p>Rotating banner with: Academic achievements, Upcoming events, Urgent notices</p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+      {/* Hero Slider Section */}
+      <div className="relative h-screen overflow-hidden">
+        <Swiper
+          modules={[Navigation, Pagination, Autoplay]}
+          spaceBetween={0}
+          slidesPerView={1}
+          navigation
+          pagination={{ clickable: true }}
+          autoplay={{ delay: 5000, disableOnInteraction: false }}
+          loop={heroSliders.length > 1}
+          className="h-full"
+        >
+          {heroSliders.length > 0 ? (
+            heroSliders.map((slider) => (
+              <SwiperSlide key={slider._id} className={`hero-slide ${slider.cssClass}`}>
+                <div className="relative h-full bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 flex items-center justify-center">
+                  <div className="absolute inset-0 bg-black/20"></div>
+                  {slider.image && (
+                    <img
+                      src={`http://localhost:5000/api/hero-sliders/image/${slider.image}`}
+                      alt={slider.title}
+                      className="absolute inset-0 w-full h-full object-cover mix-blend-overlay"
+                    />
+                  )}
+                  <div className="relative z-10 text-center text-white px-8 max-w-4xl mx-auto">
+                    <h1 className="text-6xl md:text-7xl font-heading font-bold mb-6 leading-tight">
+                      {slider.title}
+                    </h1>
+                    <p className="text-xl md:text-2xl font-sans mb-8 opacity-90">
+                      {slider.text}
+                    </p>
+                    {slider.buttons && slider.buttons.length > 0 && (
+                      <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                        {slider.buttons.map((btn, index) => (
+                          <button
+                            key={index}
+                            onClick={() => navigate(btn.link)}
+                            className={btn.cssClass || "px-8 py-4 bg-white text-blue-600 font-semibold rounded-full hover:bg-gray-100 transition-all duration-300 transform hover:scale-105 shadow-xl"}
+                          >
+                            {btn.text}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </SwiperSlide>
+            ))
+          ) : (
+            // Fallback slide if no sliders
+            <SwiperSlide className="hero-slide">
+              <div className="relative h-full bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 flex items-center justify-center">
+                <div className="absolute inset-0 bg-black/20"></div>
+                <div className="relative z-10 text-center text-white px-8 max-w-4xl mx-auto">
+                  <h1 className="text-6xl md:text-7xl font-heading font-bold mb-6 leading-tight">
+                    Welcome to PJUFM
+                  </h1>
+                  <p className="text-xl md:text-2xl font-sans mb-8 opacity-90">
+                    Excellence in Education
+                  </p>
+                </div>
+              </div>
+            </SwiperSlide>
+          )}
+        </Swiper>
       </div>
 
-      <div className="flex">
-        {/* Notice Panel (Left Column) */}
-        <div className="w-1/2 p-4">
-          <h2 className="text-2xl font-bold mb-4">Notice Panel</h2>
-          <div className="mb-4 flex flex-wrap gap-2">
-            <button
-              onClick={() => setNoticeFilter('all')}
-              className={`px-4 py-2 rounded-lg font-medium transition duration-200 ${
-                noticeFilter === 'all'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => setNoticeFilter('academic')}
-              className={`px-4 py-2 rounded-lg font-medium transition duration-200 ${
-                noticeFilter === 'academic'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
-            >
-              Academic
-            </button>
-            <button
-              onClick={() => setNoticeFilter('general')}
-              className={`px-4 py-2 rounded-lg font-medium transition duration-200 ${
-                noticeFilter === 'general'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
-            >
-              General
-            </button>
-            <button
-              onClick={() => setNoticeFilter('admin')}
-              className={`px-4 py-2 rounded-lg font-medium transition duration-200 ${
-                noticeFilter === 'admin'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
-            >
-              Admin
-            </button>
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-8 py-16 space-y-20">
+        {/* Bento Cards Section */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
+            <div className="text-6xl mb-6">🎓</div>
+            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Academic Excellence</h3>
+            <p className="text-gray-600 font-sans leading-relaxed">
+              Our comprehensive curriculum and dedicated faculty ensure students achieve their highest potential.
+            </p>
           </div>
-          <div className="mb-4">
-            <h3 className="font-bold">Recent Notices</h3>
+
+          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
+            <div className="text-6xl mb-6">⚽</div>
+            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Sports & Activities</h3>
+            <p className="text-gray-600 font-sans leading-relaxed">
+              Holistic development through sports, arts, and extracurricular activities for well-rounded growth.
+            </p>
           </div>
-          <div className="h-96 overflow-y-auto border rounded-lg p-4 bg-white">
-            {loading ? (
-              <p>Loading notices...</p>
-            ) : (
-              <ul className="space-y-3">
-                {notices
-                  .filter(notice => noticeFilter === 'all' || notice.type === noticeFilter)
-                  .map(notice => (
-                    <li key={notice._id} className="border-b pb-3 last:border-b-0">
-                      <div className="flex justify-between items-start">
-                        <div className="flex-1">
-                          <strong className="text-gray-900">{notice.title}</strong>
-                          <p className="text-sm text-gray-600 mt-1">{notice.content}</p>
-                          <div className="flex flex-wrap items-center gap-2 mt-2">
-                            <span className={`inline-block px-2 py-1 text-xs rounded font-medium ${
-                              notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
-                              notice.type === 'general' ? 'bg-green-100 text-green-800' :
-                              notice.type === 'admin' ? 'bg-purple-100 text-purple-800' :
-                              'bg-gray-100 text-gray-800'
-                            }`}>
-                              {notice.type}
-                            </span>
-                            {notice.pinned && (
-                              <span className="inline-block px-2 py-1 text-xs rounded bg-red-100 text-red-800 font-medium">
-                                📌 Pinned
+
+          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
+            <div className="text-6xl mb-6">🔬</div>
+            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Modern Facilities</h3>
+            <p className="text-gray-600 font-sans leading-relaxed">
+              State-of-the-art laboratories, libraries, and smart classrooms equipped with latest technology.
+            </p>
+          </div>
+
+          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
+            <div className="text-6xl mb-6">🌟</div>
+            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Global Community</h3>
+            <p className="text-gray-600 font-sans leading-relaxed">
+              Diverse student body fostering cultural understanding and global perspectives.
+            </p>
+          </div>
+        </div>
+
+        {/* Notices and News Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+          {/* Notices Section */}
+          <div className="space-y-8">
+            <div className="text-center lg:text-left">
+              <h2 className="text-4xl font-heading font-bold text-gray-800 mb-4">Important Notices</h2>
+              <p className="text-gray-600 font-sans text-lg">Stay updated with the latest announcements</p>
+            </div>
+
+            {/* Filter Buttons */}
+            <div className="flex flex-wrap justify-center lg:justify-start gap-3">
+              <button
+                onClick={() => {
+                  setNoticeFilter('all');
+                  setNoticePage(0);
+                }}
+                className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
+                  noticeFilter === 'all'
+                    ? 'bg-blue-600 text-white shadow-lg'
+                    : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
+                }`}
+              >
+                All Notices
+              </button>
+              <button
+                onClick={() => {
+                  setNoticeFilter('academic');
+                  setNoticePage(0);
+                }}
+                className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
+                  noticeFilter === 'academic'
+                    ? 'bg-blue-600 text-white shadow-lg'
+                    : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
+                }`}
+              >
+                Academic
+              </button>
+              <button
+                onClick={() => {
+                  setNoticeFilter('general');
+                  setNoticePage(0);
+                }}
+                className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
+                  noticeFilter === 'general'
+                    ? 'bg-blue-600 text-white shadow-lg'
+                    : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
+                }`}
+              >
+                General
+              </button>
+              <button
+                onClick={() => {
+                  setNoticeFilter('admin');
+                  setNoticePage(0);
+                }}
+                className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
+                  noticeFilter === 'admin'
+                    ? 'bg-blue-600 text-white shadow-lg'
+                    : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
+                }`}
+              >
+                Administrative
+              </button>
+            </div>
+
+            {/* Notices List */}
+            <div className="space-y-6">
+              {loading ? (
+                <div className="text-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                  <p className="text-gray-600 font-sans">Loading notices...</p>
+                </div>
+              ) : (() => {
+                const filteredNotices = notices.filter(notice => noticeFilter === 'all' || notice.type === noticeFilter);
+                const totalPages = Math.ceil(filteredNotices.length / noticesPerPage);
+                const startIndex = noticePage * noticesPerPage;
+                const endIndex = startIndex + noticesPerPage;
+                const currentNotices = filteredNotices.slice(startIndex, endIndex);
+
+                return (
+                  <>
+                    {currentNotices.map(notice => (
+                      <div key={notice._id} className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-xl border border-white/30 hover:shadow-2xl transition-all duration-300">
+                        <div className="flex justify-between items-start mb-4">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-3">
+                              <h3 className="text-xl font-heading font-bold text-gray-800">{notice.title}</h3>
+                              {notice.pinned && (
+                                <span className="px-3 py-1 bg-red-100 text-red-800 text-xs rounded-full font-medium">
+                                  📌 Pinned
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-gray-600 font-sans mb-4 leading-relaxed">{notice.content}</p>
+                            <div className="flex items-center gap-3">
+                              <span className={`px-4 py-2 rounded-full text-sm font-medium ${
+                                notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
+                                notice.type === 'general' ? 'bg-green-100 text-green-800' :
+                                notice.type === 'admin' ? 'bg-purple-100 text-purple-800' :
+                                'bg-gray-100 text-gray-800'
+                              }`}>
+                                {notice.type}
                               </span>
+                              <span className="text-sm text-gray-500 font-sans">
+                                {new Date(notice.createdAt || Date.now()).toLocaleDateString()}
+                              </span>
+                            </div>
+                            {notice.attachments && notice.attachments.length > 0 && (
+                              <div className="mt-4 pt-4 border-t border-gray-200">
+                                <div className="flex flex-wrap gap-2">
+                                  {notice.attachments.map((attachment, index) => (
+                                    <a
+                                      key={index}
+                                      href={`http://localhost:5000/api/notices/download/${attachment.filename}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-800 text-sm bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-xl transition duration-200"
+                                    >
+                                      <span>📎</span>
+                                      <span>{attachment.originalName}</span>
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
                             )}
                           </div>
-                          {notice.attachments && notice.attachments.length > 0 && (
-                            <div className="mt-2">
-                              <div className="flex flex-wrap gap-1">
-                                {notice.attachments.map((attachment, index) => (
-                                  <a
-                                    key={index}
-                                    href={`http://localhost:5000/api/notices/download/${attachment.filename}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center space-x-1 text-blue-600 hover:text-blue-800 text-xs bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded transition duration-200"
-                                  >
-                                    <span>📎</span>
-                                    <span>{attachment.originalName}</span>
-                                  </a>
-                                ))}
-                              </div>
-                            </div>
-                          )}
                         </div>
-                        <span className="text-xs text-gray-500 ml-2 flex-shrink-0">
-                          {new Date(notice.createdAt || Date.now()).toLocaleDateString()}
-                        </span>
                       </div>
-                    </li>
+                    ))}
+
+                    {/* Pagination Controls */}
+                    {totalPages > 1 && (
+                      <div className="flex justify-center items-center space-x-4 mt-8">
+                        <button
+                          onClick={() => setNoticePage(prev => Math.max(0, prev - 1))}
+                          disabled={noticePage === 0}
+                          className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
+                            noticePage === 0
+                              ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                              : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg hover:shadow-xl'
+                          }`}
+                        >
+                          ← Previous
+                        </button>
+                        <span className="text-gray-600 font-sans">
+                          Page {noticePage + 1} of {totalPages}
+                        </span>
+                        <button
+                          onClick={() => setNoticePage(prev => Math.min(totalPages - 1, prev + 1))}
+                          disabled={noticePage >= totalPages - 1}
+                          className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
+                            noticePage >= totalPages - 1
+                              ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                              : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg hover:shadow-xl'
+                          }`}
+                        >
+                          Next →
+                        </button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+
+          {/* News Section */}
+          <div className="space-y-8">
+            <div className="text-center lg:text-left">
+              <h2 className="text-4xl font-heading font-bold text-gray-800 mb-4">Latest News</h2>
+              <p className="text-gray-600 font-sans text-lg">Stay informed with our recent updates</p>
+            </div>
+
+            {news.length > 0 ? (
+              <>
+                <div className="grid grid-cols-1 gap-8">
+                  {news.slice(0, 3).map(item => (
+                    <div
+                      key={item._id}
+                      className="news-card bg-white/80 backdrop-blur-sm rounded-3xl shadow-xl border border-white/30 hover:shadow-2xl transition-all duration-300 cursor-pointer overflow-hidden group"
+                      onClick={() => navigate(`/news/${item.slug}`)}
+                    >
+                      {/* Featured Image */}
+                      <div className="relative h-56 overflow-hidden rounded-t-3xl">
+                        {item.featuredImage ? (
+                          <img
+                            src={`http://localhost:5000/api/news/download/${item.featuredImage.filename}`}
+                            alt={item.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center">
+                            <div className="text-5xl text-blue-400">📰</div>
+                          </div>
+                        )}
+                        <div className="absolute top-4 left-4">
+                          <span className={`px-4 py-2 rounded-full text-sm font-medium shadow-lg ${
+                            item.type === 'academic' ? 'bg-blue-500 text-white' :
+                            item.type === 'event' ? 'bg-green-500 text-white' :
+                            'bg-gray-500 text-white'
+                          }`}>
+                            {item.type}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Content */}
+                      <div className="p-8">
+                        <h3 className="text-xl font-heading font-bold text-gray-800 mb-4 line-clamp-2 group-hover:text-blue-600 transition-colors duration-300">
+                          {item.title}
+                        </h3>
+
+                        <p className="text-gray-600 font-sans text-sm mb-6 line-clamp-3 leading-relaxed">
+                          {item.excerpt || item.content.replace(/<[^>]*>/g, '').substring(0, 150) + '...'}
+                        </p>
+
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-3">
+                            {item.tags?.slice(0, 2).map(tag => (
+                              <span key={tag} className="px-3 py-1 rounded-full text-sm bg-yellow-100 text-yellow-800 font-medium">
+                                #{tag}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex items-center text-sm text-gray-500 font-sans">
+                            <span className="mr-2">📅</span>
+                            {new Date(item.publishedAt || item.createdAt).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric'
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   ))}
-              </ul>
+                </div>
+
+                {news.length > 4 && (
+                  <div className="text-center pt-8">
+                    <button
+                      onClick={() => navigate('/news')}
+                      className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-2xl hover:from-blue-700 hover:to-purple-700 transition-all duration-300 transform hover:scale-105 shadow-xl hover:shadow-2xl"
+                    >
+                      More News →
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="text-center py-16 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-dashed border-gray-300 shadow-xl">
+                <div className="text-6xl mb-6">📰</div>
+                <h3 className="text-2xl font-heading font-bold text-gray-600 mb-4">No News Yet</h3>
+                <p className="text-gray-500 font-sans text-lg max-w-xs mx-auto">
+                  Latest news and updates will appear here as they are published.
+                </p>
+              </div>
             )}
           </div>
         </div>
 
-        {/* School News (Right Column) */}
-        <div className="w-1/2 p-4">
-          <h2 className="text-2xl font-bold mb-6">School News</h2>
+        {/* Event Photo Carousel Section */}
+        <div className="carousel-section bg-white/80 backdrop-blur-sm p-12 rounded-3xl shadow-2xl border border-white/30">
+          <div className="text-center mb-12">
+            <h2 className="text-4xl font-heading font-bold text-gray-800 mb-4">Event Gallery</h2>
+            <p className="text-gray-600 font-sans text-lg">Capturing memorable moments from our school events</p>
+          </div>
 
-          {news.length > 0 ? (
-            <>
-              <div className="grid grid-cols-2 gap-6 mb-6">
-                {news.slice(0, 6).map(item => (
-                  <div key={item._id} className="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer overflow-hidden group"
-                       onClick={() => navigate(`/news/${item.slug}`)}>
-                    {/* Featured Image */}
-                    <div className="relative h-48 overflow-hidden">
-                      {item.featuredImage ? (
-                        <img
-                          src={`http://localhost:5000/api/news/download/${item.featuredImage.filename}`}
-                          alt={item.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center">
-                          <div className="text-4xl text-blue-400">📰</div>
-                        </div>
-                      )}
-                      <div className="absolute top-3 left-3">
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          item.type === 'academic' ? 'bg-blue-500 text-white' :
-                          item.type === 'event' ? 'bg-green-500 text-white' :
-                          'bg-gray-500 text-white'
-                        }`}>
-                          {item.type}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Content */}
-                    <div className="p-5">
-                      <h3 className="font-bold text-lg text-gray-900 mb-3 line-clamp-2 group-hover:text-blue-600 transition-colors">
-                        {item.title}
-                      </h3>
-
-                      <p className="text-gray-600 text-sm mb-4 line-clamp-3">
-                        {item.excerpt || item.content.replace(/<[^>]*>/g, '').substring(0, 150) + '...'}
-                      </p>
-
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          {item.tags?.slice(0, 2).map(tag => (
-                            <span key={tag} className="px-2 py-1 rounded-full text-xs bg-yellow-100 text-yellow-800 font-medium">
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
-                        <div className="flex items-center text-xs text-gray-500">
-                          <span className="mr-1">📅</span>
-                          {new Date(item.publishedAt || item.createdAt).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric'
-                          })}
-                        </div>
-                      </div>
-                    </div>
+          <Carousel
+            showArrows={true}
+            showThumbs={false}
+            showStatus={false}
+            infiniteLoop={true}
+            autoPlay={true}
+            interval={4000}
+            className="rounded-2xl overflow-hidden shadow-2xl"
+          >
+            {carousels.length > 0 ? (
+              carousels.map((carousel) => (
+                <div key={carousel._id} className={`relative h-96 ${carousel.cssClass}`}>
+                  {carousel.image && (
+                    <img
+                      src={`http://localhost:5000/api/carousels/image/${carousel.image}`}
+                      alt={carousel.text}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-8">
+                    <p className="text-white/90 font-sans text-lg">{carousel.text}</p>
                   </div>
-                ))}
-              </div>
-
-              {news.length > 6 && (
-                <div className="text-center">
-                  <button
-                    onClick={() => navigate('/news')}
-                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200 font-medium shadow-md hover:shadow-lg"
-                  >
-                    View All News →
-                  </button>
                 </div>
-              )}
-            </>
-          ) : (
-            <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-              <div className="text-5xl mb-4">📰</div>
-              <h3 className="text-xl font-bold text-gray-600 mb-2">No News Yet</h3>
-              <p className="text-gray-500 text-sm max-w-xs mx-auto">
-                Latest news and updates will appear here as they are published.
-              </p>
-            </div>
-          )}
+              ))
+            ) : (
+              // Fallback carousel item
+              <div className="relative h-96">
+                <img
+                  src="https://images.unsplash.com/photo-1544717297-fa95b6ee9643?w=1200&h=600&fit=crop"
+                  alt="School Event"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-8">
+                  <p className="text-white/90 font-sans text-lg">School Events and Activities</p>
+                </div>
+              </div>
+            )}
+          </Carousel>
         </div>
       </div>
-            {/* Our Teachers Section */}
-      {teachers.length > 0 && (
-        <div className="bg-white py-12 px-4">
-          <div className="max-w-5xl mx-auto">
-            <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold text-gray-800 mb-4">Meet Our Faculty</h2>
-              <p className="text-gray-600 max-w-2xl mx-auto">
-                Our dedicated teachers are committed to providing quality education and nurturing the next generation of leaders.
-              </p>
-            </div>
+        {/* Our Teachers Section */}
+        {teachers.length > 0 && (
+          <div className="bg-white/80 backdrop-blur-sm py-20 px-8 rounded-3xl shadow-2xl border border-white/30 mx-8">
+            <div className="max-w-6xl mx-auto">
+              <div className="text-center mb-16">
+                <h2 className="text-5xl font-heading font-bold text-gray-800 mb-6">Meet Our Faculty</h2>
+                <p className="text-gray-600 font-sans text-xl max-w-3xl mx-auto leading-relaxed">
+                  Our dedicated teachers are committed to providing quality education and nurturing the next generation of leaders.
+                </p>
+              </div>
 
-            {/* Principal and Vice Principal in 2-column grid */}
-            {(() => {
-              const leadershipTeachers = teachers.filter(teacher =>
-                teacher.rank === 'Principal' || teacher.rank === 'Vice Principal'
-              );
+              {/* Principal and Vice Principal in 2-column grid */}
+              {(() => {
+                const leadershipTeachers = teachers.filter(teacher =>
+                  teacher.rank === 'Principal' || teacher.rank === 'Vice Principal'
+                );
 
-              if (leadershipTeachers.length > 0) {
-                return (
-                  <div className="mb-8">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 justify-items-center">
-                      {leadershipTeachers.map((teacher) => (
-                        <div key={teacher._id} className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg shadow-md hover:shadow-lg transition duration-300 overflow-hidden border border-blue-100 w-full max-w-md">
-                          {/* Profile Photo */}
-                          <div className="h-56 bg-gradient-to-br from-blue-100 to-indigo-200 flex items-center justify-center">
-                            {teacher.profilePhoto ? (
-                              <img
-                                src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
-                                alt={teacher.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="text-7xl text-blue-400">👨‍🏫</div>
-                            )}
-                          </div>
-
-                          {/* Teacher Info */}
-                          <div className="p-6">
-                            <h3 className="text-2xl font-bold text-gray-800 mb-1">
-                              {teacher.name}
-                              <span className="text-lg font-semibold text-blue-600 ml-2">({teacher.rank})</span>
-                            </h3>
-                            <p className="text-blue-600 font-medium mb-3">{teacher.educationQualification}</p>
-                            <p className="text-gray-600 text-sm mb-4">{teacher.researchSubject}</p>
-
-                            {/* Subjects */}
-                            {teacher.subjects && teacher.subjects.length > 0 && (
-                              <div className="mb-4">
-                                <p className="text-sm font-medium text-gray-700">Subjects:</p>
-                                <div className="flex flex-wrap gap-1 mt-1">
-                                  {teacher.subjects.slice(0, 2).map((subject, index) => (
-                                    <span key={index} className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">
-                                      {subject}
-                                    </span>
-                                  ))}
-                                  {teacher.subjects.length > 2 && (
-                                    <span className="text-xs text-gray-500">+{teacher.subjects.length - 2} more</span>
-                                  )}
-                                </div>
+                if (leadershipTeachers.length > 0) {
+                  return (
+                    <div className="mb-16">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 justify-items-center">
+                        {leadershipTeachers.map((teacher) => (
+                          <div key={teacher._id} className="teacher-card bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 rounded-3xl shadow-2xl hover:shadow-3xl transition-all duration-500 overflow-hidden border border-white/50 w-full max-w-lg transform hover:-translate-y-2">
+                            {/* Profile Photo */}
+                            <div className="h-72 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 flex items-center justify-center relative overflow-hidden">
+                              {teacher.profilePhoto ? (
+                                <img
+                                  src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
+                                  alt={teacher.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="text-8xl text-blue-400">👨‍🏫</div>
+                              )}
+                              <div className="absolute top-4 right-4">
+                                <span className="px-4 py-2 bg-white/90 backdrop-blur-sm text-blue-600 text-sm font-semibold rounded-full shadow-lg">
+                                  {teacher.rank}
+                                </span>
                               </div>
-                            )}
+                            </div>
 
-                            {/* Contact */}
-                            <div className="text-sm text-gray-600">
-                              <p>📞 {teacher.contactNumber}</p>
+                            {/* Teacher Info */}
+                            <div className="p-8">
+                              <h3 className="text-3xl font-heading font-bold text-gray-800 mb-3">
+                                {teacher.name}
+                              </h3>
+                              <p className="text-blue-600 font-semibold text-lg mb-4">{teacher.educationQualification}</p>
+                              <p className="text-gray-600 font-sans mb-6 leading-relaxed">{teacher.researchSubject}</p>
+
+                              {/* Subjects */}
+                              {teacher.subjects && teacher.subjects.length > 0 && (
+                                <div className="mb-6">
+                                  <p className="text-sm font-semibold text-gray-700 mb-3">Subjects:</p>
+                                  <div className="flex flex-wrap gap-2">
+                                    {teacher.subjects.slice(0, 3).map((subject, index) => (
+                                      <span key={index} className="bg-blue-100 text-blue-800 text-sm px-4 py-2 rounded-full font-medium">
+                                        {subject}
+                                      </span>
+                                    ))}
+                                    {teacher.subjects.length > 3 && (
+                                      <span className="text-sm text-gray-500 bg-gray-100 px-4 py-2 rounded-full">
+                                        +{teacher.subjects.length - 3} more
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Contact */}
+                              <div className="flex items-center text-gray-600 font-sans">
+                                <span className="text-2xl mr-3">📞</span>
+                                <span className="text-lg">{teacher.contactNumber}</span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                );
-              }
-              return null;
-            })()}
+                  );
+                }
+                return null;
+              })()}
 
-            {/* Meet Our Teachers Button */}
-            <div className="text-center">
-              <button
-                onClick={() => navigate('/meet-our-teachers')}
-                className="inline-flex items-center px-8 py-4 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition duration-300 shadow-md hover:shadow-lg text-lg"
-              >
-                View All Teachers
-                <span className="ml-2">→</span>
-              </button>
+              {/* Meet Our Teachers Button */}
+              <div className="text-center">
+                <button
+                  onClick={() => navigate('/meet-our-teachers')}
+                  className="inline-flex items-center px-10 py-5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-2xl hover:from-blue-700 hover:to-purple-700 transition-all duration-300 transform hover:scale-105 shadow-xl hover:shadow-2xl text-xl"
+                >
+                  View All Teachers
+                  <span className="ml-3 text-2xl">→</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* Role Selection Modal */}
       <RoleSelectionModal

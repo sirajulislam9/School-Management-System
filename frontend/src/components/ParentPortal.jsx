@@ -5,6 +5,10 @@ import { AuthContext } from '../context/AuthContextValue';
 import Messages from './Messages';
 import Notifications from './Notifications';
 import Settings from './Settings';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const ParentPortal = () => {
   const { user, logout } = useContext(AuthContext);
@@ -101,6 +105,26 @@ const ParentPortal = () => {
     fetchNewsNotices();
   }, [user, navigate, fetchChildren, fetchNewsNotices]);
 
+  // GSAP animations
+  useEffect(() => {
+    gsap.from('.parent-card', {
+      opacity: 0,
+      y: 50,
+      duration: 0.8,
+      stagger: 0.2,
+      ease: 'power2.out'
+    });
+
+    gsap.from('.parent-menu-item', {
+      opacity: 0,
+      x: -30,
+      duration: 0.6,
+      stagger: 0.1,
+      delay: 0.3,
+      ease: 'power2.out'
+    });
+  }, []);
+
   const handleChildChange = (child) => {
     setSelectedChild(child);
     fetchChildData(child.user._id);
@@ -189,7 +213,7 @@ const ParentPortal = () => {
           <nav className="space-y-2">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'overview' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -197,7 +221,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('attendance')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'attendance' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -205,7 +229,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('grades')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'grades' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -213,7 +237,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('assignments')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'assignments' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -221,7 +245,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('fees')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'fees' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -229,7 +253,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('routine')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'routine' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -237,7 +261,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('messages')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'messages' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -245,7 +269,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('notifications')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'notifications' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -253,7 +277,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('news')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'news' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -261,7 +285,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={() => setActiveTab('settings')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 ${
+              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 parent-menu-item ${
                 activeTab === 'settings' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -269,7 +293,7 @@ const ParentPortal = () => {
             </button>
             <button
               onClick={handleLogout}
-              className="w-full text-left px-4 py-3 rounded-lg transition duration-200 hover:bg-red-100 text-red-600"
+              className="w-full text-left px-4 py-3 rounded-lg transition duration-200 hover:bg-red-100 text-red-600 parent-menu-item"
             >
               🚪 Logout
             </button>
@@ -295,9 +319,9 @@ const ParentPortal = () => {
           {selectedChild ? (
             <>
               {/* Child Info Header */}
-              <div className="bg-white p-4 rounded-lg shadow mb-6">
-                <h2 className="text-xl font-bold mb-2">{selectedChild.name}</h2>
-                <div className="flex items-center space-x-4 text-sm text-gray-600">
+              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 mb-8 parent-card">
+                <h2 className="text-2xl font-heading font-bold mb-4">{selectedChild.name}</h2>
+                <div className="flex items-center space-x-6 text-sm text-gray-600 font-sans">
                   <span>Student ID: {selectedChild.studentId}</span>
                   <span>Class: {selectedChild.class} - {selectedChild.section}</span>
                   <span>Roll: {selectedChild.rollNumber}</span>
@@ -306,34 +330,34 @@ const ParentPortal = () => {
 
               {/* Tab Content */}
               {activeTab === 'overview' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-                  <div className="bg-blue-100 p-6 rounded-lg">
-                    <h3 className="text-2xl font-bold text-blue-800">{getAttendancePercentage()}%</h3>
-                    <p className="text-blue-600">Attendance Rate</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-8">
+                  <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center parent-card">
+                    <h3 className="text-3xl font-heading font-bold text-blue-800">{getAttendancePercentage()}%</h3>
+                    <p className="text-blue-600 font-sans text-lg">Attendance Rate</p>
                   </div>
-                  <div className="bg-green-100 p-6 rounded-lg">
-                    <h3 className="text-2xl font-bold text-green-800">{childData.grades.length}</h3>
-                    <p className="text-green-600">Total Grades</p>
+                  <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center parent-card">
+                    <h3 className="text-3xl font-heading font-bold text-green-800">{childData.grades.length}</h3>
+                    <p className="text-green-600 font-sans text-lg">Total Grades</p>
                   </div>
-                  <div className="bg-yellow-100 p-6 rounded-lg">
-                    <h3 className="text-2xl font-bold text-yellow-800">{childData.assignments.length}</h3>
-                    <p className="text-yellow-600">Assignments</p>
+                  <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center parent-card">
+                    <h3 className="text-3xl font-heading font-bold text-orange-800">{childData.assignments.length}</h3>
+                    <p className="text-orange-600 font-sans text-lg">Assignments</p>
                   </div>
-                  <div className="bg-red-100 p-6 rounded-lg">
-                    <h3 className="text-2xl font-bold text-red-800">{getPendingFees().length}</h3>
-                    <p className="text-red-600">Pending Fees</p>
+                  <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center parent-card">
+                    <h3 className="text-3xl font-heading font-bold text-red-800">{getPendingFees().length}</h3>
+                    <p className="text-red-600 font-sans text-lg">Pending Fees</p>
                   </div>
                 </div>
               )}
 
               {activeTab === 'attendance' && (
-                <div className="bg-white p-6 rounded-lg shadow">
-                  <h3 className="text-xl font-bold mb-4">Monthly Attendance</h3>
-                  <div className="grid grid-cols-7 gap-2">
+                <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 parent-card">
+                  <h3 className="text-2xl font-heading font-bold mb-6">Monthly Attendance</h3>
+                  <div className="grid grid-cols-7 gap-4">
                     {childData.attendance.map((record, index) => (
                       <div
                         key={index}
-                        className={`p-2 text-center text-sm rounded ${
+                        className={`p-4 text-center text-sm rounded-2xl font-sans ${
                           record.status === 'present'
                             ? 'bg-green-100 text-green-800'
                             : record.status === 'absent'
@@ -341,7 +365,7 @@ const ParentPortal = () => {
                             : 'bg-yellow-100 text-yellow-800'
                         }`}
                       >
-                        <div className="font-bold">{new Date(record.date).getDate()}</div>
+                        <div className="font-bold text-lg">{new Date(record.date).getDate()}</div>
                         <div className="text-xs capitalize">{record.status}</div>
                       </div>
                     ))}
@@ -350,20 +374,20 @@ const ParentPortal = () => {
               )}
 
               {activeTab === 'grades' && (
-                <div className="space-y-4">
+                <div className="space-y-6">
                   {childData.grades.map((grade) => (
-                    <div key={grade._id} className="bg-white p-4 rounded-lg shadow">
+                    <div key={grade._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
                       <div className="flex justify-between items-start">
                         <div>
-                          <h4 className="font-bold text-lg">{grade.subject.name}</h4>
-                          <p className="text-gray-600">{grade.examName} - {grade.examType}</p>
-                          <p className="text-sm text-gray-500">
+                          <h4 className="font-heading font-bold text-xl">{grade.subject.name}</h4>
+                          <p className="text-gray-600 font-sans">{grade.examName} - {grade.examType}</p>
+                          <p className="text-sm text-gray-500 font-sans">
                             {new Date(grade.examDate).toLocaleDateString()}
                           </p>
                         </div>
                         <div className="text-right">
-                          <div className="text-2xl font-bold text-blue-600">{grade.grade}</div>
-                          <div className="text-sm text-gray-600">
+                          <div className="text-3xl font-heading font-bold text-blue-600">{grade.grade}</div>
+                          <div className="text-sm text-gray-600 font-sans">
                             {grade.marksObtained}/{grade.totalMarks} ({grade.percentage}%)
                           </div>
                         </div>
@@ -374,19 +398,19 @@ const ParentPortal = () => {
               )}
 
               {activeTab === 'assignments' && (
-                <div className="space-y-4">
+                <div className="space-y-6">
                   {childData.assignments.map((assignment) => (
-                    <div key={assignment._id} className="bg-white p-4 rounded-lg shadow">
+                    <div key={assignment._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
                       <div className="flex justify-between items-start">
                         <div>
-                          <h4 className="font-bold text-lg">{assignment.title}</h4>
-                          <p className="text-gray-600">{assignment.subject.name}</p>
-                          <p className="text-sm text-gray-500">
+                          <h4 className="font-heading font-bold text-xl">{assignment.title}</h4>
+                          <p className="text-gray-600 font-sans">{assignment.subject.name}</p>
+                          <p className="text-sm text-gray-500 font-sans">
                             Due: {new Date(assignment.dueDate).toLocaleDateString()}
                           </p>
                         </div>
                         <div className="text-right">
-                          <span className={`px-2 py-1 rounded text-sm ${
+                          <span className={`px-4 py-2 rounded-2xl text-sm font-sans ${
                             new Date(assignment.dueDate) < new Date()
                               ? 'bg-red-100 text-red-800'
                               : 'bg-green-100 text-green-800'
@@ -401,20 +425,20 @@ const ParentPortal = () => {
               )}
 
               {activeTab === 'fees' && (
-                <div className="space-y-4">
+                <div className="space-y-6">
                   {childData.fees.map((fee) => (
-                    <div key={fee._id} className="bg-white p-4 rounded-lg shadow">
+                    <div key={fee._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
                       <div className="flex justify-between items-start">
                         <div>
-                          <h4 className="font-bold text-lg">{fee.feeType} Fee</h4>
-                          <p className="text-gray-600">{fee.description}</p>
-                          <p className="text-sm text-gray-500">
+                          <h4 className="font-heading font-bold text-xl">{fee.feeType} Fee</h4>
+                          <p className="text-gray-600 font-sans">{fee.description}</p>
+                          <p className="text-sm text-gray-500 font-sans">
                             Due: {new Date(fee.dueDate).toLocaleDateString()}
                           </p>
                         </div>
                         <div className="text-right">
-                          <div className="text-xl font-bold text-green-600">${fee.amount}</div>
-                          <span className={`px-2 py-1 rounded text-sm ${
+                          <div className="text-2xl font-heading font-bold text-green-600">${fee.amount}</div>
+                          <span className={`px-4 py-2 rounded-2xl text-sm font-sans ${
                             fee.status === 'paid'
                               ? 'bg-green-100 text-green-800'
                               : fee.status === 'overdue'
@@ -439,15 +463,15 @@ const ParentPortal = () => {
               )}
 
               {activeTab === 'routine' && (
-                <div>
-                  <h3 className="text-xl font-bold mb-6">📅 Class Routine</h3>
-                  <div className="mb-6">
-                    <div className="flex space-x-2 overflow-x-auto pb-2">
+                <div className="space-y-8">
+                  <h3 className="text-2xl font-heading font-bold">📅 Class Routine</h3>
+                  <div className="mb-8">
+                    <div className="flex space-x-4 overflow-x-auto pb-4">
                       {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
                         <button
                           key={day}
                           onClick={() => setSelectedDay(day)}
-                          className={`px-4 py-2 rounded-lg whitespace-nowrap ${
+                          className={`px-6 py-3 rounded-2xl whitespace-nowrap font-sans transition duration-200 ${
                             selectedDay === day ? 'bg-blue-500 text-white' : 'bg-gray-200 hover:bg-gray-300'
                           }`}
                         >
@@ -456,26 +480,26 @@ const ParentPortal = () => {
                       ))}
                     </div>
                   </div>
-                  <div className="space-y-4">
+                  <div className="space-y-6">
                     {routines
                       .filter(r => r.dayOfWeek === selectedDay)
                       .sort((a, b) => a.startTime.localeCompare(b.startTime))
                       .map(routine => (
-                        <div key={routine._id} className="bg-white p-4 rounded-lg shadow">
+                        <div key={routine._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
                           <div className="flex justify-between items-center">
                             <div>
-                              <h4 className="font-bold text-lg">{routine.subject?.name || 'Unknown Subject'}</h4>
-                              <p className="text-gray-600">Teacher: {routine.teacher?.name || 'Unknown Teacher'}</p>
-                              <p className="text-gray-600">Room: {routine.room}</p>
+                              <h4 className="font-heading font-bold text-xl">{routine.subject?.name || 'Unknown Subject'}</h4>
+                              <p className="text-gray-600 font-sans">Teacher: {routine.teacher?.name || 'Unknown Teacher'}</p>
+                              <p className="text-gray-600 font-sans">Room: {routine.room}</p>
                             </div>
                             <div className="text-right">
-                              <p className="font-semibold text-lg">{routine.startTime} - {routine.endTime}</p>
+                              <p className="font-heading font-semibold text-lg">{routine.startTime} - {routine.endTime}</p>
                             </div>
                           </div>
                         </div>
                       ))}
                     {routines.filter(r => r.dayOfWeek === selectedDay).length === 0 && (
-                      <p className="text-center text-gray-500 py-8">No classes scheduled for {selectedDay}</p>
+                      <p className="text-center text-gray-500 py-8 font-sans">No classes scheduled for {selectedDay}</p>
                     )}
                   </div>
                 </div>
@@ -486,15 +510,15 @@ const ParentPortal = () => {
               )}
 
               {activeTab === 'news' && (
-                <div className="space-y-6">
+                <div className="space-y-8">
                   <div>
-                    <h3 className="text-xl font-bold mb-4">School News</h3>
-                    <div className="space-y-4">
+                    <h3 className="text-2xl font-heading font-bold mb-6">School News</h3>
+                    <div className="space-y-6">
                       {newsNotices.news.map((item) => (
-                        <div key={item._id} className="bg-white p-4 rounded-lg shadow">
-                          <h4 className="font-bold text-lg">{item.title}</h4>
-                          <p className="text-gray-600 mt-2">{item.content}</p>
-                          <p className="text-sm text-gray-500 mt-2">
+                        <div key={item._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
+                          <h4 className="font-heading font-bold text-xl">{item.title}</h4>
+                          <p className="text-gray-600 mt-4 font-sans">{item.content}</p>
+                          <p className="text-sm text-gray-500 mt-4 font-sans">
                             {new Date(item.createdAt).toLocaleDateString()}
                           </p>
                         </div>
@@ -503,13 +527,13 @@ const ParentPortal = () => {
                   </div>
 
                   <div>
-                    <h3 className="text-xl font-bold mb-4">School Notices</h3>
-                    <div className="space-y-4">
+                    <h3 className="text-2xl font-heading font-bold mb-6">School Notices</h3>
+                    <div className="space-y-6">
                       {newsNotices.notices.map((notice) => (
-                        <div key={notice._id} className="bg-white p-4 rounded-lg shadow">
-                          <h4 className="font-bold text-lg">{notice.title}</h4>
-                          <p className="text-gray-600 mt-2">{notice.content}</p>
-                          <p className="text-sm text-gray-500 mt-2">
+                        <div key={notice._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
+                          <h4 className="font-heading font-bold text-xl">{notice.title}</h4>
+                          <p className="text-gray-600 mt-4 font-sans">{notice.content}</p>
+                          <p className="text-sm text-gray-500 mt-4 font-sans">
                             {new Date(notice.createdAt).toLocaleDateString()}
                           </p>
                         </div>
@@ -520,10 +544,10 @@ const ParentPortal = () => {
               )}
             </>
           ) : (
-            <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+            <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-dashed border-gray-300 parent-card">
               <div className="text-5xl mb-4">👨‍👩‍👧‍👦</div>
-              <h3 className="text-xl font-bold text-gray-600 mb-2">No Children Found</h3>
-              <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">No Children Found</h3>
+              <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4 font-sans">
                 Your children haven't been registered yet. Please contact school administration.
               </p>
             </div>

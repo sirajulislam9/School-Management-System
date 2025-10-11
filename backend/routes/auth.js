@@ -23,6 +23,12 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const { email, password, studentId, teacherId, parentId } = req.body;
   console.log('Login attempt:', { email, studentId, teacherId, parentId }); // Debug log
+
+  // Validate that password is provided
+  if (!password) {
+    return res.status(400).json({ error: 'Password is required' });
+  }
+
   try {
     let user;
 

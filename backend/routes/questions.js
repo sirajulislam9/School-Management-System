@@ -5,6 +5,25 @@ const Class = require('../models/Class');
 
 const router = express.Router();
 
+// Map class levels from student format to subject format
+const mapClassLevel = (classLevel) => {
+  const mapping = {
+    '1': 'I',
+    '2': 'II',
+    '3': 'III',
+    '4': 'IV',
+    '5': 'V',
+    '6': 'VI',
+    '7': 'VII',
+    '8': 'VIII',
+    '9': 'IX',
+    '10': 'X',
+    'SSC': 'SSC',
+    'HSC': 'HSC'
+  };
+  return mapping[classLevel] || classLevel;
+};
+
 // POST /questions - Ask a question (students only)
 router.post('/', auth, async (req, res) => {
   if (req.user.role !== 'student') return res.status(403).json({ error: 'Only students can ask questions' });
@@ -13,8 +32,9 @@ router.post('/', auth, async (req, res) => {
 
   try {
     // Find teacher for this subject and student's class
+    const mappedClassLevel = mapClassLevel(req.user.class);
     const studentClass = await Class.findOne({
-      level: req.user.class,
+      level: mappedClassLevel,
       'teacherAssignments.subject': subject
     }).populate('teacherAssignments.teacher');
 

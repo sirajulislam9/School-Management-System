@@ -34,6 +34,7 @@ const StudentPortal = () => {
   const [questions, setQuestions] = useState([]);
   const [questionModal, setQuestionModal] = useState({ isOpen: false, subject: null });
   const [questionForm, setQuestionForm] = useState('');
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState(null);
 
   const handleLogout = () => {
     logout();
@@ -279,10 +280,21 @@ const StudentPortal = () => {
     }
   };
 
+  const fetchAssignments = useCallback(async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/assignments', {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      setAssignments(response.data);
+    } catch (error) {
+      console.error('Error fetching assignments:', error);
+    }
+  }, []);
+
   // Check if student has submitted an assignment
   const getSubmissionStatus = (assignment) => {
     if (!user) return null;
-    return assignment.submissions?.find(sub => sub.student === user._id);
+    return assignment.submissions?.find(sub => sub.student._id === user._id);
   };
 
   // Get today's classes (placeholder logic)
@@ -358,6 +370,13 @@ const StudentPortal = () => {
     loadResources();
   }, [selectedSubject, user, fetchResources, getStudentData, mapClassLevel]);
 
+  // Set default subject filter
+  useEffect(() => {
+    if (subjects.length > 0 && !selectedSubjectFilter) {
+      setSelectedSubjectFilter(subjects[0]);
+    }
+  }, [subjects, selectedSubjectFilter]);
+
   // Motivational quotes
   const motivationalQuotes = [
     "Success is not final, failure is not fatal: It is the courage to continue that counts.",
@@ -388,13 +407,24 @@ const StudentPortal = () => {
               <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 text-center card">
                 <h3 className="font-heading font-semibold text-gray-800 mb-2">Assignments Due</h3>
                 <p className="text-3xl font-heading font-bold text-green-600">
-                  {myAssignments.filter(a => new Date(a.dueDate) > new Date() && !a.submitted).length}
+                  {myAssignments.filter(a => new Date(a.dueDate) > new Date() && !getSubmissionStatus(a)).length}
                 </p>
               </div>
               <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 text-center card">
-                <h3 className="font-heading font-semibold text-gray-800 mb-2">Grades Released</h3>
+                <h3 className="font-heading font-semibold text-gray-800 mb-2">Average Grade</h3>
                 <p className="text-3xl font-heading font-bold text-blue-600">
-                  {myAssignments.filter(a => a.graded).length}
+                  {(() => {
+                    const graded = myAssignments.filter(a => {
+                      const submission = getSubmissionStatus(a);
+                      return submission && submission.status === 'graded';
+                    });
+                    if (graded.length === 0) return '0.0';
+                    const average = graded.reduce((sum, a) => {
+                      const sub = getSubmissionStatus(a);
+                      return sum + (sub ? parseInt(sub.grade) || 0 : 0);
+                    }, 0) / graded.length;
+                    return average.toFixed(1);
+                  })()}/100
                 </p>
               </div>
               <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 text-center card">
@@ -443,7 +473,15 @@ const StudentPortal = () => {
       case 'assignments':
         return (
           <div className="space-y-8">
-            <h2 className="text-3xl font-heading font-bold text-gray-800">My Assignments</h2>
+            <div className="flex justify-between items-center">
+              <h2 className="text-3xl font-heading font-bold text-gray-800">My Assignments</h2>
+              <button
+                onClick={fetchAssignments}
+                className="bg-gray-600 text-white px-6 py-3 rounded-2xl hover:bg-gray-700 transition-colors font-sans"
+              >
+                🔄 Refresh
+              </button>
+            </div>
 
             {myAssignments.length === 0 ? (
               <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl">
@@ -537,40 +575,41 @@ const StudentPortal = () => {
                 {/* Graded */}
                 <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20">
                   <h3 className="text-xl font-heading font-bold text-green-600 mb-6">✅ Graded</h3>
-                  {myAssignments.filter(a => {
-                    const submission = getSubmissionStatus(a);
-                    return submission && submission.status === 'graded';
-                  }).length === 0 ? (
-                    <p className="text-gray-500 font-sans">No graded assignments</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {myAssignments.filter(a => {
-                        const submission = getSubmissionStatus(a);
-                        return submission && submission.status === 'graded';
-                      }).map(assignment => {
-                        const submission = getSubmissionStatus(assignment);
-                        return (
-                          <div key={assignment._id} className="bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-white/40 shadow-lg">
-                            <div className="flex justify-between items-start mb-4">
-                              <div className="flex-1">
-                                <h4 className="font-heading font-semibold text-lg text-gray-800">{assignment.title}</h4>
-                                <p className="text-gray-600 font-sans text-sm mb-3">{assignment.description}</p>
-                                <div className="text-sm text-gray-500 font-sans space-y-1">
-                                  <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
-                                  <p><strong>Grade:</strong> <span className="text-green-600 font-bold text-lg">{submission.grade || 'N/A'}</span></p>
-                                  {submission.feedback && <p><strong>Feedback:</strong> {submission.feedback}</p>}
-                                  <p><strong>Teacher:</strong> <span className="text-blue-600 font-semibold">{assignment.teacher?.name || 'N/A'}</span></p>
+                  {selectedSubjectFilter && (() => {
+                    const subjectAssignments = myAssignments.filter(a => {
+                      const submission = getSubmissionStatus(a);
+                      return submission && submission.status === 'graded' && a.subject._id === selectedSubjectFilter._id;
+                    });
+
+                    return subjectAssignments.length === 0 ? (
+                      <p className="text-gray-500 font-sans">No graded assignments</p>
+                    ) : (
+                      <div className="space-y-4">
+                        {subjectAssignments.map(assignment => {
+                          const submission = getSubmissionStatus(assignment);
+                          return (
+                            <div key={assignment._id} className="bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-white/40 shadow-lg">
+                              <div className="flex justify-between items-start mb-4">
+                                <div className="flex-1">
+                                  <h4 className="font-heading font-semibold text-lg text-gray-800">{assignment.title}</h4>
+                                  <p className="text-gray-600 font-sans text-sm mb-3">{assignment.description}</p>
+                                  <div className="text-sm text-gray-500 font-sans space-y-1">
+                                    <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
+                                    <p><strong>Grade:</strong> <span className="text-green-600 font-bold text-lg">{submission.grade || 'N/A'}</span></p>
+                                    {submission.feedback && <p><strong>Feedback:</strong> {submission.feedback}</p>}
+                                    <p><strong>Teacher:</strong> <span className="text-blue-600 font-semibold">{assignment.teacher?.name || 'N/A'}</span></p>
+                                  </div>
                                 </div>
+                                <span className="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-sans shadow-md">
+                                  Completed
+                                </span>
                               </div>
-                              <span className="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-sans shadow-md">
-                                Completed
-                              </span>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -630,12 +669,6 @@ const StudentPortal = () => {
                             className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition duration-200"
                           >
                             ❓ Ask Question
-                          </button>
-                          <button
-                            onClick={() => setNotificationModal({ isOpen: true, subject: selectedSubject, teacher: null })}
-                            className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition duration-200"
-                          >
-                            📢 Send Message
                           </button>
                         </div>
                       </div>
@@ -881,41 +914,119 @@ const StudentPortal = () => {
       case 'grades':
         return (
           <div>
-            <h2 className="text-2xl font-bold mb-6">My Grades</h2>
-
-            {myAssignments.filter(a => {
-              const submission = getSubmissionStatus(a);
-              return submission && submission.status === 'graded';
-            }).length === 0 ? (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">📊</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Grades Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto">
-                  Your teachers haven't graded any of your assignments yet.
-                </p>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-3xl font-heading font-bold text-gray-800">My Grades</h2>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Subject</label>
+                <select
+                  value={selectedSubjectFilter?._id || ''}
+                  onChange={(e) => {
+                    const selectedId = e.target.value;
+                    setSelectedSubjectFilter(selectedId ? subjects.find(s => s._id === selectedId) : null);
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {subjects.map(subject => (
+                    <option key={subject._id} value={subject._id}>{subject.name}</option>
+                  ))}
+                </select>
               </div>
-            ) : (
-              <div className="space-y-6">
-                {/* Group grades by subject */}
-                {Object.entries(
-                  myAssignments
-                    .filter(a => {
-                      const submission = getSubmissionStatus(a);
-                      return submission && submission.status === 'graded';
-                    })
-                    .reduce((acc, assignment) => {
-                      const subjectName = assignment.subject?.name || 'Unknown Subject';
-                      if (!acc[subjectName]) {
-                        acc[subjectName] = [];
+            </div>
+
+            {/* Overall Statistics */}
+            <div className="bg-white p-6 my-6 rounded-lg shadow">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">
+                {selectedSubjectFilter ? `${selectedSubjectFilter.name} Performance` : 'Overall Performance'}
+              </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-blue-600">
+                        {(selectedSubjectFilter ? myAssignments.filter(a => a.subject._id === selectedSubjectFilter._id) : myAssignments).filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded';
+                        }).length}
+                      </div>
+                      <div className="text-sm text-gray-600">Assignments Graded</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-green-600">
+                        {(() => {
+                          const filteredAssignments = selectedSubjectFilter ? myAssignments.filter(a => a.subject._id === selectedSubjectFilter._id) : myAssignments;
+                          const gradedAssignments = filteredAssignments.filter(a => {
+                            const submission = getSubmissionStatus(a);
+                            return submission && submission.status === 'graded';
+                          });
+                          if (gradedAssignments.length === 0) return '0.0';
+                          const average = gradedAssignments.reduce((sum, assignment) => {
+                            const submission = getSubmissionStatus(assignment);
+                            return sum + parseInt(submission.grade || 0);
+                          }, 0) / gradedAssignments.length;
+                          return average.toFixed(1);
+                        })()}/100
+                      </div>
+                      <div className="text-sm text-gray-600">Overall Average</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-purple-600">
+                        {(selectedSubjectFilter ? myAssignments.filter(a => a.subject._id === selectedSubjectFilter._id) : myAssignments).filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded' && parseInt(submission.grade) >= 90;
+                        }).length}
+                      </div>
+                      <div className="text-sm text-gray-600">A Grades (90+)</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-orange-600">
+                        {(selectedSubjectFilter ? myAssignments.filter(a => a.subject._id === selectedSubjectFilter._id) : myAssignments).filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded' && parseInt(submission.grade) < 60;
+                        }).length}
+                      </div>
+                      <div className="text-sm text-gray-600">Needs Improvement (&lt;60)</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-red-600">
+                        {(selectedSubjectFilter ? myAssignments.filter(a => a.subject._id === selectedSubjectFilter._id) : myAssignments).filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded' && parseInt(submission.grade) < 40;
+                        }).length}
+                      </div>
+                      <div className="text-sm text-gray-600">Failed (&lt;40)</div>
+                    </div>
+                  </div>
+                </div>
+
+            {(() => {
+              const filteredAssignments = selectedSubjectFilter ? myAssignments.filter(a => a.subject._id === selectedSubjectFilter._id) : myAssignments;
+              const gradedAssignments = filteredAssignments.filter(a => {
+                const submission = getSubmissionStatus(a);
+                return submission && submission.status === 'graded';
+              });
+
+              if (gradedAssignments.length === 0) {
+                return (
+                  <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
+                    <div className="text-5xl mb-4">📊</div>
+                    <h3 className="text-xl font-bold text-gray-600 mb-2">
+                      {selectedSubjectFilter ? `No Grades for ${selectedSubjectFilter.name}` : 'No Grades Yet'}
+                    </h3>
+                    <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                      {selectedSubjectFilter
+                        ? `Your teachers haven't graded any assignments for ${selectedSubjectFilter.name} yet.`
+                        : 'Your teachers haven\'t graded any of your assignments yet.'
                       }
-                      acc[subjectName].push(assignment);
-                      return acc;
-                    }, {})
-                ).map(([subjectName, subjectAssignments]) => (
-                  <div key={subjectName} className="bg-white p-6 rounded-lg shadow">
-                    <h3 className="text-xl font-bold text-gray-800 mb-4">{subjectName}</h3>
+                    </p>
+                  </div>
+                );
+              }
+
+              if (selectedSubjectFilter) {
+                // Show grades for selected subject without grouping
+                return (
+                  <div className="bg-white p-6 rounded-lg shadow">
+                    <h3 className="text-xl font-bold text-gray-800 mb-4">{selectedSubjectFilter.name}</h3>
                     <div className="space-y-3">
-                      {subjectAssignments.map(assignment => {
+                      {gradedAssignments.map(assignment => {
                         const submission = getSubmissionStatus(assignment);
                         return (
                           <div key={assignment._id} className="border rounded-lg p-4 bg-gray-50">
@@ -951,68 +1062,81 @@ const StudentPortal = () => {
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-gray-700">Subject Average:</span>
                         <span className="text-xl font-bold text-blue-600">
-                          {(subjectAssignments.reduce((sum, assignment) => {
+                          {(gradedAssignments.reduce((sum, assignment) => {
                             const submission = getSubmissionStatus(assignment);
                             return sum + parseInt(submission.grade || 0);
-                          }, 0) / subjectAssignments.length).toFixed(1)}/100
+                          }, 0) / gradedAssignments.length).toFixed(1)}/100
                         </span>
                       </div>
                     </div>
                   </div>
-                ))}
-
-                {/* Overall Statistics */}
-                <div className="bg-white p-6 rounded-lg shadow">
-                  <h3 className="text-xl font-bold text-gray-800 mb-4">Overall Performance</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-blue-600">
-                        {myAssignments.filter(a => {
-                          const submission = getSubmissionStatus(a);
-                          return submission && submission.status === 'graded';
-                        }).length}
-                      </div>
-                      <div className="text-sm text-gray-600">Assignments Graded</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-green-600">
-                        {(() => {
-                          const gradedAssignments = myAssignments.filter(a => {
-                            const submission = getSubmissionStatus(a);
-                            return submission && submission.status === 'graded';
-                          });
-                          if (gradedAssignments.length === 0) return '0.0';
-                          const average = gradedAssignments.reduce((sum, assignment) => {
+                );
+              } else {
+                // Group grades by subject when no filter
+                return (
+                  <div className="space-y-6">
+                    {Object.entries(
+                      gradedAssignments.reduce((acc, assignment) => {
+                        const subjectName = assignment.subject?.name || 'Unknown Subject';
+                        if (!acc[subjectName]) {
+                          acc[subjectName] = [];
+                        }
+                        acc[subjectName].push(assignment);
+                        return acc;
+                      }, {})
+                    ).map(([subjectName, subjectAssignments]) => (
+                      <div key={subjectName} className="bg-white p-6 rounded-lg shadow">
+                        <h3 className="text-xl font-bold text-gray-800 mb-4">{subjectName}</h3>
+                        <div className="space-y-3">
+                          {subjectAssignments.map(assignment => {
                             const submission = getSubmissionStatus(assignment);
-                            return sum + parseInt(submission.grade || 0);
-                          }, 0) / gradedAssignments.length;
-                          return average.toFixed(1);
-                        })()}/100
+                            return (
+                              <div key={assignment._id} className="border rounded-lg p-4 bg-gray-50">
+                                <div className="flex justify-between items-start mb-3">
+                                  <div className="flex-1">
+                                    <h4 className="font-semibold text-lg">{assignment.title}</h4>
+                                    <p className="text-gray-600 text-sm mb-2">{assignment.description}</p>
+                                    <div className="text-sm text-gray-500 space-y-1">
+                                      <p><strong>Teacher:</strong> {assignment.teacher?.name || 'N/A'}</p>
+                                      <p><strong>Submitted:</strong> {new Date(submission.submittedAt).toLocaleDateString()}</p>
+                                      <p><strong>Graded:</strong> {new Date(submission.gradedAt).toLocaleDateString()}</p>
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <div className="text-3xl font-bold text-green-600">{submission.grade}/100</div>
+                                    <div className="text-sm text-gray-500">Grade</div>
+                                  </div>
+                                </div>
+
+                                {submission.feedback && (
+                                  <div className="bg-blue-50 p-3 rounded-lg border-l-4 border-blue-400">
+                                    <h5 className="font-semibold text-blue-800 mb-1">Teacher's Feedback:</h5>
+                                    <p className="text-blue-700">{submission.feedback}</p>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Subject Average */}
+                        <div className="mt-4 pt-4 border-t border-gray-200">
+                          <div className="flex justify-between items-center">
+                            <span className="font-semibold text-gray-700">Subject Average:</span>
+                            <span className="text-xl font-bold text-blue-600">
+                              {(subjectAssignments.reduce((sum, assignment) => {
+                                const submission = getSubmissionStatus(assignment);
+                                return sum + parseInt(submission.grade || 0);
+                              }, 0) / subjectAssignments.length).toFixed(1)}/100
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-sm text-gray-600">Overall Average</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-purple-600">
-                        {myAssignments.filter(a => {
-                          const submission = getSubmissionStatus(a);
-                          return submission && submission.status === 'graded' && parseInt(submission.grade) >= 90;
-                        }).length}
-                      </div>
-                      <div className="text-sm text-gray-600">A Grades (90+)</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-orange-600">
-                        {myAssignments.filter(a => {
-                          const submission = getSubmissionStatus(a);
-                          return submission && submission.status === 'graded' && parseInt(submission.grade) < 60;
-                        }).length}
-                      </div>
-                      <div className="text-sm text-gray-600">Needs Improvement (&lt;60)</div>
-                    </div>
+                    ))}
                   </div>
-                </div>
-              </div>
-            )}
+                );
+              }
+            })()}
           </div>
         );
       case 'settings':
@@ -1023,7 +1147,7 @@ const StudentPortal = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex">
+    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 flex" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23e0f2fe" fill-opacity="0.1"%3E%3Ccircle cx="30" cy="30" r="4"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")' }}>
       {/* Left Column - 25% */}
       <div className="w-1/4 bg-white shadow-lg min-h-screen">
         {/* Profile Section */}
@@ -1130,18 +1254,22 @@ const StudentPortal = () => {
       {/* Right Column - 75% */}
       <div className="w-3/4">
         {/* Top Section */}
-        <div className="bg-white shadow-sm p-6 border-b border-gray-200">
-          <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-bold text-gray-800">Welcome, {user.name}!</h1>
-            <div className="text-right">
-              <p className="text-sm text-gray-600">Today's Date</p>
-              <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}</p>
-            </div>
+        <div className="p-6 flex justify-between items-center">
+          <div className="flex items-center">
+            <img
+              src="/src/assets/school-logo.png"
+              alt="School Logo"
+              className="max-h-8 mr-4"
+            />
+          </div>
+          <div className="text-right">
+            <p className="text-sm text-gray-600">Today's Date</p>
+            <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
+              weekday: 'long',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric'
+            })}</p>
           </div>
         </div>
 

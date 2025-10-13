@@ -8,8 +8,28 @@ const Grade = require('../models/Grade');
 const Assignment = require('../models/Assignment');
 const Fee = require('../models/Fee');
 const Message = require('../models/Message');
+const Class = require('../models/Class');
 const multer = require('multer');
 const path = require('path');
+
+// Map class levels from student format to subject format
+const mapClassLevel = (classLevel) => {
+  const mapping = {
+    '1': 'I',
+    '2': 'II',
+    '3': 'III',
+    '4': 'IV',
+    '5': 'V',
+    '6': 'VI',
+    '7': 'VII',
+    '8': 'VIII',
+    '9': 'IX',
+    '10': 'X',
+    'SSC': 'SSC',
+    'HSC': 'HSC'
+  };
+  return mapping[classLevel] || classLevel;
+};
 
 const router = express.Router();
 
@@ -385,8 +405,14 @@ router.get('/children/:studentId/assignments', auth, async (req, res) => {
       return res.status(404).json({ error: 'Student not found' });
     }
 
+    const mappedLevel = mapClassLevel(student.class);
+    const classDoc = await Class.findOne({ level: mappedLevel });
+    if (!classDoc) {
+      return res.json([]);
+    }
+
     const assignments = await Assignment.find({
-      class: student.class,
+      class: classDoc._id,
       $or: [
         { subject: { $in: student.subjects.map(s => s.subject) } },
         { assignedTo: req.params.studentId }
@@ -523,27 +549,17 @@ router.get('/news-notices', auth, async (req, res) => {
       return res.json({ news: [], notices: [] });
     }
 
-    // Get children's classes
-    const children = await Student.find({ user: { $in: parent.children } });
-    const childClasses = [...new Set(children.map(c => c.class))];
-
-    // Get news and notices for these classes
+    // Get news and notices (general only for now)
     const News = require('../models/News');
     const Notice = require('../models/Notice');
 
     const news = await News.find({
-      $or: [
-        { type: 'general' },
-        { class: { $in: childClasses } }
-      ],
+      type: 'general',
       published: true
     }).sort({ createdAt: -1 }).limit(10);
 
     const notices = await Notice.find({
-      $or: [
-        { type: 'general' },
-        { type: { $in: childClasses } }
-      ],
+      type: 'general',
       published: true
     }).sort({ createdAt: -1 }).limit(10);
 

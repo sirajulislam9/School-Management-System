@@ -49,11 +49,16 @@ router.get('/', auth, async (req, res) => {
     if (req.query.status) {
       query.status = req.query.status;
     }
+    // Filter by teacher for teachers
+    if (req.user.role === 'teacher') {
+      query.teacher = req.user.id;
+    }
     try {
       const assignments = await Assignment.find(query)
         .populate('class', 'name')
         .populate('subject', 'name')
-        .populate('teacher', 'name email');
+        .populate('teacher', 'name email')
+        .populate('submissions.student', 'name');
       res.json(assignments);
     } catch (populateError) {
       console.error('Assignments populate error:', populateError);

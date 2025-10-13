@@ -59,6 +59,19 @@ const TeacherPortal = () => {
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [showSubmissionsModal, setShowSubmissionsModal] = useState(false);
 
+  const fetchAssignments = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/assignments', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setAssignments(response.data);
+    } catch (error) {
+      console.error('Error fetching assignments:', error);
+    }
+  };
+
   useEffect(() => {
     if (!user || (!user._id && !user.id)) return;
 
@@ -141,12 +154,9 @@ const TeacherPortal = () => {
 
         // Filter classes based on teacher's assigned class levels
         const filteredClasses = classesRes.data.filter(cls => teacherClassLevels.includes(cls.level));
-        const filteredAssignments = assignmentsRes.data.filter(assignment =>
-          String(assignment.teacher) === String(user._id || user.id)
-        );
 
         setClasses(filteredClasses);
-        setAssignments(filteredAssignments);
+        setAssignments(assignmentsRes.data);
         setNotices(noticesRes.data);
         setHolidays(holidaysRes.data);
         setScheduleRoutines(scheduleRoutinesRes.data || []);
@@ -545,10 +555,10 @@ const TeacherPortal = () => {
     setShowSubmissionsModal(true);
   };
 
-  const handleGradeSubmission = async (submissionId, grade, feedback) => {
+  const handleGradeSubmission = async (assignmentId, submissionId, grade, feedback) => {
     try {
       await axios.put(
-        `http://localhost:5000/api/assignments/submissions/${submissionId}/grade`,
+        `http://localhost:5000/api/assignments/${assignmentId}/submissions/${submissionId}/grade`,
         { grade, feedback },
         {
           headers: {
@@ -557,15 +567,27 @@ const TeacherPortal = () => {
         }
       );
 
+      // Update the selectedAssignment locally for immediate UI update
+      setSelectedAssignment(prev => {
+        if (!prev) return prev;
+        const updated = { ...prev };
+        const submission = updated.submissions?.find(s => s._id === submissionId);
+        if (submission) {
+          submission.grade = grade;
+          submission.feedback = feedback;
+          submission.status = 'graded';
+          submission.gradedAt = new Date();
+        }
+        return updated;
+      });
+
       // Refresh assignments to get updated submission data
       const response = await axios.get('http://localhost:5000/api/assignments', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
         }
       });
-      setAssignments(response.data.filter(assignment =>
-        assignment.teacher === (user._id || user.id)
-      ));
+      setAssignments(response.data);
 
       alert('Submission graded successfully!');
     } catch (error) {
@@ -657,23 +679,16 @@ const TeacherPortal = () => {
          })}
        </h3>
         {scheduleRoutines.length > 0 ? (
-          <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-6">
             {scheduleRoutines.map(routine => (
-              <div key={routine._id} className="flex items-center justify-between p-4 bg-white/60 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 teacher-card">
-                <div className="flex-1">
-                  <div className="flex items-center space-x-4">
-                    <span className="font-semibold text-gray-800">
-                      Period {routine.period}
-                    </span>
-                    <span className="text-gray-600">
-                      {routine.startTime} - {routine.endTime}
-                    </span>
-                    <span className="text-blue-600 font-medium">
-                      {routine.subject?.name || 'N/A'}
-                    </span>
-                  </div>
-                  <div className="text-sm text-gray-500 mt-1">
-                    Class {routine.classLevel} • Room {routine.room}
+              <div key={routine._id} className="bg-white/60 backdrop-blur-sm p-4 rounded-2xl shadow-lg border border-white/20 teacher-card">
+                <div className="flex items-start space-x-4">
+                  <span className="text-xl">📚</span>
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-800">Subject: {routine.subject?.name || 'N/A'}</p>
+                    <p className="text-gray-600">Period: {routine.period} ({routine.startTime} - {routine.endTime})</p>
+                    <p className="text-sm text-gray-500">Class: {routine.classLevel}</p>
+                    <p className="text-sm text-gray-500">Room: {routine.room}</p>
                   </div>
                 </div>
               </div>
@@ -819,23 +834,16 @@ const TeacherPortal = () => {
         <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 teacher-card">
           <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">Next Day's Classes</h3>
           {upcomingRoutines.length > 0 ? (
-            <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-6">
               {upcomingRoutines.map(routine => (
-                 <div key={routine._id} className="flex items-center justify-between p-4 bg-white/60 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 teacher-card">
-                   <div className="flex-1">
-                     <div className="flex items-center space-x-4">
-                       <span className="font-semibold text-gray-800">
-                         Period {routine.period}
-                       </span>
-                       <span className="text-gray-600">
-                         {routine.startTime} - {routine.endTime}
-                       </span>
-                       <span className="text-blue-600 font-medium">
-                         {routine.subject?.name || 'N/A'}
-                       </span>
-                     </div>
-                     <div className="text-sm text-gray-500 mt-1">
-                       Class {routine.classLevel} • Room {routine.room}
+                 <div key={routine._id} className="bg-white/60 backdrop-blur-sm p-4 rounded-2xl shadow-lg border border-white/20 teacher-card">
+                   <div className="flex items-start space-x-4">
+                     <span className="text-xl">📚</span>
+                     <div className="flex-1">
+                       <p className="font-semibold text-gray-800">Subject: {routine.subject?.name || 'N/A'}</p>
+                       <p className="text-gray-600">Period: {routine.period} ({routine.startTime} - {routine.endTime})</p>
+                       <p className="text-sm text-gray-500">Class: {routine.classLevel}</p>
+                       <p className="text-sm text-gray-500">Room: {routine.room}</p>
                      </div>
                    </div>
                  </div>
@@ -844,93 +852,7 @@ const TeacherPortal = () => {
           ) : (
             <p className="text-gray-500">No classes scheduled for tomorrow</p>
           )}
-  
-          {/* Submissions Modal */}
-          {showSubmissionsModal && selectedAssignment && (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-                <div className="p-6">
-                  <div className="flex justify-between items-center mb-6">
-                    <h3 className="text-xl font-bold text-gray-800">
-                      Submissions for: {selectedAssignment.title}
-                    </h3>
-                    <button
-                      onClick={() => setShowSubmissionsModal(false)}
-                      className="text-gray-500 hover:text-gray-700 text-xl"
-                    >
-                      ×
-                    </button>
-                  </div>
-  
-                  <div className="space-y-4">
-                    {selectedAssignment.submissions && selectedAssignment.submissions.length > 0 ? (
-                      selectedAssignment.submissions.map(submission => (
-                        <div key={submission._id} className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20 teacher-card">
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="flex-1">
-                              <div className="flex items-center space-x-4 mb-2">
-                                <h4 className="font-semibold text-gray-800">
-                                  {submission.student?.name || 'Unknown Student'}
-                                </h4>
-                                <span className={`px-2 py-1 text-xs rounded ${
-                                  submission.status === 'graded'
-                                    ? 'bg-green-100 text-green-800'
-                                    : 'bg-yellow-100 text-yellow-800'
-                                }`}>
-                                  {submission.status === 'graded' ? 'Graded' : 'Pending Grade'}
-                                </span>
-                              </div>
-                              <p className="text-sm text-gray-600 mb-2">
-                                Submitted: {new Date(submission.submittedAt).toLocaleDateString()}
-                              </p>
-                              {submission.fileUrl && (
-                                <a
-                                  href={`http://localhost:5000${submission.fileUrl}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-blue-600 hover:text-blue-800 text-sm underline"
-                                >
-                                  📁 View Submitted File
-                                </a>
-                              )}
-                            </div>
-  
-                            {submission.status !== 'graded' && (
-                              <GradeSubmissionForm
-                                onGrade={(grade, feedback) => handleGradeSubmission(submission._id, grade, feedback)}
-                              />
-                            )}
-                          </div>
-  
-                          {submission.status === 'graded' && (
-                            <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
-                              <div className="flex items-center space-x-2 mb-2">
-                                <span className="font-semibold text-green-800">Grade:</span>
-                                <span className="text-lg font-bold text-green-600">{submission.grade}/100</span>
-                              </div>
-                              {submission.feedback && (
-                                <div>
-                                  <span className="font-semibold text-green-800">Feedback:</span>
-                                  <p className="text-green-700 mt-1">{submission.feedback}</p>
-                                </div>
-                              )}
-                              <p className="text-sm text-green-600 mt-2">
-                                Graded on: {new Date(submission.gradedAt).toLocaleDateString()}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-center py-8 text-gray-500">
-                        No submissions yet for this assignment.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+
         </div>
       </div>
     );
@@ -1007,12 +929,20 @@ const TeacherPortal = () => {
     <div className="space-y-8">
       <div className="flex justify-between items-center">
         <h2 className="text-3xl font-heading font-bold text-gray-800">My Assignments</h2>
-        <button
-          onClick={handleCreateAssignment}
-          className="bg-blue-600 text-white px-6 py-3 rounded-2xl hover:bg-blue-700 transition-colors font-sans"
-        >
-          + Create Assignment
-        </button>
+        <div className="flex space-x-4">
+          <button
+            onClick={fetchAssignments}
+            className="bg-gray-600 text-white px-6 py-3 rounded-2xl hover:bg-gray-700 transition-colors font-sans"
+          >
+            🔄 Refresh
+          </button>
+          <button
+            onClick={handleCreateAssignment}
+            className="bg-blue-600 text-white px-6 py-3 rounded-2xl hover:bg-blue-700 transition-colors font-sans"
+          >
+            + Create Assignment
+          </button>
+        </div>
       </div>
 
       {assignments.length > 0 ? (
@@ -1046,19 +976,19 @@ const TeacherPortal = () => {
                 <div className="flex space-x-2">
                   <button
                     onClick={() => handleViewSubmissions(assignment)}
-                    className="text-green-600 hover:text-green-800 px-3 py-1 rounded"
+                    className="text-green-600 hover:text-green-800 px-3 py-1 rounded cursor-pointer"
                   >
                     View Submissions
                   </button>
                   <button
                     onClick={() => handleEditAssignment(assignment)}
-                    className="text-blue-600 hover:text-blue-800 px-3 py-1 rounded"
+                    className="text-blue-600 hover:text-blue-800 px-3 py-1 rounded cursor-pointer"
                   >
                     Edit
                   </button>
                   <button
                     onClick={() => handleDeleteAssignment(assignment._id)}
-                    className="text-red-600 hover:text-red-800 px-3 py-1 rounded"
+                    className="text-red-600 hover:text-red-800 px-3 py-1 rounded cursor-pointer"
                   >
                     Delete
                   </button>
@@ -1074,154 +1004,6 @@ const TeacherPortal = () => {
         </div>
       )}
 
-      {/* Assignment Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-gray-800">
-                {editingAssignment ? 'Edit Assignment' : 'Create New Assignment'}
-              </h3>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitAssignment} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Title *
-                </label>
-                <input
-                  type="text"
-                  value={assignmentForm.title}
-                  onChange={(e) => setAssignmentForm({...assignmentForm, title: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
-                </label>
-                <textarea
-                  value={assignmentForm.description}
-                  onChange={(e) => setAssignmentForm({...assignmentForm, description: e.target.value})}
-                  rows="4"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Class *
-                  </label>
-                  <select
-                    value={assignmentForm.classId}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, classId: e.target.value, subject: ''})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  >
-                    <option value="">Select Class</option>
-                    {[...new Set(assignmentForm.assignedSubjects?.map(item => item.class._id))].map(classId => {
-                      const classItem = assignmentForm.assignedSubjects.find(item => item.class._id === classId);
-                      return (
-                        <option key={classId} value={classId}>
-                          Class {classItem.class.level} - Section {classItem.class.section}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Subject *
-                  </label>
-                  <select
-                    value={assignmentForm.subject}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, subject: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                    disabled={!assignmentForm.classId}
-                  >
-                    <option value="">Select Subject</option>
-                    {assignmentForm.assignedSubjects
-                      ?.filter(item => item.class._id === assignmentForm.classId)
-                      .map((item, index) => (
-                        <option key={index} value={item.subject._id}>
-                          {item.subject.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Due Date *
-                  </label>
-                  <input
-                    type="date"
-                    value={assignmentForm.dueDate}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, dueDate: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Release Date (Optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={assignmentForm.scheduledReleaseDate}
-                    onChange={(e) => setAssignmentForm({...assignmentForm, scheduledReleaseDate: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Status
-                </label>
-                <select
-                  value={assignmentForm.status}
-                  onChange={(e) => setAssignmentForm({...assignmentForm, status: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="draft">Draft</option>
-                  <option value="published">Published</option>
-                </select>
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                >
-                  {editingAssignment ? 'Update Assignment' : 'Create Assignment'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 
@@ -1241,52 +1023,50 @@ const TeacherPortal = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {resources.map(resource => (
             <div key={resource._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 hover:shadow-3xl transition duration-300 teacher-card">
-              <div className="flex justify-between items-start mb-4">
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-800 mb-2">{resource.title}</h3>
-                  {resource.description && (
-                    <p className="text-gray-600 text-sm mb-2">{resource.description}</p>
-                  )}
-                  <div className="text-sm text-gray-500 space-y-1">
-                    <p><strong>Subject:</strong> {resource.subject.name}</p>
-                    <p><strong>Class:</strong> {resource.classLevel}</p>
-                    <p><strong>Type:</strong> {resource.type}</p>
-                    <p><strong>Uploaded:</strong> {new Date(resource.createdAt).toLocaleDateString()}</p>
-                  </div>
+              <div className="mb-4">
+                <h3 className="text-xl font-bold text-gray-800 mb-2">{resource.title}</h3>
+                {resource.description && (
+                  <p className="text-gray-600 text-sm mb-2">{resource.description}</p>
+                )}
+                <div className="text-sm text-gray-500 space-y-1">
+                  <p><strong>Subject:</strong> {resource.subject.name}</p>
+                  <p><strong>Class:</strong> {resource.classLevel}</p>
+                  <p><strong>Type:</strong> {resource.type}</p>
+                  <p><strong>Uploaded:</strong> {new Date(resource.createdAt).toLocaleDateString()}</p>
                 </div>
-                <div className="flex flex-col space-y-2 ml-4">
-                  {resource.type === 'link' ? (
-                    <a
-                      href={resource.linkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-800 text-sm px-3 py-1 rounded hover:bg-blue-50 transition-colors"
-                    >
-                      🔗 Open Link
-                    </a>
-                  ) : (
-                    <a
-                      href={`http://localhost:5000${resource.fileUrl}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-green-600 hover:text-green-800 text-sm px-3 py-1 rounded hover:bg-green-50 transition-colors"
-                    >
-                      📁 View File
-                    </a>
-                  )}
-                  <button
-                    onClick={() => handleEditResource(resource)}
-                    className="text-blue-500 hover:text-blue-700 text-sm px-3 py-1 rounded hover:bg-blue-50 transition-colors"
+              </div>
+              <div className="space-y-2">
+                {resource.type === 'link' ? (
+                  <a
+                    href={resource.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors inline-block text-center"
                   >
-                    ✏️ Edit
-                  </button>
-                  <button
-                    onClick={() => handleDeleteResource(resource._id)}
-                    className="text-red-500 hover:text-red-700 text-sm px-3 py-1 rounded hover:bg-red-50 transition-colors"
+                    🔗 Open Link
+                  </a>
+                ) : (
+                  <a
+                    href={`http://localhost:5000${resource.fileUrl}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors inline-block text-center"
                   >
-                    🗑️ Delete
-                  </button>
-                </div>
+                    📁 View File
+                  </a>
+                )}
+                <button
+                  onClick={() => handleEditResource(resource)}
+                  className="w-full bg-gray-600 text-white py-2 px-4 rounded-lg hover:bg-gray-700 transition-colors"
+                >
+                  ✏️ Edit
+                </button>
+                <button
+                  onClick={() => handleDeleteResource(resource._id)}
+                  className="w-full bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700 transition-colors"
+                >
+                  🗑️ Delete
+                </button>
               </div>
             </div>
           ))}
@@ -1699,23 +1479,16 @@ const TeacherPortal = () => {
               })}
             </h3>
 
-            <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-6">
               {selectedDayRoutines.map(routine => (
-                <div key={routine._id} className="flex items-center justify-between p-4 bg-white/60 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 teacher-card">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-4">
-                      <span className="font-semibold text-gray-800">
-                        Period {routine.period}
-                      </span>
-                      <span className="text-gray-600">
-                        {routine.startTime} - {routine.endTime}
-                      </span>
-                      <span className="text-blue-600 font-medium">
-                        {routine.subject?.name || 'N/A'}
-                      </span>
-                    </div>
-                    <div className="text-sm text-gray-500 mt-1">
-                      Class {routine.classLevel} • Room {routine.room}
+                <div key={routine._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+                  <div className="flex items-start space-x-4">
+                    <span className="text-2xl">📚</span>
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-800">Subject: {routine.subject?.name || 'N/A'}</p>
+                      <p className="text-gray-600">Period: {routine.period} ({routine.startTime} - {routine.endTime})</p>
+                      <p className="text-sm text-gray-500">Class: {routine.classLevel}</p>
+                      <p className="text-sm text-gray-500">Room: {routine.room}</p>
                     </div>
                   </div>
                 </div>
@@ -1910,7 +1683,7 @@ const TeacherPortal = () => {
   return (
     <div className="min-h-screen bg-gray-100 flex">
       {/* Sidebar */}
-      <div className="w-64 bg-white shadow-lg min-h-screen">
+      <div className="w-64 bg-white shadow-lg">
         {/* Profile Section */}
         <div className="p-6 border-b border-gray-200">
           <div className="text-center">
@@ -1928,95 +1701,346 @@ const TeacherPortal = () => {
 
         {/* Navigation */}
         <nav className="p-4">
-          <div className="space-y-2">
+          <div className="space-y-3">
             <button
               onClick={() => setActiveSection('dashboard')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'dashboard'
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'hover:bg-gray-100'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
               📊 Dashboard
             </button>
             <button
               onClick={() => setActiveSection('class-section')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'class-section'
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'hover:bg-gray-100'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
               📚 Class Section
             </button>
             <button
               onClick={() => setActiveSection('assignments')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'assignments'
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'hover:bg-gray-100'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
               📝 Assignments
             </button>
             <button
               onClick={() => setActiveSection('schedule')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'schedule'
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'hover:bg-gray-100'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
               📅 Schedule
             </button>
             <button
               onClick={() => setActiveSection('resources')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'resources'
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'hover:bg-gray-100'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
               📚 Resources
             </button>
             <button
               onClick={() => setActiveSection('questions')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'questions'
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'hover:bg-gray-100'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
               ❓ Student Questions
             </button>
             <button
               onClick={() => setActiveSection('settings')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition-colors menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'settings'
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'hover:bg-gray-100'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
               ⚙️ Settings
             </button>
+            <button
+              onClick={handleLogout}
+              className="menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 hover:bg-red-100 text-red-600 hover:shadow-md"
+            >
+              🚪 Logout
+            </button>
           </div>
         </nav>
-
-        {/* Logout Button */}
-        <div className="absolute bottom-0 w-64 p-4 border-t border-gray-200">
-          <button
-            onClick={handleLogout}
-            className="w-full bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition-colors"
-          >
-            🚪 Logout
-          </button>
-        </div>
       </div>
 
       {/* Main Content */}
       <div className="flex-1 p-8">
+        {/* Top Section */}
+        <div className="flex justify-between items-center mb-8">
+          <img
+            src="/src/assets/school-logo.png"
+            alt="School Logo"
+            className="max-h-8"
+          />
+          <div className="text-right">
+            <p className="text-sm text-gray-600">Today's Date</p>
+            <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
+              weekday: 'long',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric'
+            })}</p>
+          </div>
+        </div>
+
         {renderContent()}
       </div>
+
+      {/* Global Modals */}
+      {/* Assignment Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-gray-800">
+                {editingAssignment ? 'Edit Assignment' : 'Create New Assignment'}
+              </h3>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitAssignment} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Title *
+                </label>
+                <input
+                  type="text"
+                  value={assignmentForm.title}
+                  onChange={(e) => setAssignmentForm({...assignmentForm, title: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  value={assignmentForm.description}
+                  onChange={(e) => setAssignmentForm({...assignmentForm, description: e.target.value})}
+                  rows="4"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Class *
+                  </label>
+                  <select
+                    value={assignmentForm.classId}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, classId: e.target.value, subject: ''})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    <option value="">Select Class</option>
+                    {[...new Set(assignmentForm.assignedSubjects?.map(item => item.class._id))].map(classId => {
+                      const classItem = assignmentForm.assignedSubjects.find(item => item.class._id === classId);
+                      return (
+                        <option key={classId} value={classId}>
+                          Class {classItem.class.level} - Section {classItem.class.section}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Subject *
+                  </label>
+                  <select
+                    value={assignmentForm.subject}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, subject: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                    disabled={!assignmentForm.classId}
+                  >
+                    <option value="">Select Subject</option>
+                    {assignmentForm.assignedSubjects
+                      ?.filter(item => item.class._id === assignmentForm.classId)
+                      .map((item, index) => (
+                        <option key={index} value={item.subject._id}>
+                          {item.subject.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Due Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={assignmentForm.dueDate}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, dueDate: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Release Date (Optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={assignmentForm.scheduledReleaseDate}
+                    onChange={(e) => setAssignmentForm({...assignmentForm, scheduledReleaseDate: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Status
+                </label>
+                <select
+                  value={assignmentForm.status}
+                  onChange={(e) => setAssignmentForm({...assignmentForm, status: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  {editingAssignment ? 'Update Assignment' : 'Create Assignment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Submissions Modal */}
+      {showSubmissionsModal && selectedAssignment && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xl font-bold text-gray-800">
+                  Submissions for: {selectedAssignment.title}
+                </h3>
+                <button
+                  onClick={() => setShowSubmissionsModal(false)}
+                  className="text-gray-500 hover:text-gray-700 text-xl"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {selectedAssignment.submissions && selectedAssignment.submissions.length > 0 ? (
+                  selectedAssignment.submissions.map(submission => (
+                    <div key={submission._id} className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20 teacher-card">
+                      <div className="flex justify-between items-start mb-4">
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-4 mb-2">
+                            <h4 className="font-semibold text-gray-800">
+                              {submission.student?.name || 'Unknown Student'}
+                            </h4>
+                            <span className={`px-2 py-1 text-xs rounded ${
+                              submission.status === 'graded'
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-yellow-100 text-yellow-800'
+                            }`}>
+                              {submission.status === 'graded' ? 'Graded' : 'Pending Grade'}
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-600 mb-2">
+                            Submitted: {new Date(submission.submittedAt).toLocaleDateString()}
+                          </p>
+                          {submission.fileUrl && (
+                            <a
+                              href={`http://localhost:5000${submission.fileUrl}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 text-sm underline"
+                            >
+                              📁 View Submitted File
+                            </a>
+                          )}
+                        </div>
+
+                        {submission.status !== 'graded' && (
+                          <GradeSubmissionForm
+                            onGrade={(grade, feedback) => handleGradeSubmission(selectedAssignment._id, submission._id, grade, feedback)}
+                          />
+                        )}
+                      </div>
+
+                      {submission.status === 'graded' && (
+                        <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                          <div className="flex items-center space-x-2 mb-2">
+                            <span className="font-semibold text-green-800">Grade:</span>
+                            <span className="text-lg font-bold text-green-600">{submission.grade}/100</span>
+                          </div>
+                          {submission.feedback && (
+                            <div>
+                              <span className="font-semibold text-green-800">Feedback:</span>
+                              <p className="text-green-700 mt-1 inline"> {submission.feedback}</p>
+                            </div>
+                          )}
+                          <p className="text-sm text-green-600 mt-2">
+                            Graded on: {new Date(submission.gradedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    No submissions yet for this assignment.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

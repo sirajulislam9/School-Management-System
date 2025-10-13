@@ -28,6 +28,25 @@ const ParentPortal = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
 
+  // Map class levels from student format to subject format
+  const mapClassLevel = useCallback((classLevel) => {
+    const mapping = {
+      '1': 'I',
+      '2': 'II',
+      '3': 'III',
+      '4': 'IV',
+      '5': 'V',
+      '6': 'VI',
+      '7': 'VII',
+      '8': 'VIII',
+      '9': 'IX',
+      '10': 'X',
+      'SSC': 'SSC',
+      'HSC': 'HSC'
+    };
+    return mapping[classLevel] || classLevel;
+  }, []);
+
   const fetchChildData = useCallback(async (childId) => {
     try {
       const [attendanceRes, gradesRes, assignmentsRes, feesRes] = await Promise.all([
@@ -65,14 +84,14 @@ const ParentPortal = () => {
       if (response.data.length > 0) {
         setSelectedChild(response.data[0]);
         fetchChildData(response.data[0].user._id);
-        fetchRoutines(response.data[0].class);
+        fetchRoutines(mapClassLevel(response.data[0].class));
       }
     } catch (error) {
       console.error('Error fetching children:', error);
     } finally {
       setLoading(false);
     }
-  }, [fetchChildData]);
+  }, [fetchChildData, mapClassLevel]);
 
   const fetchNewsNotices = useCallback(async () => {
     try {
@@ -128,7 +147,7 @@ const ParentPortal = () => {
   const handleChildChange = (child) => {
     setSelectedChild(child);
     fetchChildData(child.user._id);
-    fetchRoutines(child.class);
+    fetchRoutines(mapClassLevel(child.class));
   };
 
   const handleLogout = () => {

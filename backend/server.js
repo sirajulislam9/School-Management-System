@@ -11,9 +11,27 @@ app.use(express.json());
 // Serve static files from uploads directory
 app.use('/uploads', express.static('uploads'));
 
-mongoose.connect(process.env.MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
-  .then(() => console.log('MongoDB connected'))
-  .catch(err => console.log(err));
+// Connect to MongoDB with better error handling
+const connectDB = async () => {
+  try {
+    const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/school-portal';
+    console.log('Attempting to connect to MongoDB...');
+
+    await mongoose.connect(mongoUri, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true,
+      serverSelectionTimeoutMS: 30000,
+      socketTimeoutMS: 45000,
+    });
+
+    console.log('✅ MongoDB connected successfully');
+  } catch (error) {
+    console.error('❌ MongoDB connection failed:', error.message);
+    console.log('⚠️  Server will continue running but database operations may fail');
+  }
+};
+
+connectDB();
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/classes', require('./routes/classes'));
@@ -29,6 +47,7 @@ app.use('/api/parents', require('./routes/parents'));
 app.use('/api/holidays', require('./routes/holidays'));
 app.use('/api/resources', require('./routes/resources'));
 app.use('/api/hero-sliders', require('./routes/hero-sliders'));
+app.use('/api/attendance', require('./routes/attendance'));
 app.use('/api/carousels', require('./routes/carousels'));
 
 app.get('/', (req, res) => res.send('API running'));

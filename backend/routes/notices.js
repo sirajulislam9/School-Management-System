@@ -4,6 +4,7 @@ const Notice = require('../models/Notice');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const mongoose = require('mongoose');
 
 const router = express.Router();
 
@@ -73,37 +74,48 @@ router.get('/', async (req, res) => {
     // If user is authenticated, filter notices based on their role
     if (userRole) {
       if (userRole === 'teacher') {
-        // Teachers see general notices + teacher-specific notices + student queries to them
+        // Teachers see general notices + teacher-specific notices + administrative notices + student queries to them
         query.$or = [
-          { targetRoles: { $in: ['teacher'] } },
-          { targetRoles: { $size: 0 } }, // Notices without specific target roles
-          { targetRoles: { $exists: false } },
+          { type: { $in: ['general', 'teacher', 'administrative'] } },
           { targetTeacher: decoded.id } // Student queries directed to this teacher
         ];
       } else if (userRole === 'student') {
-        // Students see general notices + student-specific notices
+        // Students see general notices + student-specific notices + administrative notices
         query.$or = [
-          { targetRoles: { $in: ['student'] } },
-          { targetRoles: { $size: 0 } },
-          { targetRoles: { $exists: false } }
+          { type: { $in: ['general', 'student', 'administrative'] } }
+        ];
+      } else if (userRole === 'parent') {
+        // Parents see general notices + parent-specific notices + administrative notices
+        query.$or = [
+          { type: { $in: ['general', 'parent', 'administrative'] } }
         ];
       } else if (userRole === 'admin') {
         // Admins see all notices
         query = {};
       }
     } else {
-      // Public users see only general notices (no target roles specified)
-      query.$or = [
-        { targetRoles: { $size: 0 } },
-        { targetRoles: { $exists: false } }
-      ];
+      // Public users (home page) see general, administrative, and academic notices
+      query.type = { $in: ['general', 'administrative', 'academic'] };
     }
 
     try {
-      const notices = await Notice.find(query).sort({ pinned: -1, createdAt: -1 });
+      // Check if mongoose is connected
+      if (mongoose.connection.readyState !== 1) {
+        console.log('Database not connected, returning empty array');
+        return res.json([]);
+      }
+
+      // Use Promise.race to timeout the query after 5 seconds
+      const notices = await Promise.race([
+        Notice.find(query).sort({ pinned: -1, createdAt: -1 }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Database query timeout')), 5000)
+        )
+      ]);
+
       res.json(notices);
     } catch (dbError) {
-      console.error('Database error:', dbError);
+      console.error('Database error:', dbError.message);
       // Return empty array for now to fix loading issue
       res.json([]);
     }

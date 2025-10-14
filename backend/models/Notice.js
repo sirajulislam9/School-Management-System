@@ -1,9 +1,8 @@
 const mongoose = require('mongoose');
-
 const noticeSchema = new mongoose.Schema({
   title: { type: String, required: true },
   content: String,
-  type: { type: String, enum: ['academic', 'teacher', 'student', 'general', 'assignment', 'student_query'], default: 'general' },
+  type: { type: String, enum: ['academic', 'teacher', 'student', 'general', 'administrative', 'parent', 'assignment', 'student_query'], default: 'general' },
   targetRoles: [{ type: String, enum: ['teacher', 'student', 'admin'] }],
   targetTeacher: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // For student-to-teacher notifications
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // Who created the notice

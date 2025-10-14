@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect } from 'react';
+import { useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContextValue';
 import RoleSelectionModal from './RoleSelectionModal';
@@ -26,9 +26,58 @@ const Dashboard = () => {
   const [heroSliders, setHeroSliders] = useState([]);
   const [carousels, setCarousels] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [noticeFilter, setNoticeFilter] = useState('all');
+  const [noticeFilter, setNoticeFilter] = useState('all_home');
   const [noticePage, setNoticePage] = useState(0);
   const noticesPerPage = 5;
+
+  // Constants for filter options - using Object.freeze for immutability
+  const NOTICE_FILTERS = Object.freeze({
+    ALL_HOME: 'all_home', // For home page: academic, general, admin only
+    ACADEMIC: 'academic',
+    GENERAL: 'general',
+    ADMIN: 'admin'
+  });
+
+  // Handler for notice filter changes with error handling
+  const handleNoticeFilterChange = useCallback((filter) => {
+    try {
+      if (!Object.values(NOTICE_FILTERS).includes(filter)) {
+        console.warn(`Invalid notice filter: ${filter}`);
+        return;
+      }
+      setNoticeFilter(filter);
+      setNoticePage(0); // Reset to first page when filter changes
+    } catch (error) {
+      console.error('Error changing notice filter:', error);
+    }
+  }, []);
+
+  // Memoized filtered notices for performance
+  const filteredNotices = useMemo(() => {
+    if (!notices || notices.length === 0) return [];
+    return notices.filter(notice => {
+      if (noticeFilter === NOTICE_FILTERS.ALL_HOME) {
+        // For home page, show only academic, general, and admin notices
+        return ['academic', 'general', 'admin'].includes(notice.type);
+      }
+      return notice.type === noticeFilter;
+    });
+  }, [notices, noticeFilter, NOTICE_FILTERS.ALL_HOME]);
+
+  // Memoized pagination calculations
+  const paginationData = useMemo(() => {
+    const totalPages = Math.ceil(filteredNotices.length / noticesPerPage);
+    const startIndex = noticePage * noticesPerPage;
+    const endIndex = startIndex + noticesPerPage;
+    const currentNotices = filteredNotices.slice(startIndex, endIndex);
+
+    return {
+      totalPages,
+      startIndex,
+      endIndex,
+      currentNotices
+    };
+  }, [filteredNotices, noticePage, noticesPerPage]);
 
   console.log('Dashboard render - user:', user); // Debug log
 
@@ -81,81 +130,119 @@ const Dashboard = () => {
     if (loading || user) return;
 
     const initAnimations = () => {
-      // Create a timeline for better control
-      const tl = gsap.timeline();
+      try {
+        // Detect Firefox for browser-specific handling
+        const isFirefox = navigator.userAgent.toLowerCase().indexOf('firefox') > -1;
 
-      // Hero section animation
-      tl.from('.hero-slide', {
-        opacity: 0,
-        y: 50,
-        duration: 1,
-        stagger: 0.3,
-        ease: 'power2.out'
-      });
+        // Create a timeline for better control
+        const tl = gsap.timeline();
 
-      // Bento cards animation with ScrollTrigger
-      gsap.from('.bento-card', {
-        opacity: 0,
-        y: 30,
-        duration: 0.8,
-        stagger: 0.2,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: '.bento-card',
-          start: 'top 80%',
-          toggleActions: 'play none none reverse'
+        // Hero section animation - simplified for Firefox compatibility
+        tl.from('.hero-slide', {
+          opacity: 0,
+          y: isFirefox ? 30 : 50, // Reduced movement for Firefox
+          duration: isFirefox ? 1.2 : 1, // Slightly longer duration for Firefox
+          stagger: isFirefox ? 0.2 : 0.3, // Reduced stagger for Firefox
+          ease: 'power2.out'
+        });
+
+        // Bento cards animation with ScrollTrigger - more conservative settings
+        gsap.from('.bento-card', {
+          opacity: 0,
+          y: isFirefox ? 20 : 30, // Reduced movement for Firefox
+          duration: isFirefox ? 1 : 0.8, // Longer duration for Firefox
+          stagger: isFirefox ? 0.1 : 0.2, // Reduced stagger for Firefox
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '.bento-card',
+            start: isFirefox ? 'top 75%' : 'top 80%', // Earlier trigger for Firefox
+            end: 'bottom 20%',
+            toggleActions: 'play none none reverse',
+            markers: false, // Disable markers for production
+            fastScrollEnd: true // Better performance
+          }
+        });
+
+        // News cards animation with ScrollTrigger - simplified for Firefox
+        gsap.from('.news-card', {
+          opacity: 0,
+          y: isFirefox ? 20 : 30, // Use y instead of scale for Firefox
+          duration: isFirefox ? 0.8 : 0.6, // Longer duration for Firefox
+          stagger: isFirefox ? 0.05 : 0.1, // Reduced stagger for Firefox
+          ease: 'power2.out', // Changed from back.out for Firefox compatibility
+          scrollTrigger: {
+            trigger: '.news-card',
+            start: isFirefox ? 'top 80%' : 'top 85%', // Earlier trigger for Firefox
+            end: 'bottom 20%',
+            toggleActions: 'play none none reverse',
+            markers: false,
+            fastScrollEnd: true
+          }
+        });
+
+        // Carousel animation with ScrollTrigger - simplified
+        gsap.from('.carousel-section', {
+          opacity: 0,
+          x: isFirefox ? -30 : -50, // Reduced movement for Firefox
+          duration: isFirefox ? 1.2 : 1, // Longer duration for Firefox
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '.carousel-section',
+            start: isFirefox ? 'top 75%' : 'top 80%', // Earlier trigger for Firefox
+            end: 'bottom 20%',
+            toggleActions: 'play none none reverse',
+            markers: false,
+            fastScrollEnd: true
+          }
+        });
+
+        // Teachers section animation with ScrollTrigger - simplified
+        gsap.from('.teacher-card', {
+          opacity: 0,
+          y: isFirefox ? 25 : 40, // Reduced movement for Firefox
+          duration: isFirefox ? 1 : 0.8, // Longer duration for Firefox
+          stagger: isFirefox ? 0.1 : 0.15, // Reduced stagger for Firefox
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '.teacher-card',
+            start: isFirefox ? 'top 75%' : 'top 80%', // Earlier trigger for Firefox
+            end: 'bottom 20%',
+            toggleActions: 'play none none reverse',
+            markers: false,
+            fastScrollEnd: true
+          }
+        });
+
+        // Firefox-specific additional setup
+        if (isFirefox) {
+          // Force reflow to ensure animations work properly in Firefox
+          document.body.offsetHeight;
         }
-      });
 
-      // News cards animation with ScrollTrigger
-      gsap.from('.news-card', {
-        opacity: 0,
-        scale: 0.9,
-        duration: 0.6,
-        stagger: 0.1,
-        ease: 'back.out(1.7)',
-        scrollTrigger: {
-          trigger: '.news-card',
-          start: 'top 85%',
-          toggleActions: 'play none none reverse'
-        }
-      });
-
-      // Carousel animation with ScrollTrigger
-      gsap.from('.carousel-section', {
-        opacity: 0,
-        x: -50,
-        duration: 1,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: '.carousel-section',
-          start: 'top 80%',
-          toggleActions: 'play none none reverse'
-        }
-      });
-
-      // Teachers section animation with ScrollTrigger
-      gsap.from('.teacher-card', {
-        opacity: 0,
-        y: 40,
-        duration: 0.8,
-        stagger: 0.15,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: '.teacher-card',
-          start: 'top 80%',
-          toggleActions: 'play none none reverse'
-        }
-      });
+      } catch (error) {
+        console.warn('GSAP animation initialization failed:', error);
+        // Fallback: ensure elements are visible even if animations fail
+        const animatedElements = document.querySelectorAll('.hero-slide, .bento-card, .news-card, .carousel-section, .teacher-card');
+        animatedElements.forEach(el => {
+          el.style.opacity = '1';
+          el.style.transform = 'none';
+        });
+      }
     };
 
-    // Initialize animations after DOM is ready
-    const timer = setTimeout(initAnimations, 500);
+    // Initialize animations after DOM is ready - longer delay for Firefox
+    const isFirefox = navigator.userAgent.toLowerCase().indexOf('firefox') > -1;
+    const delay = isFirefox ? 800 : 500; // Longer delay for Firefox
+    const timer = setTimeout(initAnimations, delay);
 
     return () => {
       clearTimeout(timer);
       // Kill all ScrollTrigger instances on cleanup
-      ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+      try {
+        ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+      } catch (error) {
+        console.warn('Error cleaning up ScrollTrigger:', error);
+      }
     };
   }, [loading, user]);
 
@@ -366,79 +453,68 @@ const Dashboard = () => {
             </div>
 
             {/* Filter Buttons */}
-            <div className="flex flex-wrap justify-center lg:justify-start gap-3">
+            <div className="flex flex-wrap justify-center lg:justify-start gap-3" role="group" aria-label="Notice filters">
               <button
-                onClick={() => {
-                  setNoticeFilter('all');
-                  setNoticePage(0);
-                }}
+                onClick={() => handleNoticeFilterChange(NOTICE_FILTERS.ALL_HOME)}
                 className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
-                  noticeFilter === 'all'
+                  noticeFilter === NOTICE_FILTERS.ALL_HOME
                     ? 'bg-blue-600 text-white shadow-lg'
                     : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
                 }`}
+                aria-pressed={noticeFilter === NOTICE_FILTERS.ALL_HOME}
               >
                 All Notices
               </button>
               <button
-                onClick={() => {
-                  setNoticeFilter('academic');
-                  setNoticePage(0);
-                }}
+                onClick={() => handleNoticeFilterChange(NOTICE_FILTERS.ACADEMIC)}
                 className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
-                  noticeFilter === 'academic'
+                  noticeFilter === NOTICE_FILTERS.ACADEMIC
                     ? 'bg-blue-600 text-white shadow-lg'
                     : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
                 }`}
+                aria-pressed={noticeFilter === NOTICE_FILTERS.ACADEMIC}
               >
                 Academic
               </button>
               <button
-                onClick={() => {
-                  setNoticeFilter('general');
-                  setNoticePage(0);
-                }}
+                onClick={() => handleNoticeFilterChange(NOTICE_FILTERS.GENERAL)}
                 className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
-                  noticeFilter === 'general'
+                  noticeFilter === NOTICE_FILTERS.GENERAL
                     ? 'bg-blue-600 text-white shadow-lg'
                     : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
                 }`}
+                aria-pressed={noticeFilter === NOTICE_FILTERS.GENERAL}
               >
                 General
               </button>
               <button
-                onClick={() => {
-                  setNoticeFilter('admin');
-                  setNoticePage(0);
-                }}
+                onClick={() => handleNoticeFilterChange(NOTICE_FILTERS.ADMIN)}
                 className={`px-6 py-3 rounded-2xl font-medium transition-all duration-300 ${
-                  noticeFilter === 'admin'
+                  noticeFilter === NOTICE_FILTERS.ADMIN
                     ? 'bg-blue-600 text-white shadow-lg'
                     : 'bg-white/80 backdrop-blur-sm text-gray-700 hover:bg-white shadow-md'
                 }`}
+                aria-pressed={noticeFilter === NOTICE_FILTERS.ADMIN}
               >
                 Administrative
               </button>
             </div>
 
             {/* Notices List */}
-            <div className="space-y-6">
+            <div className="space-y-6" role="list" aria-label="Notices">
               {loading ? (
                 <div className="text-center py-12">
                   <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
                   <p className="text-gray-600 font-sans">Loading notices...</p>
                 </div>
               ) : (() => {
-                const filteredNotices = notices.filter(notice => noticeFilter === 'all' || notice.type === noticeFilter);
-                const totalPages = Math.ceil(filteredNotices.length / noticesPerPage);
-                const startIndex = noticePage * noticesPerPage;
-                const endIndex = startIndex + noticesPerPage;
-                const currentNotices = filteredNotices.slice(startIndex, endIndex);
+                // Use memoized pagination data
+                const { totalPages, currentNotices } = paginationData;
 
                 return (
                   <>
                     {currentNotices.map(notice => (
-                      <div key={notice._id} className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-xl border border-white/30 hover:shadow-2xl transition-all duration-300">
+                      <div key={notice._id} className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-xl border border-white/30 hover:shadow-2xl transition-all duration-300" role="listitem">
                         <div className="flex justify-between items-start mb-4">
                           <div className="flex-1">
                             <div className="flex items-center gap-3 mb-3">
@@ -497,10 +573,11 @@ const Dashboard = () => {
                               ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                               : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg hover:shadow-xl'
                           }`}
+                          aria-label="Previous page"
                         >
                           ← Previous
                         </button>
-                        <span className="text-gray-600 font-sans">
+                        <span className="text-gray-600 font-sans" aria-live="polite">
                           Page {noticePage + 1} of {totalPages}
                         </span>
                         <button
@@ -511,6 +588,7 @@ const Dashboard = () => {
                               ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                               : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg hover:shadow-xl'
                           }`}
+                          aria-label="Next page"
                         >
                           Next →
                         </button>

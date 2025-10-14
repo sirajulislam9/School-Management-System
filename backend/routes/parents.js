@@ -450,6 +450,33 @@ router.get('/children/:studentId/fees', auth, async (req, res) => {
   }
 });
 
+// Get child's subjects
+router.get('/children/:studentId/subjects', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.includes(req.params.studentId)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const student = await Student.findOne({ user: req.params.studentId });
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const subjects = await Subject.find({
+      _id: { $in: student.subjects.map(s => s.subject) }
+    }).populate('teacher', 'name');
+
+    res.json(subjects);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Pay fee online
 router.post('/fees/:feeId/pay', auth, async (req, res) => {
   try {

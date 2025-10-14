@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 
-const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes, subjects, teachers }) => {
+const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes, subjects }) => {
   const [formData, setFormData] = useState({
     class: '',
     section: 'A',
@@ -15,6 +15,7 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
   });
 
   const [filteredSubjects, setFilteredSubjects] = useState([]);
+  const [availableTeachers, setAvailableTeachers] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -44,6 +45,30 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
       setFilteredSubjects([]);
     }
   }, [formData.class, subjects]);
+
+  // Fetch available teachers when class, section, and subject change
+  useEffect(() => {
+    const fetchAvailableTeachers = async () => {
+      const { class: selectedClass, section, subject } = formData;
+      if (selectedClass && section && subject) {
+        try {
+          const response = await axios.get(`http://localhost:5000/api/routines/available-teachers?classLevel=${selectedClass}&section=${section}&subject=${subject}`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+          });
+          setAvailableTeachers(response.data);
+        } catch (err) {
+          console.error('Error fetching available teachers:', err);
+          setAvailableTeachers([]);
+        }
+      } else {
+        setAvailableTeachers([]);
+      }
+    };
+
+    fetchAvailableTeachers();
+  }, [formData.class, formData.section, formData.subject]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -240,12 +265,22 @@ const EditRoutineModal = ({ isOpen, onClose, routine, onRoutineUpdated, classes,
                   onChange={handleInputChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
+                  disabled={!formData.class || !formData.subject}
                 >
-                  <option value="">Select Teacher</option>
-                  {teachers?.map(teacher => (
+                  <option value="">
+                    {formData.class && formData.subject ? 'Select Teacher' : 'Select class and subject first'}
+                  </option>
+                  {availableTeachers.length > 0 ? availableTeachers.map(teacher => (
                     <option key={teacher._id} value={teacher._id}>{teacher.name}</option>
-                  ))}
+                  )) : (
+                    <option value="" disabled>No teachers available for this subject</option>
+                  )}
                 </select>
+                {formData.class && formData.subject && availableTeachers.length === 0 && (
+                  <p className="text-sm text-gray-500 mt-1">
+                    No teachers are appointed for this subject. Please appoint teachers first.
+                  </p>
+                )}
               </div>
 
               <div>

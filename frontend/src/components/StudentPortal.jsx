@@ -8,6 +8,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
+import StudentAttendanceView from './StudentAttendanceView';
 const StudentPortal = () => {
   const { user, logout, profileImage } = useContext(AuthContext);
   const navigate = useNavigate();
@@ -303,6 +304,14 @@ const StudentPortal = () => {
   useEffect(() => {
     const fetchData = async () => {
       const token = localStorage.getItem('token');
+
+      // Check if user is authenticated
+      if (!user || !token) {
+        setError('Please log in to access your portal');
+        setLoading(false);
+        return;
+      }
+
       const headers = { Authorization: `Bearer ${token}` };
       try {
         const [classesRes, assignmentsRes, noticesRes, questionsRes] = await Promise.all([
@@ -328,13 +337,20 @@ const StudentPortal = () => {
         }
       } catch (err) {
         console.error(err);
-        setError('Failed to load data');
+        if (err.response?.status === 401) {
+          setError('Session expired. Please log in again.');
+          // Optionally clear token and redirect to login
+          localStorage.removeItem('token');
+          logout();
+        } else {
+          setError('Failed to load data');
+        }
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel]);
+  }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel, logout]);
 
   // GSAP animations
   useEffect(() => {
@@ -440,7 +456,7 @@ const StudentPortal = () => {
                   .filter(notice => notice.type === 'academic' || notice.type === 'student')
                   .slice(0, 3)
                   .map(notice => (
-                    <div key={notice._id} className="bg-white/60 p-4 rounded-2xl border border-white/40 backdrop-blur-sm">
+                    <div key={notice._id} className="bg-white/80 p-4 rounded-2xl border-b border-gray-200 backdrop-blur-sm">
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
                           <h4 className="font-heading font-semibold text-gray-800 mb-1">{notice.title}</h4>
@@ -575,38 +591,51 @@ const StudentPortal = () => {
                 {/* Graded */}
                 <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20">
                   <h3 className="text-xl font-heading font-bold text-green-600 mb-6">✅ Graded</h3>
-                  {selectedSubjectFilter && (() => {
-                    const subjectAssignments = myAssignments.filter(a => {
-                      const submission = getSubmissionStatus(a);
-                      return submission && submission.status === 'graded' && a.subject._id === selectedSubjectFilter._id;
-                    });
+                  {(() => {
+                    // Group assignments by subject
+                    const subjectStats = subjects.reduce((acc, subject) => {
+                      const subjectAssignments = myAssignments.filter(a => a.subject._id === subject._id);
+                      const gradedAssignments = subjectAssignments.filter(a => {
+                        const submission = getSubmissionStatus(a);
+                        return submission && submission.status === 'graded';
+                      });
 
-                    return subjectAssignments.length === 0 ? (
-                      <p className="text-gray-500 font-sans">No graded assignments</p>
+                      if (subjectAssignments.length > 0) {
+                        acc.push({
+                          subject: subject,
+                          totalAssignments: subjectAssignments.length,
+                          gradedCount: gradedAssignments.length
+                        });
+                      }
+
+                      return acc;
+                    }, []);
+
+                    return subjectStats.length === 0 ? (
+                      <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl">
+                        <div className="text-5xl mb-4">📊</div>
+                        <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">No Graded Assignments</h3>
+                        <p className="text-gray-500 font-sans text-sm max-w-xs mx-auto">
+                          Your teachers haven't graded any assignments yet.
+                        </p>
+                      </div>
                     ) : (
-                      <div className="space-y-4">
-                        {subjectAssignments.map(assignment => {
-                          const submission = getSubmissionStatus(assignment);
-                          return (
-                            <div key={assignment._id} className="bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-white/40 shadow-lg">
-                              <div className="flex justify-between items-start mb-4">
-                                <div className="flex-1">
-                                  <h4 className="font-heading font-semibold text-lg text-gray-800">{assignment.title}</h4>
-                                  <p className="text-gray-600 font-sans text-sm mb-3">{assignment.description}</p>
-                                  <div className="text-sm text-gray-500 font-sans space-y-1">
-                                    <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
-                                    <p><strong>Grade:</strong> <span className="text-green-600 font-bold text-lg">{submission.grade || 'N/A'}</span></p>
-                                    {submission.feedback && <p><strong>Feedback:</strong> {submission.feedback}</p>}
-                                    <p><strong>Teacher:</strong> <span className="text-blue-600 font-semibold">{assignment.teacher?.name || 'N/A'}</span></p>
-                                  </div>
-                                </div>
-                                <span className="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-sans shadow-md">
-                                  Completed
-                                </span>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        {subjectStats.map(({ subject, totalAssignments, gradedCount }) => (
+                          <div key={subject._id} className="bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-white/40 shadow-lg card text-center">
+                            <h4 className="font-heading font-bold text-lg text-gray-800 mb-4">{subject.name}</h4>
+                            <div className="space-y-3">
+                              <div>
+                                <div className="text-3xl font-heading font-bold text-green-600">{gradedCount}</div>
+                                <div className="text-sm text-gray-600 font-sans">Grades Obtained</div>
+                              </div>
+                              <div>
+                                <div className="text-2xl font-heading font-bold text-blue-600">{totalAssignments}</div>
+                                <div className="text-sm text-gray-600 font-sans">Total Assignments</div>
                               </div>
                             </div>
-                          );
-                        })}
+                          </div>
+                        ))}
                       </div>
                     );
                   })()}
@@ -1139,6 +1168,13 @@ const StudentPortal = () => {
             })()}
           </div>
         );
+      case 'attendance':
+        return (
+          <div className="space-y-8">
+            <h2 className="text-3xl font-heading font-bold text-gray-800">My Attendance</h2>
+            <StudentAttendanceView />
+          </div>
+        );
       case 'settings':
         return <Settings />;
       default:
@@ -1216,6 +1252,16 @@ const StudentPortal = () => {
               }`}
             >
               📚 Resources
+            </button>
+            <button
+              onClick={() => setActiveSection('attendance')}
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                activeSection === 'attendance'
+                  ? 'bg-green-100 text-green-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
+              }`}
+            >
+              📊 Attendance
             </button>
             <button
               onClick={() => setActiveSection('questions')}

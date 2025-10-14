@@ -13,6 +13,7 @@ import EditRoutineModal from './EditRoutineModal';
 import AddHolidayModal from './AddHolidayModal';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import schoolLogo from '../assets/school-logo.png';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -21,6 +22,8 @@ const AdminPortal = () => {
   const navigate = useNavigate();
 
   const [activeSection, setActiveSection] = useState('dashboard');
+  const [viewMode, setViewMode] = useState('list'); // 'list' or 'detail'
+  const [selectedItem, setSelectedItem] = useState(null);
   const [notices, setNotices] = useState([]);
   const [news, setNews] = useState([]);
   const [teachers, setTeachers] = useState([]);
@@ -143,7 +146,7 @@ const AdminPortal = () => {
     };
 
     fetchAvailableTeachers();
-  }, [routineForm.class, routineForm.section, routineForm.subject]);
+  }, [routineForm]);
 
   // Filter states
   const [newsTypeFilter, setNewsTypeFilter] = useState('');
@@ -209,61 +212,70 @@ const AdminPortal = () => {
     console.log('AdminPortal - Token exists:', !!localStorage.getItem('token'));
 
     const fetchData = async () => {
+      const token = localStorage.getItem('token');
+
+      // Check if user is authenticated
+      if (!user || !token) {
+        setError('Please log in to access admin portal');
+        setLoading(false);
+        return;
+      }
+
       try {
         const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes, parentsRes, holidaysRes, heroSlidersRes, carouselsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/notices', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/news/admin', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/teachers/admin', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/students', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/subjects', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/routines', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/classes', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/parents', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/holidays', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/hero-sliders/admin', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           }),
           axios.get('http://localhost:5000/api/carousels/admin', {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
+              'Authorization': `Bearer ${token}`
             }
           })
         ]);
@@ -280,13 +292,20 @@ const AdminPortal = () => {
         setCarousels(carouselsRes.data);
       } catch (err) {
         console.error('AdminPortal fetch error:', err);
-        setError('Failed to load data');
+        if (err.response?.status === 401) {
+          setError('Session expired. Please log in again.');
+          // Optionally clear token and redirect to login
+          localStorage.removeItem('token');
+          logout();
+        } else {
+          setError('Failed to load data');
+        }
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [user]);
+  }, [user, logout]);
 
   // GSAP animations
   useEffect(() => {
@@ -312,6 +331,16 @@ const AdminPortal = () => {
   const handleLogout = () => {
     logout();
     navigate('/');
+  };
+
+  const handleViewItem = (item, type) => {
+    setSelectedItem({ ...item, type });
+    setViewMode('detail');
+  };
+
+  const handleBackToList = () => {
+    setViewMode('list');
+    setSelectedItem(null);
   };
 
   const handleTeacherUpdated = (updatedTeacher) => {
@@ -944,6 +973,306 @@ const AdminPortal = () => {
   if (error) return <div className="text-center mt-10 text-red-500">{error}</div>;
 
   const renderContent = () => {
+    if (viewMode === 'detail' && selectedItem) {
+      return (
+        <div>
+          <div className="flex items-center mb-6">
+            <button
+              onClick={handleBackToList}
+              className="mr-4 text-blue-600 hover:text-blue-800"
+            >
+              ← Back
+            </button>
+            <h2 className="text-2xl font-bold">View {selectedItem.type}</h2>
+          </div>
+
+          <div className="bg-white p-8 rounded-lg shadow">
+            {selectedItem.type === 'notice' && (
+              <div>
+                <h3 className="text-3xl font-bold mb-4">{selectedItem.title}</h3>
+                <div className="flex flex-wrap items-center gap-2 mb-4">
+                  <span className={`px-3 py-1 rounded text-sm font-medium ${
+                    selectedItem.type === 'academic' ? 'bg-blue-100 text-blue-800' :
+                    selectedItem.type === 'teacher' ? 'bg-green-100 text-green-800' :
+                    'bg-purple-100 text-purple-800'
+                  }`}>
+                    {selectedItem.type}
+                  </span>
+                  {selectedItem.pinned && (
+                    <span className="px-3 py-1 rounded text-sm bg-red-100 text-red-800">
+                      📌 Pinned
+                    </span>
+                  )}
+                </div>
+                <div className="prose max-w-none mb-6">
+                  <p className="text-gray-700 text-lg leading-relaxed">{selectedItem.content}</p>
+                </div>
+                {selectedItem.attachments && selectedItem.attachments.length > 0 && (
+                  <div className="mb-6">
+                    <h4 className="text-lg font-semibold mb-3">Attachments:</h4>
+                    <div className="space-y-2">
+                      {selectedItem.attachments.map((attachment, index) => (
+                        <div key={index} className="flex items-center space-x-2 p-3 bg-gray-50 rounded">
+                          <span className="text-2xl">📎</span>
+                          <div>
+                            <p className="font-medium">{attachment.filename}</p>
+                            <p className="text-sm text-gray-500">{attachment.size} bytes</p>
+                          </div>
+                          <a
+                            href={`http://localhost:5000/api/notices/download/${attachment.filename}`}
+                            className="ml-auto px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                          >
+                            Download
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="text-sm text-gray-500 border-t pt-4">
+                  <p>Created: {new Date(selectedItem.createdAt || Date.now()).toLocaleDateString()}</p>
+                  {selectedItem.updatedAt && selectedItem.updatedAt !== selectedItem.createdAt && (
+                    <p>Last updated: {new Date(selectedItem.updatedAt).toLocaleDateString()}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {selectedItem.type === 'news' && (
+              <div>
+                <h3 className="text-3xl font-bold mb-4">{selectedItem.title}</h3>
+                <div className="flex flex-wrap items-center gap-2 mb-4">
+                  <span className={`px-3 py-1 rounded text-sm font-medium ${
+                    selectedItem.type === 'academic' ? 'bg-blue-100 text-blue-800' :
+                    selectedItem.type === 'event' ? 'bg-green-100 text-green-800' :
+                    'bg-gray-100 text-gray-800'
+                  }`}>
+                    {selectedItem.type}
+                  </span>
+                  {selectedItem.layout && (
+                    <span className="px-3 py-1 rounded text-sm bg-purple-100 text-purple-800">
+                      {selectedItem.layout}
+                    </span>
+                  )}
+                  {selectedItem.published ? (
+                    <span className="px-3 py-1 rounded text-sm bg-green-100 text-green-800">
+                      Published
+                    </span>
+                  ) : (
+                    <span className="px-3 py-1 rounded text-sm bg-yellow-100 text-yellow-800">
+                      Draft
+                    </span>
+                  )}
+                </div>
+                {selectedItem.featuredImage && (
+                  <img
+                    src={`http://localhost:5000/api/news/image/${selectedItem.featuredImage.filename}`}
+                    alt={selectedItem.title}
+                    className="w-full max-w-2xl h-64 object-cover rounded-lg mb-6"
+                  />
+                )}
+                <div className="prose max-w-none mb-6">
+                  <div dangerouslySetInnerHTML={{ __html: selectedItem.richContent || selectedItem.content }} />
+                </div>
+                {selectedItem.tags && selectedItem.tags.length > 0 && (
+                  <div className="mb-6">
+                    <h4 className="text-lg font-semibold mb-3">Tags:</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedItem.tags.map(tag => (
+                        <span key={tag} className="px-3 py-1 rounded-full text-sm bg-yellow-100 text-yellow-800">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="text-sm text-gray-500 border-t pt-4">
+                  <p>Created: {new Date(selectedItem.createdAt || Date.now()).toLocaleDateString()}</p>
+                  {selectedItem.updatedAt && selectedItem.updatedAt !== selectedItem.createdAt && (
+                    <p>Last updated: {new Date(selectedItem.updatedAt).toLocaleDateString()}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {selectedItem.type === 'parent' && (
+              <div>
+                <div className="flex items-start space-x-6 mb-6">
+                  <div className="w-32 h-32 bg-gradient-to-br from-green-100 to-green-200 rounded-lg flex items-center justify-center">
+                    <span className="text-6xl text-green-400">👨‍👩‍👧‍👦</span>
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="text-3xl font-bold mb-2">{selectedItem.name}</h3>
+                    <div className="bg-blue-100 text-blue-800 text-sm px-3 py-1 rounded inline-block mb-4">
+                      {selectedItem.parentId || `PA-${selectedItem._id?.slice(-4).toUpperCase()}`}
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <p className="font-semibold">Relationship:</p>
+                        <p>{selectedItem.relationship}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Occupation:</p>
+                        <p>{selectedItem.occupation}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Email:</p>
+                        <p>{selectedItem.email}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Phone:</p>
+                        <p>{selectedItem.phone}</p>
+                      </div>
+                      <div className="col-span-2">
+                        <p className="font-semibold">Address:</p>
+                        <p>{selectedItem.address}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                {selectedItem.children && selectedItem.children.length > 0 && (
+                  <div className="mb-6">
+                    <h4 className="text-xl font-semibold mb-4">Children ({selectedItem.children.length})</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {selectedItem.children.map((child, index) => (
+                        <div key={index} className="bg-gray-50 p-4 rounded-lg">
+                          <h5 className="font-semibold">{child.name}</h5>
+                          <p className="text-sm text-gray-600">Class {child.class} - Section {child.section}</p>
+                          <p className="text-sm text-gray-600">Roll: {child.rollNumber}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="text-sm text-gray-500 border-t pt-4">
+                  <p>Joined: {new Date(selectedItem.createdAt || Date.now()).toLocaleDateString()}</p>
+                </div>
+              </div>
+            )}
+
+            {selectedItem.type === 'student' && (
+              <div>
+                <div className="flex items-start space-x-6 mb-6">
+                  {selectedItem.profilePhoto ? (
+                    <img
+                      src={`http://localhost:5000/api/students/photo/${selectedItem.profilePhoto.filename}`}
+                      alt={selectedItem.name}
+                      className="w-32 h-32 object-cover rounded-lg"
+                    />
+                  ) : (
+                    <div className="w-32 h-32 bg-gradient-to-br from-green-100 to-green-200 rounded-lg flex items-center justify-center">
+                      <span className="text-6xl text-green-400">👨‍🎓</span>
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <h3 className="text-3xl font-bold mb-2">{selectedItem.name}</h3>
+                    <div className="bg-blue-100 text-blue-800 text-sm px-3 py-1 rounded inline-block mb-4">
+                      {selectedItem.studentId}
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <p className="font-semibold">Class:</p>
+                        <p>Class {selectedItem.class} - Section {selectedItem.section}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Roll Number:</p>
+                        <p>{selectedItem.rollNumber}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Email:</p>
+                        <p>{selectedItem.email}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Contact:</p>
+                        <p>{selectedItem.contactNumber}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Date of Birth:</p>
+                        <p>{new Date(selectedItem.dateOfBirth).toLocaleDateString()}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Gender:</p>
+                        <p>{selectedItem.gender}</p>
+                      </div>
+                      <div className="col-span-2">
+                        <p className="font-semibold">Address:</p>
+                        <p>{selectedItem.address}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-sm text-gray-500 border-t pt-4">
+                  <p>Joined: {new Date(selectedItem.createdAt || Date.now()).toLocaleDateString()}</p>
+                </div>
+              </div>
+            )}
+
+            {selectedItem.type === 'teacher' && (
+              <div>
+                <div className="flex items-start space-x-6 mb-6">
+                  {selectedItem.profilePhoto ? (
+                    <img
+                      src={`http://localhost:5000/api/teachers/photo/${selectedItem.profilePhoto.filename}`}
+                      alt={selectedItem.name}
+                      className="w-32 h-32 object-cover rounded-lg"
+                    />
+                  ) : (
+                    <div className="w-32 h-32 bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg flex items-center justify-center">
+                      <span className="text-6xl text-blue-400">👨‍🏫</span>
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <h3 className="text-3xl font-bold mb-2">{selectedItem.name}</h3>
+                    <div className="bg-blue-100 text-blue-800 text-sm px-3 py-1 rounded inline-block mb-2">
+                      {selectedItem.teacherId || `TE-${selectedItem._id?.slice(-4).toUpperCase()}`}
+                    </div>
+                    {selectedItem.rank && (
+                      <div className="bg-purple-100 text-purple-800 text-sm px-3 py-1 rounded inline-block mb-4">
+                        {selectedItem.rank}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+                      <div>
+                        <p className="font-semibold">Qualification:</p>
+                        <p>{selectedItem.educationQualification}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Experience:</p>
+                        <p>{selectedItem.experience} years</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Contact:</p>
+                        <p>{selectedItem.contactNumber}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Research Subject:</p>
+                        <p>{selectedItem.researchSubject}</p>
+                      </div>
+                    </div>
+                    {selectedItem.subjects && selectedItem.subjects.length > 0 && (
+                      <div>
+                        <p className="font-semibold mb-2">Subjects:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedItem.subjects.map(subject => (
+                            <span key={subject} className="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                              {subject}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="text-sm text-gray-500 border-t pt-4">
+                  <p>Joined: {new Date(selectedItem.createdAt || Date.now()).toLocaleDateString()}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     switch (activeSection) {
       case 'dashboard': {
         // Calculate breakdowns
@@ -1076,8 +1405,11 @@ const AdminPortal = () => {
                     className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">All Types</option>
+                    <option value="general">General</option>
+                    <option value="administrative">Administrative</option>
                     <option value="academic">Academic</option>
                     <option value="teacher">Teacher</option>
+                    <option value="parent">Parent</option>
                     <option value="student">Student</option>
                   </select>
                 </div>
@@ -1099,8 +1431,11 @@ const AdminPortal = () => {
                       <p className="text-gray-600 text-sm mb-3 line-clamp-3">{notice.content}</p>
                       <div className="flex flex-wrap items-center gap-2 mb-3">
                         <span className={`px-2 py-1 rounded text-xs font-medium ${
+                          notice.type === 'general' ? 'bg-gray-100 text-gray-800' :
+                          notice.type === 'administrative' ? 'bg-red-100 text-red-800' :
                           notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
                           notice.type === 'teacher' ? 'bg-green-100 text-green-800' :
+                          notice.type === 'parent' ? 'bg-yellow-100 text-yellow-800' :
                           'bg-purple-100 text-purple-800'
                         }`}>
                           {notice.type}
@@ -1124,6 +1459,13 @@ const AdminPortal = () => {
                         {new Date(notice.createdAt || Date.now()).toLocaleDateString()}
                       </div>
                       <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleViewItem(notice, 'notice')}
+                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          title="View Notice"
+                        >
+                          👁️ View
+                        </button>
                         <button
                           onClick={() => handleEditNotice(notice)}
                           className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
@@ -1208,8 +1550,11 @@ const AdminPortal = () => {
                     onChange={(e) => setNoticeForm({...noticeForm, type: e.target.value})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
+                    <option value="general">General</option>
+                    <option value="administrative">Administrative</option>
                     <option value="academic">Academic</option>
                     <option value="teacher">Teacher</option>
+                    <option value="parent">Parent</option>
                     <option value="student">Student</option>
                   </select>
                 </div>
@@ -1351,8 +1696,11 @@ const AdminPortal = () => {
                     onChange={(e) => setNoticeForm({...noticeForm, type: e.target.value})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
+                    <option value="general">General</option>
+                    <option value="administrative">Administrative</option>
                     <option value="academic">Academic</option>
                     <option value="teacher">Teacher</option>
+                    <option value="parent">Parent</option>
                     <option value="student">Student</option>
                   </select>
                 </div>
@@ -1587,6 +1935,13 @@ const AdminPortal = () => {
                         {new Date(item.createdAt || Date.now()).toLocaleDateString()}
                       </div>
                       <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleViewItem(item, 'news')}
+                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          title="View News"
+                        >
+                          👁️ View
+                        </button>
                         <button
                           onClick={() => handleEditNews(item)}
                           className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
@@ -2046,6 +2401,10 @@ const AdminPortal = () => {
                       {teacher.rank && (
                         <p className="text-purple-600 font-medium text-sm mb-2">({teacher.rank})</p>
                       )}
+                      <div className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded inline-block mb-2">
+                        {teacher.teacherId || `TE-${teacher._id?.slice(-4).toUpperCase()}`}
+                      </div>
+                      
                       <p className="text-blue-600 text-sm mb-2">{teacher.educationQualification}</p>
                       <p className="text-gray-600 text-sm mb-3">{teacher.researchSubject}</p>
 
@@ -2061,6 +2420,13 @@ const AdminPortal = () => {
                         Joined: {new Date(teacher.createdAt || Date.now()).toLocaleDateString()}
                       </div>
                       <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleViewItem(teacher, 'teacher')}
+                          className="px-2 py-1 bg-purple-500 text-white text-xs rounded hover:bg-purple-600 transition duration-200"
+                          title="View Teacher"
+                        >
+                          👁️ View
+                        </button>
                         <button
                           onClick={() => {
                             setSelectedTeacher(teacher);
@@ -2158,6 +2524,13 @@ const AdminPortal = () => {
                         Joined: {new Date(parent.createdAt || Date.now()).toLocaleDateString()}
                       </div>
                       <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleViewItem(parent, 'parent')}
+                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          title="View Parent"
+                        >
+                          👁️ View
+                        </button>
                         <button
                           onClick={() => {
                             setSelectedParent(parent);
@@ -2302,6 +2675,13 @@ const AdminPortal = () => {
                         Joined: {new Date(student.createdAt || Date.now()).toLocaleDateString()}
                       </div>
                       <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleViewItem(student, 'student')}
+                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          title="View Student"
+                        >
+                          👁️ View
+                        </button>
                         <button
                           onClick={() => {
                             setSelectedStudent(student);
@@ -3037,7 +3417,7 @@ const AdminPortal = () => {
                     {cls.subjects.map(subject => {
                       const assignment = cls.teacherAssignments?.find(ta => ta.subject._id === subject._id);
                       return (
-                        <div key={subject._id} className="border rounded p-3">
+                        <div key={subject._id} className="bg-white/80 rounded-lg shadow hover:shadow-lg transition duration-200 p-3">
                           <div className="flex justify-between items-center mb-2">
                             <span className="font-medium">{subject.name}</span>
                             {assignment ? (
@@ -4059,7 +4439,7 @@ const AdminPortal = () => {
           <nav className="space-y-2">
             <button
               onClick={() => setActiveSection('dashboard')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'dashboard' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4067,7 +4447,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('notices')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'notices' || activeSection === 'add-notice' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4075,7 +4455,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('news')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'news' || activeSection === 'add-news' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4083,7 +4463,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('teachers')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4091,7 +4471,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('students')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'students' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4099,7 +4479,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('parents')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'parents' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4107,7 +4487,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('subjects')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'subjects' || activeSection === 'add-subject' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4115,7 +4495,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('appoint-teachers')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'appoint-teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4123,7 +4503,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('routines')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'routines' || activeSection === 'add-routine' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4131,7 +4511,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('hero-sliders')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'hero-sliders' || activeSection === 'add-hero-slider' || activeSection === 'edit-hero-slider' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4139,7 +4519,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('carousels')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'carousels' || activeSection === 'add-carousel' || activeSection === 'edit-carousel' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4147,7 +4527,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={() => setActiveSection('holidays')}
-              className={`w-full text-left px-4 py-3 rounded-lg transition duration-200 admin-menu-item ${
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'holidays' || activeSection === 'add-holiday' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
               }`}
             >
@@ -4155,7 +4535,7 @@ const AdminPortal = () => {
             </button>
             <button
               onClick={handleLogout}
-              className="w-full text-left px-4 py-3 rounded-lg transition duration-200 hover:bg-red-100 text-red-600 admin-menu-item"
+              className="menu-item w-full text-left px-4 py-3 bg-gray-100 text-red-700 hover:bg-red-100 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg"
             >
               🚪 Logout
             </button>
@@ -4166,18 +4546,16 @@ const AdminPortal = () => {
       {/* Right Column - 75% */}
       <div className="w-3/4">
         {/* Top Section */}
-        <div className="bg-white shadow-sm p-6 border-b border-gray-200">
-          <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-bold text-gray-800">Admin Portal</h1>
-            <div className="text-right">
-              <p className="text-sm text-gray-600">Today's Date</p>
-              <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}</p>
-            </div>
+        <div className="p-6 flex justify-between items-center">
+          <img src={schoolLogo} alt="School Logo" className="h-10" />
+          <div className="text-right">
+            <p className="text-sm text-gray-600">Today's Date</p>
+            <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
+              weekday: 'long',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric'
+            })}</p>
           </div>
         </div>
 
@@ -4261,7 +4639,6 @@ const AdminPortal = () => {
         onRoutineUpdated={handleRoutineUpdated}
         classes={classes}
         subjects={subjects}
-        teachers={teachers}
       />
 
       {/* Add Holiday Modal */}

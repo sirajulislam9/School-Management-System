@@ -8,6 +8,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
+import AttendanceManagement from './AttendanceManagement';
 const TeacherPortal = () => {
   const { user, logout, profileImage } = useContext(AuthContext);
   const navigate = useNavigate();
@@ -1611,6 +1612,13 @@ const TeacherPortal = () => {
         return renderSchedule();
       case 'resources':
         return renderResources();
+      case 'attendance':
+        return (
+          <div className="space-y-8">
+            <h2 className="text-3xl font-heading font-bold text-gray-800">Attendance Management</h2>
+            <AttendanceManagement />
+          </div>
+        );
       case 'questions':
         return (
           <div className="space-y-8">
@@ -1700,6 +1708,7 @@ const TeacherPortal = () => {
         </div>
 
         {/* Navigation */}
+             
         <nav className="p-4">
           <div className="space-y-3">
             <button
@@ -1722,6 +1731,16 @@ const TeacherPortal = () => {
             >
               📚 Class Section
             </button>
+            <button
+               onClick={() => setActiveSection('attendance')}
+               className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                 activeSection === 'attendance'
+                   ? 'bg-blue-100 text-blue-700 shadow-lg'
+                   : 'hover:bg-gray-100 hover:shadow-md'
+               }`}
+             >
+               📊 Attendance
+             </button>
             <button
               onClick={() => setActiveSection('assignments')}
               className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${

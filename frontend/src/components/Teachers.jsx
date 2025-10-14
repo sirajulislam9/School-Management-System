@@ -1,14 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 const Teachers = () => {
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  useEffect(() => {
-    fetchTeachers();
-  }, []);
 
   // Sort teachers by rank priority
   const sortTeachersByRank = (teachers) => {
@@ -27,7 +23,7 @@ const Teachers = () => {
     });
   };
 
-  const fetchTeachers = async () => {
+  const fetchTeachers = useCallback(async () => {
     try {
       const response = await axios.get('http://localhost:5000/api/teachers');
       setTeachers(sortTeachersByRank(response.data));
@@ -36,7 +32,11 @@ const Teachers = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchTeachers();
+  }, [fetchTeachers]);
 
 
   if (loading) return <div className="text-center mt-10">Loading teachers...</div>;

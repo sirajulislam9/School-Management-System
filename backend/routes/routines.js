@@ -173,7 +173,10 @@ router.get('/standard-schedule', auth, async (req, res) => {
 
 // POST /routines/check-conflicts - Check for scheduling conflicts
 router.post('/check-conflicts', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  // Allow teachers and admins to check conflicts
+  if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'teacher')) {
+    return res.status(403).json({ error: 'Not authorized' });
+  }
 
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, excludeId } = req.body;
 
@@ -222,7 +225,7 @@ router.post('/check-conflicts', auth, async (req, res) => {
 
 // POST /routines - Create a new routine
 router.post('/', auth, async (req, res) => {
-  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room } = req.body;
 
   console.log('[DEBUG] Creating routine with request body:', req.body);
@@ -235,7 +238,7 @@ router.post('/', auth, async (req, res) => {
     }
 
     // Validate class enum
-    const validClasses = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'];
+    const validClasses = ['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'];
     if (!validClasses.includes(classValue)) {
       console.log('[ERROR] Invalid class value:', classValue);
       return res.status(400).json({ error: `Invalid class value: ${classValue}` });
@@ -302,7 +305,7 @@ router.post('/', auth, async (req, res) => {
 
 // PUT /routines/:id - Update a routine
 router.put('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, isActive } = req.body;
 
   try {
@@ -364,7 +367,7 @@ router.put('/:id', auth, async (req, res) => {
 
 // DELETE /routines/:id - Delete a routine
 router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   try {
     const routine = await Routine.findById(req.params.id);
     if (!routine) return res.status(404).json({ error: 'Routine not found' });

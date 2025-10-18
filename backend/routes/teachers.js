@@ -130,8 +130,14 @@ router.post('/', auth, requireRole('Super Admin', 'Admin'), upload.single('profi
     // Handle teacher ID
     const teacherId = req.body.teacherId || await generateUniqueTeacherId();
 
-    // Handle file upload
-    const profilePhotoPath = req.file ? `/uploads/profile-photos/${req.file.filename}` : null;
+    // Handle file upload - store as object for consistency
+    const profilePhoto = req.file ? {
+      filename: req.file.filename,
+      originalName: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size,
+      path: req.file.path
+    } : null;
 
     // Parse JSON strings for links
     const parsedResearchLinks = researchProfileLinks ? JSON.parse(researchProfileLinks) : [];
@@ -151,7 +157,7 @@ router.post('/', auth, requireRole('Super Admin', 'Admin'), upload.single('profi
       experience,
       rank,
       isActive: true,
-      profilePhoto: profilePhotoPath,
+      profilePhoto: profilePhoto,
       socialLinks: parsedSocialLinks,
     });
 
@@ -240,22 +246,30 @@ router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto
       }
     }
 
-    // Parse subjects
-    if (subjects) {
+    // Parse subjects - make it optional and handle empty values gracefully
+    if (subjects && subjects.trim()) {
       try {
         let subjectNames = [];
         if (typeof subjects === 'string') {
-          // Try to parse as JSON first
-          try {
-            const parsed = JSON.parse(subjects);
-            if (Array.isArray(parsed)) {
-              subjectNames = parsed;
-            } else {
-              subjectNames = [parsed];
+          // Handle string that might look like "[ 'Subject1', 'Subject2' ]"
+          const trimmed = subjects.trim();
+          if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+            // Try to parse as JSON array string
+            try {
+              const parsed = JSON.parse(trimmed);
+              if (Array.isArray(parsed)) {
+                subjectNames = parsed;
+              }
+            } catch (jsonError) {
+              // If JSON parsing fails, extract subjects from string representation
+              const matches = trimmed.match(/'([^']+)'/g);
+              if (matches) {
+                subjectNames = matches.map(match => match.slice(1, -1));
+              }
             }
-          } catch (jsonError) {
-            // If JSON parsing fails, treat as comma-separated string
-            subjectNames = subjects.split(',').map(s => s.trim()).filter(s => s);
+          } else {
+            // Treat as comma-separated string
+            subjectNames = trimmed.split(',').map(s => s.trim()).filter(s => s);
           }
         } else if (Array.isArray(subjects)) {
           subjectNames = subjects;
@@ -269,8 +283,12 @@ router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto
           teacher.subjects = [];
         }
       } catch (e) {
+        console.error('Error parsing subjects:', e);
         teacher.subjects = [];
       }
+    } else {
+      // If no subjects provided, keep existing subjects or set to empty array
+      teacher.subjects = teacher.subjects || [];
     }
 
     // Update fields

@@ -817,7 +817,7 @@ const TeacherPortal = () => {
 
         {/* Assigned Subjects */}
         <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
-          <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">My Assigned Subjects</h3>
+          <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">Subjects (Optional - for reference only)</h3>
           {assignedSubjects.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {assignedSubjects.map((item, index) => (

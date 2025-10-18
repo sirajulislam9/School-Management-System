@@ -32,14 +32,14 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
     if (teacher) {
       setFormData({
         name: teacher.name || '',
-        email: teacher.email || '',
+        email: teacher.user?.email || teacher.email || '',
         password: '', // Password is not shown for security
         teacherId: teacher.teacherId || '',
         educationQualification: teacher.educationQualification || '',
         researchSubject: teacher.researchSubject || '',
         contactNumber: teacher.contactNumber || '',
         bio: teacher.bio || '',
-        subjects: teacher.subjects ? teacher.subjects.join(', ') : '',
+        subjects: teacher.subjects ? teacher.subjects.map(sub => sub.name || sub).join(', ') : '',
         experience: teacher.experience || '',
         rank: teacher.rank || '',
         researchProfileLinks: teacher.researchProfileLinks || [{ title: '', url: '' }],
@@ -381,23 +381,6 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
               </div>
             </div>
 
-            {/* Subjects */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Subjects (Optional - for reference only)
-              </label>
-              <input
-                type="text"
-                name="subjects"
-                value={formData.subjects}
-                onChange={handleInputChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="e.g., Mathematics, Physics, Chemistry"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                Teachers are assigned to classes by their Teacher ID, not by subjects
-              </p>
-            </div>
 
             {/* Bio */}
             <div>

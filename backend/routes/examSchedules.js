@@ -125,8 +125,8 @@ router.post('/', auth, async (req, res) => {
     const roleName = proctorExists.role?.name || proctorExists.role;
     console.log('[DEBUG] POST /exam-schedules - Proctor role name:', roleName);
 
-    if (roleName !== 'teacher') {
-      console.log('[DEBUG] POST /exam-schedules - Proctor role check failed:', { actualRole: roleName, expectedRole: 'teacher' });
+    if (roleName !== 'Teacher') {
+      console.log('[DEBUG] POST /exam-schedules - Proctor role check failed:', { actualRole: roleName, expectedRole: 'Teacher' });
       return res.status(400).json({ error: 'Invalid proctor - must be a teacher' });
     }
 
@@ -209,8 +209,14 @@ router.put('/:id', auth, async (req, res) => {
     }
 
     if (proctor) {
-      const proctorExists = await User.findById(proctor);
-      if (!proctorExists || proctorExists.role !== 'teacher') {
+      const proctorExists = await User.findById(proctor).populate('role');
+      if (!proctorExists) {
+        return res.status(400).json({ error: 'Invalid proctor - user not found' });
+      }
+
+      // Check if the user has role 'teacher' (check role name from populated Role document)
+      const roleName = proctorExists.role?.name || proctorExists.role;
+      if (roleName !== 'Teacher') {
         return res.status(400).json({ error: 'Invalid proctor - must be a teacher' });
       }
     }
@@ -354,5 +360,17 @@ async function checkConflicts(classId, proctorId, date, startTime, endTime, room
 
   return conflicts;
 }
+
+// Check conflicts endpoint
+router.post('/check-conflicts', auth, async (req, res) => {
+  const { date, startTime, endTime, room, proctor, class: classId, excludeId } = req.body;
+
+  try {
+    const conflicts = await checkConflicts(classId, proctor, date, startTime, endTime, room, excludeId);
+    res.json({ conflicts });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 module.exports = router;

@@ -33,27 +33,7 @@ router.get('/', auth, async (req, res) => {
         const Student = require('../models/Student');
         const student = await Student.findOne({ user: req.user.id });
         if (student) {
-          // Map numeric class level to Roman numerals
-          const mapClassLevel = (classLevel) => {
-            const mapping = {
-              '1': 'I',
-              '2': 'II',
-              '3': 'III',
-              '4': 'IV',
-              '5': 'V',
-              '6': 'VI',
-              '7': 'VII',
-              '8': 'VIII',
-              '9': 'IX',
-              '10': 'X',
-              'SSC': 'SSC',
-              'HSC': 'HSC'
-            };
-            return mapping[classLevel] || classLevel;
-          };
-
-          const mappedLevel = mapClassLevel(student.class);
-          classes = await Class.find({ level: mappedLevel })
+          classes = await Class.find({ level: student.class })
             .populate('teachers', 'name')
             .populate('subjects', 'name type papers')
             .populate('teacherAssignments.teacher', 'name')

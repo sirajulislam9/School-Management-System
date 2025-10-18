@@ -25,6 +25,7 @@ const Dashboard = () => {
   const [teachers, setTeachers] = useState([]);
   const [heroSliders, setHeroSliders] = useState([]);
   const [carousels, setCarousels] = useState([]);
+  const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [noticeFilter, setNoticeFilter] = useState('all_home');
   const [noticePage, setNoticePage] = useState(0);
@@ -98,22 +99,24 @@ const Dashboard = () => {
     });
   };
 
-  // Fetch notices, news, teachers, hero sliders, and carousels for all users (public content)
+  // Fetch notices, news, teachers, hero sliders, carousels, and events for all users (public content)
   useEffect(() => {
     const fetchContent = async () => {
       try {
-        const [noticesRes, newsRes, teachersRes, heroSlidersRes, carouselsRes] = await Promise.all([
+        const [noticesRes, newsRes, teachersRes, heroSlidersRes, carouselsRes, eventsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/notices'),
           axios.get('http://localhost:5000/api/news'),
           axios.get('http://localhost:5000/api/teachers'),
           axios.get('http://localhost:5000/api/hero-sliders'),
-          axios.get('http://localhost:5000/api/carousels')
+          axios.get('http://localhost:5000/api/carousels'),
+          axios.get('http://localhost:5000/api/events/public')
         ]);
         setNotices(noticesRes.data);
         setNews(newsRes.data.filter(item => item.published));
         setTeachers(sortTeachersByRank(teachersRes.data));
         setHeroSliders(heroSlidersRes.data);
         setCarousels(carouselsRes.data);
+        setEvents(eventsRes.data.filter(event => event.isActive));
       } catch (error) {
         console.error('Failed to fetch content:', error);
       } finally {
@@ -213,6 +216,41 @@ const Dashboard = () => {
           }
         });
 
+        // About section animation with ScrollTrigger - new
+        gsap.from('.about-card', {
+          opacity: 0,
+          y: isFirefox ? 20 : 30, // Reduced movement for Firefox
+          duration: isFirefox ? 1 : 0.8, // Longer duration for Firefox
+          stagger: isFirefox ? 0.1 : 0.2, // Reduced stagger for Firefox
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '.about-card',
+            start: isFirefox ? 'top 75%' : 'top 80%', // Earlier trigger for Firefox
+            end: 'bottom 20%',
+            toggleActions: 'play none none reverse',
+            markers: false,
+            fastScrollEnd: true
+          }
+        });
+
+        // Events section animation with ScrollTrigger - new
+        gsap.from('.event-card', {
+          opacity: 0,
+          y: isFirefox ? 20 : 30, // Reduced movement for Firefox
+          duration: isFirefox ? 1 : 0.8, // Longer duration for Firefox
+          stagger: isFirefox ? 0.1 : 0.2, // Reduced stagger for Firefox
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '.event-card',
+            start: isFirefox ? 'top 75%' : 'top 80%', // Earlier trigger for Firefox
+            end: 'bottom 20%',
+            toggleActions: 'play none none reverse',
+            markers: false,
+            fastScrollEnd: true
+          }
+        });
+
+
         // Firefox-specific additional setup
         if (isFirefox) {
           // Force reflow to ensure animations work properly in Firefox
@@ -222,7 +260,7 @@ const Dashboard = () => {
       } catch (error) {
         console.warn('GSAP animation initialization failed:', error);
         // Fallback: ensure elements are visible even if animations fail
-        const animatedElements = document.querySelectorAll('.hero-slide, .bento-card, .news-card, .carousel-section, .teacher-card');
+        const animatedElements = document.querySelectorAll('.hero-slide, .bento-card, .news-card, .carousel-section, .teacher-card, .about-card, .event-card');
         animatedElements.forEach(el => {
           el.style.opacity = '1';
           el.style.transform = 'none';
@@ -355,7 +393,7 @@ const Dashboard = () => {
             heroSliders.map((slider) => (
               <SwiperSlide key={slider._id} className={`hero-slide ${slider.cssClass}`}>
                 <div className="relative h-full bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 flex items-center justify-center">
-                  <div className="absolute inset-0 bg-black/20"></div>
+                  <div className="absolute inset-0 bg-black/30"></div>
                   {slider.image && (
                     <img
                       src={`http://localhost:5000/api/hero-sliders/image/${slider.image}`}
@@ -391,7 +429,7 @@ const Dashboard = () => {
             // Fallback slide if no sliders
             <SwiperSlide className="hero-slide">
               <div className="relative h-full bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 flex items-center justify-center">
-                <div className="absolute inset-0 bg-black/20"></div>
+                <div className="absolute inset-0 bg-black/30"></div>
                 <div className="relative z-10 text-center text-white px-8 max-w-4xl mx-auto">
                   <h1 className="text-6xl md:text-7xl font-heading font-bold mb-6 leading-tight">
                     Welcome to PJUFM
@@ -695,6 +733,126 @@ const Dashboard = () => {
           </div>
         </div>
 
+        {/* About Section */}
+        <div className="bg-white/80 backdrop-blur-sm py-20 px-8 rounded-3xl shadow-2xl border border-white/30 mx-8">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center mb-16">
+              <h2 className="text-5xl font-heading font-bold text-gray-800 mb-6">About Our School</h2>
+              <p className="text-gray-600 font-sans text-xl max-w-3xl mx-auto leading-relaxed">
+                Dedicated to excellence in education and nurturing the leaders of tomorrow through innovative teaching and holistic development.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              <div className="about-card bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-8 rounded-3xl shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2">
+                <div className="text-6xl mb-6">🎓</div>
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Academic Excellence</h3>
+                <p className="text-gray-600 font-sans leading-relaxed">
+                  Our comprehensive curriculum and dedicated faculty ensure students achieve their highest potential through rigorous academic programs.
+                </p>
+              </div>
+
+              <div className="about-card bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-8 rounded-3xl shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2">
+                <div className="text-6xl mb-6">🤝</div>
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Community</h3>
+                <p className="text-gray-600 font-sans leading-relaxed">
+                  Strong partnerships between students, teachers, and parents foster a supportive learning environment and cultural understanding.
+                </p>
+              </div>
+
+              <div className="about-card bg-gradient-to-br from-purple-50 via-pink-50 to-rose-50 p-8 rounded-3xl shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2">
+                <div className="text-6xl mb-6">🌟</div>
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Innovation</h3>
+                <p className="text-gray-600 font-sans leading-relaxed">
+                  Modern teaching methods and technology integration prepare students for the challenges of the 21st century.
+                </p>
+              </div>
+            </div>
+
+            <div className="text-center mt-12">
+              <button
+                onClick={() => navigate('/about')}
+                className="inline-flex items-center px-10 py-5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-2xl hover:from-blue-700 hover:to-purple-700 transition-all duration-300 transform hover:scale-105 shadow-xl hover:shadow-2xl text-xl"
+              >
+                Learn More About Us
+                <span className="ml-3 text-2xl">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Upcoming Events Section */}
+        {events.length > 0 && (
+          <div className="bg-white/80 backdrop-blur-sm py-20 px-8 rounded-3xl shadow-2xl border border-white/30 mx-8">
+            <div className="max-w-6xl mx-auto">
+              <div className="text-center mb-16">
+                <h2 className="text-5xl font-heading font-bold text-gray-800 mb-6">Upcoming Events</h2>
+                <p className="text-gray-600 font-sans text-xl max-w-3xl mx-auto leading-relaxed">
+                  Join us for exciting events that bring our school community together and create lasting memories.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {events.slice(0, 6).map(event => (
+                  <div key={event._id} className="event-card bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 rounded-3xl shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 overflow-hidden transform hover:-translate-y-2">
+                    <div className="p-8">
+                      <div className="flex items-center justify-between mb-4">
+                        <span className={`px-4 py-2 rounded-full text-sm font-medium ${
+                          event.type === 'meeting' ? 'bg-blue-100 text-blue-800' :
+                          event.type === 'function' ? 'bg-green-100 text-green-800' :
+                          event.type === 'event' ? 'bg-purple-100 text-purple-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {event.type}
+                        </span>
+                        <div className="text-sm text-gray-500 font-sans">
+                          📅 {new Date(event.date).toLocaleDateString()}
+                        </div>
+                      </div>
+
+                      <h3 className="text-xl font-heading font-bold text-gray-800 mb-4 line-clamp-2">
+                        {event.title}
+                      </h3>
+
+                      <p className="text-gray-600 font-sans text-sm mb-6 line-clamp-3 leading-relaxed">
+                        {event.description.substring(0, 120)}...
+                      </p>
+
+                      <div className="flex items-center justify-between text-sm text-gray-500 font-sans">
+                        <div>
+                          🕐 {event.startTime} - {event.endTime}
+                        </div>
+                        <div>
+                          📍 {event.location}
+                        </div>
+                      </div>
+
+                      {event.capacity && (
+                        <div className="mt-4 text-sm text-gray-600 font-sans">
+                          👥 Capacity: {event.capacity}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {events.length > 6 && (
+                <div className="text-center mt-12">
+                  <button
+                    onClick={() => navigate('/events')}
+                    className="inline-flex items-center px-10 py-5 bg-gradient-to-r from-green-600 to-blue-600 text-white font-semibold rounded-2xl hover:from-green-700 hover:to-blue-700 transition-all duration-300 transform hover:scale-105 shadow-xl hover:shadow-2xl text-xl"
+                  >
+                    View All Events
+                    <span className="ml-3 text-2xl">→</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+
         {/* Event Photo Carousel Section */}
         <div className="carousel-section bg-white/80 backdrop-blur-sm p-12 rounded-3xl shadow-2xl border border-white/30">
           <div className="text-center mb-12">
@@ -753,85 +911,98 @@ const Dashboard = () => {
                 </p>
               </div>
 
-              {/* Principal and Vice Principal in 2-column grid */}
-              {(() => {
-                const leadershipTeachers = teachers.filter(teacher =>
-                  teacher.rank === 'Principal' || teacher.rank === 'Vice Principal'
-                );
+              {/* Two Column Layout: Description (1/4) and Teachers (1/3) */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+                {/* Left Column: Faculty Description (1/3 width) */}
+                <div className="lg:col-span-1">
+                  <div className="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-8 rounded-3xl shadow-xl border border-white/50 h-full">
+                    <div className="text-center mb-8">
+                      <div className="text-6xl mb-4">👨‍🏫</div>
+                      <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Our Faculty</h3>
+                    </div>
+                    <p className="text-gray-600 font-sans leading-relaxed mb-6">
+                      Our experienced and dedicated faculty members bring years of expertise and passion to education. Each teacher is committed to fostering academic excellence and personal growth in our students.
+                    </p>
+                    <p className="text-gray-600 font-sans leading-relaxed mb-6">
+                      From innovative teaching methods to personalized attention, our educators create an environment where every student can thrive and reach their full potential.
+                    </p>
+                    <div className="text-center">
+                      <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
+                        <span className="text-2xl">🎓</span>
+                      </div>
+                      <p className="text-sm text-gray-500 font-sans">Excellence in Education</p>
+                    </div>
+                  </div>
+                </div>
 
-                if (leadershipTeachers.length > 0) {
-                  return (
-                    <div className="mb-16">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 justify-items-center">
-                        {leadershipTeachers.map((teacher) => (
-                          <div key={teacher._id} className="teacher-card bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 rounded-3xl shadow-2xl hover:shadow-3xl transition-all duration-500 overflow-hidden border border-white/50 w-full max-w-lg transform hover:-translate-y-2">
-                            {/* Profile Photo */}
-                            <div className="h-72 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 flex items-center justify-center relative overflow-hidden">
-                              {teacher.profilePhoto ? (
-                                <img
-                                  src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
-                                  alt={teacher.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="text-8xl text-blue-400">👨‍🏫</div>
-                              )}
-                              <div className="absolute top-4 right-4">
-                                <span className="px-4 py-2 bg-white/90 backdrop-blur-sm text-blue-600 text-sm font-semibold rounded-full shadow-lg">
-                                  {teacher.rank}
-                                </span>
-                              </div>
-                            </div>
+                {/* Right Column: Principal and Vice Principal (2/3 width) */}
+                <div className="lg:col-span-2">
+                  {(() => {
+                    const leadershipTeachers = teachers.filter(teacher =>
+                      teacher.rank === 'Principal' || teacher.rank === 'Vice Principal'
+                    );
 
-                            {/* Teacher Info */}
-                            <div className="p-8">
-                              <h3 className="text-3xl font-heading font-bold text-gray-800 mb-3">
-                                {teacher.name}
-                              </h3>
-                              <p className="text-blue-600 font-semibold text-lg mb-4">{teacher.educationQualification}</p>
-                              <p className="text-gray-600 font-sans mb-6 leading-relaxed">{teacher.researchSubject}</p>
+                    if (leadershipTeachers.length > 0) {
+                      return (
+                        <div className="space-y-8">
+                          <div className="text-center mb-8">
+                            <h3 className="text-3xl font-heading font-bold text-gray-800 mb-4">Leadership Team</h3>
+                            <p className="text-gray-600 font-sans text-lg">Meet the visionary leaders guiding our educational journey</p>
+                          </div>
 
-                              {/* Subjects */}
-                              {teacher.subjects && teacher.subjects.length > 0 && (
-                                <div className="mb-6">
-                                  <p className="text-sm font-semibold text-gray-700 mb-3">Subjects:</p>
-                                  <div className="flex flex-wrap gap-2">
-                                    {teacher.subjects.slice(0, 3).map((subject, index) => (
-                                      <span key={index} className="bg-blue-100 text-blue-800 text-sm px-4 py-2 rounded-full font-medium">
-                                        {subject}
-                                      </span>
-                                    ))}
-                                    {teacher.subjects.length > 3 && (
-                                      <span className="text-sm text-gray-500 bg-gray-100 px-4 py-2 rounded-full">
-                                        +{teacher.subjects.length - 3} more
-                                      </span>
-                                    )}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            {leadershipTeachers.map((teacher) => (
+                              <div key={teacher._id} className="teacher-card bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 rounded-3xl shadow-2xl hover:shadow-3xl transition-all duration-500 overflow-hidden border border-white/50 transform hover:-translate-y-2">
+                                {/* Profile Photo */}
+                                <div className="h-72 bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100 flex items-center justify-center relative overflow-hidden">
+                                  {teacher.profilePhoto ? (
+                                    <img
+                                      src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
+                                      alt={teacher.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="text-8xl text-blue-400">👨‍🏫</div>
+                                  )}
+                                  <div className="absolute top-4 right-4">
+                                    <span className="px-4 py-2 bg-white/90 backdrop-blur-sm text-blue-600 text-sm font-semibold rounded-full shadow-lg">
+                                      {teacher.rank}
+                                    </span>
                                   </div>
                                 </div>
-                              )}
 
-                              {/* Contact */}
-                              <div className="flex items-center text-gray-600 font-sans">
-                                <span className="text-2xl mr-3">📞</span>
-                                <span className="text-lg">{teacher.contactNumber}</span>
+                                {/* Teacher Info */}
+                                <div className="p-8">
+                                  <h3 className="text-3xl font-heading font-bold text-gray-800 mb-3">
+                                    {teacher.name}
+                                  </h3>
+                                  <p className="text-blue-600 font-semibold text-lg mb-4">{teacher.educationQualification}</p>
+                                  <p className="text-gray-600 font-sans mb-6 leading-relaxed">{teacher.researchSubject}</p>
+
+                                  {/* Contact */}
+                                  <div className="flex items-center text-gray-600 font-sans">
+                                    <span className="text-2xl mr-3">📞</span>
+                                    <span className="text-lg"><a href={`tel:${teacher.contactNumber}`} >{teacher.contactNumber}</a></span>
+                                  </div>
+                                </div>
                               </div>
-                            </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                }
-                return null;
-              })()}
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+                </div>
+              </div>
 
               {/* Meet Our Teachers Button */}
-              <div className="text-center">
+              <div className="text-center mt-12">
                 <button
                   onClick={() => navigate('/meet-our-teachers')}
                   className="inline-flex items-center px-10 py-5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-2xl hover:from-blue-700 hover:to-purple-700 transition-all duration-300 transform hover:scale-105 shadow-xl hover:shadow-2xl text-xl"
                 >
-                  View All Teachers
+                  Meet All Our Teachers
                   <span className="ml-3 text-2xl">→</span>
                 </button>
               </div>

@@ -1465,40 +1465,6 @@ const AdminPortal = () => {
                   </div>
                 </div>
               </div>
-
-              {/* Teachers */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
-                <div className="text-6xl font-heading font-bold text-purple-600 mb-2">{teachers.length}</div>
-                <h3 className="text-xl font-heading font-semibold text-purple-800 mb-4">Total Teachers</h3>
-                <div className="text-left">
-                  <h4 className="text-sm font-medium text-purple-700 mb-2 font-sans">Teachers by Rank:</h4>
-                  <div className="space-y-1 max-h-32 overflow-y-auto">
-                    {['Principal', 'Vice Principal', 'Senior Teacher', 'Associate Teacher', 'Assistant Teacher' ].map(rank => (
-                      <div key={rank} className="flex justify-between items-center text-sm font-sans">
-                        <span className="text-purple-600">{rank}</span>
-                        <span className="font-semibold text-purple-800">{teacherBreakdown[rank] || 0}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Students */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
-                <div className="text-6xl font-heading font-bold text-orange-600 mb-2">{students.length}</div>
-                <h3 className="text-xl font-heading font-semibold text-orange-800 mb-4">Total Students</h3>
-                <div className="text-left">
-                  <h4 className="text-sm font-medium text-orange-700 mb-2 font-sans">Students by Class:</h4>
-                  <div className="space-y-1 max-h-32 overflow-y-auto">
-                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map(classLevel => (
-                      <div key={classLevel} className="flex justify-between items-center text-sm font-sans">
-                        <span className="text-orange-600">{classLevel}</span>
-                        <span className="font-semibold text-orange-800">{studentBreakdown[classLevel] || 0}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* Advanced Charts Section */}

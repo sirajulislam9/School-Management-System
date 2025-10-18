@@ -1,21 +1,10 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Calendar, dateFnsLocalizer } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay } from 'date-fns';
-import { enUS } from 'date-fns/locale';
-import 'react-big-calendar/lib/css/react-big-calendar.css';
+import FullCalendar from '@fullcalendar/react';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin from '@fullcalendar/interaction';
 
-const locales = {
-  'en-US': enUS,
-};
-
-const localizer = dateFnsLocalizer({
-  format,
-  parse,
-  startOfWeek,
-  getDay,
-  locales,
-});
 
 const ExamSchedules = () => {
   const [examSchedules, setExamSchedules] = useState([]);
@@ -105,7 +94,29 @@ const ExamSchedules = () => {
     }
 
     try {
-      // Simulate conflict checking by checking existing schedules
+      // Check conflicts via backend API
+      const response = await axios.post('http://localhost:5000/api/exam-schedules/check-conflicts', {
+        date: formData.date,
+        startTime: formData.startTime,
+        endTime: formData.endTime,
+        room: formData.room,
+        proctor: formData.proctor,
+        class: formData.class,
+        excludeId: editingSchedule?._id
+      }, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+
+      const conflicts = response.data.conflicts || [];
+
+      setRoomConflicts(conflicts.filter(c => c.type === 'room'));
+      setProctorConflicts(conflicts.filter(c => c.type === 'proctor'));
+      setClassConflicts(conflicts.filter(c => c.type === 'class'));
+
+      return conflicts.length === 0;
+    } catch (error) {
+      console.error('Error checking conflicts:', error);
+      // Fallback to frontend checking if backend fails
       const conflicts = [];
 
       // Check room conflicts
@@ -126,7 +137,7 @@ const ExamSchedules = () => {
       // Check proctor conflicts
       const proctorConflict = examSchedules.find(schedule =>
         schedule.date === formData.date &&
-        schedule.proctor._id === formData.proctor &&
+        (schedule.proctor._id || schedule.proctor) === formData.proctor &&
         schedule._id !== (editingSchedule?._id || '') &&
         ((schedule.startTime <= formData.endTime && schedule.endTime >= formData.startTime))
       );
@@ -158,9 +169,6 @@ const ExamSchedules = () => {
       setClassConflicts(conflicts.filter(c => c.type === 'class'));
 
       return conflicts.length === 0;
-    } catch (error) {
-      console.error('Error checking conflicts:', error);
-      return false;
     }
   };
 
@@ -215,7 +223,7 @@ const ExamSchedules = () => {
       startTime: schedule.startTime,
       endTime: schedule.endTime,
       room: schedule.room,
-      proctor: schedule.proctor._id,
+      proctor: schedule.proctor._id || schedule.proctor,
       examType: schedule.examType
     });
     setShowForm(true);
@@ -286,29 +294,21 @@ const ExamSchedules = () => {
     title: `${schedule.subject.name} - ${schedule.class.name}${schedule.section ? ` ${schedule.section}` : ''}`,
     start: new Date(`${schedule.date.split('T')[0]}T${schedule.startTime}`),
     end: new Date(`${schedule.date.split('T')[0]}T${schedule.endTime}`),
-    resource: schedule
+    backgroundColor: schedule.examType === 'final' ? '#EF4444' :
+                    schedule.examType === 'quiz' ? '#10B981' :
+                    schedule.examType === 'practical' ? '#F59E0B' : '#3B82F6',
+    borderColor: schedule.examType === 'final' ? '#DC2626' :
+                 schedule.examType === 'quiz' ? '#059669' :
+                 schedule.examType === 'practical' ? '#D97706' : '#2563EB',
+    textColor: '#FFFFFF',
+    extendedProps: {
+      schedule: schedule
+    }
   }));
 
-  const eventStyleGetter = (event) => {
-    let backgroundColor = '#3B82F6'; // blue for midterm
-    if (event.resource.examType === 'final') backgroundColor = '#EF4444'; // red
-    if (event.resource.examType === 'quiz') backgroundColor = '#10B981'; // green
-    if (event.resource.examType === 'practical') backgroundColor = '#F59E0B'; // yellow
 
-    return {
-      style: {
-        backgroundColor,
-        borderRadius: '4px',
-        opacity: 0.8,
-        color: 'white',
-        border: '0px',
-        display: 'block'
-      }
-    };
-  };
-
-  const handleSelectEvent = (event) => {
-    handleEdit(event.resource);
+  const handleEventClick = (clickInfo) => {
+    handleEdit(clickInfo.event.extendedProps.schedule);
   };
 
   if (loading) return <div className="text-center mt-10">Loading exam schedules...</div>;
@@ -403,18 +403,27 @@ const ExamSchedules = () => {
 
       {/* Calendar View */}
       {viewMode === 'calendar' && (
-        <div className="bg-white p-4 rounded-lg shadow">
-          <Calendar
-            localizer={localizer}
-            events={calendarEvents}
-            startAccessor="start"
-            endAccessor="end"
-            style={{ height: 600 }}
-            eventPropGetter={eventStyleGetter}
-            onSelectEvent={handleSelectEvent}
-            views={['month', 'week', 'day']}
-            defaultView="month"
-          />
+        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-8 rounded-3xl shadow-2xl border border-white/30">
+          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
+            <FullCalendar
+              plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+              initialView="dayGridMonth"
+              events={calendarEvents}
+              eventClick={handleEventClick}
+              height={700}
+              headerToolbar={{
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay'
+              }}
+              buttonText={{
+                today: 'Today',
+                month: 'Month',
+                week: 'Week',
+                day: 'Day'
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -661,7 +670,9 @@ const ExamSchedules = () => {
                   >
                     <option value="">Select Proctor</option>
                     {teachers.filter(teacher => teacher.isActive).map(teacher => (
-                      <option key={teacher._id} value={teacher._id}>{teacher.name}</option>
+                      <option key={teacher._id} value={teacher.user._id}>
+                        {teacher.name} ({teacher.rank || 'Teacher'})
+                      </option>
                     ))}
                   </select>
                   {proctorConflicts.length > 0 && (

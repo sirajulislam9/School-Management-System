@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const routineSchema = new mongoose.Schema({
-  classLevel: { type: String, enum: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'], required: true },
+  classLevel: { type: String, enum: ['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'], required: true },
   section: { type: String, required: true, default: 'A' }, // Add section field
   dayOfWeek: { type: String, enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], required: true },
   period: { type: Number, required: true, min: 1, max: 6 }, // Period number (1-6)

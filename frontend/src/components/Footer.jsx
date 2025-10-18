@@ -1,9 +1,76 @@
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
 
 const Footer = () => {
+  const [email, setEmail] = useState('');
+  const [isSubscribed, setIsSubscribed] = useState(false);
+
+  const handleSubscribe = (e) => {
+    e.preventDefault();
+    if (email) {
+      // Here you would typically send the email to your backend
+      console.log('Subscribing email:', email);
+      setIsSubscribed(true);
+      setEmail('');
+      setTimeout(() => setIsSubscribed(false), 3000);
+    }
+  };
+
   return (
-    <footer className="bg-gray-800 text-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <>
+      {/* Newsletter Section */}
+      <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 text-white py-16">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <h2 className="text-3xl md:text-4xl font-heading font-bold mb-4">
+            Stay Connected with PJUFM
+          </h2>
+          <p className="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
+            Subscribe to our newsletter for the latest updates, school events, and educational insights delivered directly to your inbox.
+          </p>
+
+          <form onSubmit={handleSubscribe} className="max-w-md mx-auto">
+            <div className="flex flex-col sm:flex-row gap-4">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email address"
+                className="flex-1 px-6 py-4 rounded-full text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white focus:ring-opacity-50 text-lg"
+                required
+              />
+              <button
+                type="submit"
+                className="px-8 py-4 bg-white text-blue-600 font-semibold rounded-full hover:bg-gray-100 transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl text-lg"
+              >
+                Subscribe
+              </button>
+            </div>
+            {isSubscribed && (
+              <p className="mt-4 text-green-300 font-medium">
+                ✅ Thank you for subscribing! We'll keep you updated.
+              </p>
+            )}
+          </form>
+
+          <div className="mt-8 flex justify-center space-x-6">
+            <div className="flex items-center text-blue-100">
+              <span className="text-2xl mr-2">📧</span>
+              <span>Weekly Updates</span>
+            </div>
+            <div className="flex items-center text-blue-100">
+              <span className="text-2xl mr-2">🎓</span>
+              <span>Educational Insights</span>
+            </div>
+            <div className="flex items-center text-blue-100">
+              <span className="text-2xl mr-2">📅</span>
+              <span>Event Notifications</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer className="bg-gray-800 text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Logo and Description */}
           <div className="flex flex-col">
@@ -77,6 +144,7 @@ const Footer = () => {
         </div>
       </div>
     </footer>
+    </>
   );
 };
 

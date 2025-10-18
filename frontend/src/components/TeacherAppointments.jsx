@@ -62,7 +62,7 @@ const TeacherAppointments = () => {
           if (teacherSchedule[teacherId][subjectId]) {
             conflictList.push({
               type: 'duplicate_subject',
-              teacher: assignment.teacher.name,
+              teacher: assignment.teacher.name || assignment.teacher.user?.name || 'Unknown Teacher',
               subject: assignment.subject.name,
               classes: [teacherSchedule[teacherId][subjectId], cls.level]
             });
@@ -140,21 +140,9 @@ const TeacherAppointments = () => {
     }
   };
 
-  const getAvailableTeachers = (subjectId) => {
-    if (!subjectId) return teachers;
-
-    const filteredTeachers = teachers.filter(teacher => {
-      if (!teacher.subjects || !Array.isArray(teacher.subjects)) {
-        return false;
-      }
-      // Handle both populated Subject objects and ObjectId strings
-      return teacher.subjects.some(sub => {
-        const subId = sub._id || sub;
-        return subId.toString() === subjectId.toString();
-      });
-    });
-
-    return filteredTeachers;
+  const getAvailableTeachers = () => {
+    // Return all teachers except Principal and Vice Principal since they don't teach subjects
+    return teachers.filter(teacher => teacher.rank !== 'Principal' && teacher.rank !== 'Vice Principal');
   };
 
   const filteredClasses = selectedClass
@@ -261,7 +249,7 @@ const TeacherAppointments = () => {
                   const assignment = cls.teacherAssignments?.find(ta =>
                     (ta.subject._id || ta.subject) === subjectId
                   );
-                  const availableTeachersForSubject = getAvailableTeachers(subjectId);
+                  const availableTeachersForSubject = getAvailableTeachers();
 
                   return (
                     <div key={subjectId} className="border rounded-lg p-3">
@@ -281,7 +269,7 @@ const TeacherAppointments = () => {
                       >
                         <option value="">Select Teacher</option>
                         {availableTeachersForSubject.map(teacher => (
-                          <option key={teacher._id} value={teacher._id}>
+                          <option key={teacher._id} value={teacher.user._id}>
                             {teacher.name} ({teacher.rank})
                           </option>
                         ))}
@@ -289,13 +277,13 @@ const TeacherAppointments = () => {
 
                       {assignment && (
                         <p className="text-sm text-gray-600 mt-1">
-                          Assigned to: {assignment.teacher?.name || 'Unknown Teacher'}
+                          Assigned to: {assignment.teacher?.name || assignment.teacher?.user?.name || 'Unknown Teacher'}
                         </p>
                       )}
 
                       {availableTeachersForSubject.length === 0 && (
                         <p className="text-xs text-orange-600 mt-1">
-                          No qualified teachers available for this subject
+                          No teachers available
                         </p>
                       )}
                     </div>

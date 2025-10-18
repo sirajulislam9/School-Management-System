@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const ClassSchedules = () => {
   const [routines, setRoutines] = useState([]);
@@ -14,6 +16,8 @@ const ClassSchedules = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [availableTeachers, setAvailableTeachers] = useState([]);
+
+
 
   // Form states
   const [routineForm, setRoutineForm] = useState({
@@ -137,8 +141,10 @@ const ClassSchedules = () => {
 
     // Update available teachers when class, subject, or section changes
     if (field === 'class' || field === 'subject' || field === 'section') {
-      if (routineForm.subject && routineForm.class) {
-        getAvailableTeachers().then(teachers => {
+      // Use updated form values for the check
+      const updatedForm = { ...routineForm, [field]: value };
+      if (updatedForm.subject && updatedForm.class) {
+        getAvailableTeachers(updatedForm).then(teachers => {
           setAvailableTeachers(teachers);
         }).catch(err => {
           console.error('Error updating available teachers:', err);
@@ -157,18 +163,18 @@ const ClassSchedules = () => {
     );
   };
 
-  const getAvailableTeachers = async () => {
-    if (!routineForm.subject || !routineForm.class) return [];
+  const getAvailableTeachers = async (formData = routineForm) => {
+    if (!formData.subject || !formData.class) return [];
 
     try {
-      console.log('[DEBUG] Getting available teachers for class:', routineForm.class, 'section:', routineForm.section, 'subject:', routineForm.subject);
+      console.log('[DEBUG] Getting available teachers for class:', formData.class, 'section:', formData.section, 'subject:', formData.subject);
 
       const token = localStorage.getItem('token');
       const response = await axios.get('http://localhost:5000/api/routines/available-teachers', {
         params: {
-          classLevel: routineForm.class,
-          section: routineForm.section,
-          subject: routineForm.subject
+          classLevel: formData.class, // Use Year format directly
+          section: formData.section,
+          subject: formData.subject
         },
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -201,6 +207,13 @@ const ClassSchedules = () => {
 
     console.log('[DEBUG] Submitting routine form:', routineForm);
 
+    // Use Year format directly since backend now accepts it
+    const submitData = {
+      ...routineForm
+    };
+
+    console.log('[DEBUG] Submit data after mapping:', submitData);
+
     // Check for conflicts before submitting
     const conflictCheck = await checkForConflicts();
     console.log('[DEBUG] Conflict check result:', conflictCheck);
@@ -219,7 +232,7 @@ const ClassSchedules = () => {
       const method = editingRoutine ? 'put' : 'post';
 
       console.log('[DEBUG] Making API call:', method.toUpperCase(), url);
-      const response = await axios[method](url, routineForm, {
+      const response = await axios[method](url, submitData, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -258,7 +271,7 @@ const ClassSchedules = () => {
 
     setEditingRoutine(routine);
     setRoutineForm({
-      class: routine.classLevel,
+      class: routine.classLevel, // Use Year format directly
       section: routine.section || 'A',
       dayOfWeek: routine.dayOfWeek,
       period: routine.period,
@@ -271,7 +284,13 @@ const ClassSchedules = () => {
 
     // Load available teachers for editing
     if (routine.subject._id && routine.classLevel) {
-      getAvailableTeachers().then(teachers => {
+      // Create form data for editing
+      const editFormData = {
+        class: routine.classLevel,
+        section: routine.section || 'A',
+        subject: routine.subject._id
+      };
+      getAvailableTeachers(editFormData).then(teachers => {
         setAvailableTeachers(teachers);
       }).catch(err => {
         console.error('Error loading available teachers for edit:', err);
@@ -297,6 +316,309 @@ const ClassSchedules = () => {
     }
   };
 
+  const exportToPDF = async () => {
+    try {
+      // Create a temporary container for PDF content
+      const pdfContainer = document.createElement('div');
+      pdfContainer.style.position = 'absolute';
+      pdfContainer.style.left = '-9999px';
+      pdfContainer.style.top = '-9999px';
+      pdfContainer.style.width = '800px';
+      pdfContainer.style.backgroundColor = 'white';
+      pdfContainer.style.padding = '20px';
+      pdfContainer.style.fontFamily = 'Arial, sans-serif';
+
+      // Add title
+      const title = document.createElement('h1');
+      title.textContent = 'Class Schedule Management';
+      title.style.textAlign = 'center';
+      title.style.marginBottom = '20px';
+      title.style.color = '#1f2937';
+      pdfContainer.appendChild(title);
+
+      // Add filters info
+      const filtersInfo = document.createElement('div');
+      filtersInfo.style.marginBottom = '20px';
+      filtersInfo.style.fontSize = '12px';
+      filtersInfo.style.color = '#6b7280';
+      filtersInfo.innerHTML = `
+        <p><strong>Class:</strong> ${selectedClass || 'All Classes'}</p>
+        <p><strong>Section:</strong> ${selectedSection || 'All Sections'}</p>
+        <p><strong>View:</strong> ${viewMode === 'weekly' ? 'Weekly' : `Daily (${selectedDay})`}</p>
+        <p><strong>Generated on:</strong> ${new Date().toLocaleString()}</p>
+      `;
+      pdfContainer.appendChild(filtersInfo);
+
+      // Generate schedule content based on view mode
+      if (viewMode === 'weekly') {
+        await generateWeeklyPDFContent(pdfContainer);
+      } else {
+        await generateDailyPDFContent(pdfContainer);
+      }
+
+      document.body.appendChild(pdfContainer);
+
+      // Generate PDF
+      const canvas = await html2canvas(pdfContainer, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff'
+      });
+
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+
+      const imgWidth = 210; // A4 width in mm
+      const pageHeight = 295; // A4 height in mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      let heightLeft = imgHeight;
+
+      let position = 0;
+
+      // Add first page
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+
+      // Add additional pages if needed
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+
+      // Save the PDF
+      const fileName = `class-schedule-${viewMode}-${new Date().toISOString().split('T')[0]}.pdf`;
+      pdf.save(fileName);
+
+      // Clean up
+      document.body.removeChild(pdfContainer);
+
+      alert('PDF exported successfully!');
+    } catch (error) {
+      console.error('Error exporting PDF:', error);
+      alert('Failed to export PDF. Please try again.');
+    }
+  };
+
+  const generateWeeklyPDFContent = async (container) => {
+    const classesToShow = selectedClass
+      ? classes.filter(cls => cls.level === selectedClass)
+      : classes.slice(0, 3);
+
+    classesToShow.forEach(cls => {
+      const classSection = document.createElement('div');
+      classSection.style.marginBottom = '30px';
+      classSection.style.pageBreakInside = 'avoid';
+
+      const classTitle = document.createElement('h2');
+      classTitle.textContent = `Class ${cls.level} - Weekly Schedule`;
+      classTitle.style.color = '#1f2937';
+      classTitle.style.marginBottom = '10px';
+      classTitle.style.borderBottom = '2px solid #e5e7eb';
+      classTitle.style.paddingBottom = '5px';
+      classSection.appendChild(classTitle);
+
+      const table = document.createElement('table');
+      table.style.width = '100%';
+      table.style.borderCollapse = 'collapse';
+      table.style.marginBottom = '20px';
+
+      // Table header
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      headerRow.style.backgroundColor = '#f9fafb';
+
+      const headers = ['Period', 'Time', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      headers.forEach(headerText => {
+        const th = document.createElement('th');
+        th.textContent = headerText;
+        th.style.border = '1px solid #d1d5db';
+        th.style.padding = '8px';
+        th.style.textAlign = 'center';
+        th.style.fontWeight = 'bold';
+        th.style.fontSize = '11px';
+        headerRow.appendChild(th);
+      });
+
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      // Table body
+      const tbody = document.createElement('tbody');
+
+      for (let period = 1; period <= 6; period++) {
+        const row = document.createElement('tr');
+
+        // Period cell
+        const periodCell = document.createElement('td');
+        periodCell.textContent = `Period ${period}`;
+        periodCell.style.border = '1px solid #d1d5db';
+        periodCell.style.padding = '6px';
+        periodCell.style.textAlign = 'center';
+        periodCell.style.fontWeight = 'bold';
+        periodCell.style.fontSize = '10px';
+        row.appendChild(periodCell);
+
+        // Time cell
+        const timeCell = document.createElement('td');
+        const periodTimes = {
+          1: '09:00-09:45', 2: '09:46-10:30', 3: '10:31-11:15',
+          4: '11:16-12:00', 5: '12:46-13:30', 6: '13:31-14:15'
+        };
+        timeCell.textContent = periodTimes[period];
+        timeCell.style.border = '1px solid #d1d5db';
+        timeCell.style.padding = '6px';
+        timeCell.style.textAlign = 'center';
+        timeCell.style.fontSize = '10px';
+        row.appendChild(timeCell);
+
+        // Day cells
+        const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        daysOfWeek.forEach(day => {
+          const dayCell = document.createElement('td');
+          dayCell.style.border = '1px solid #d1d5db';
+          dayCell.style.padding = '6px';
+          dayCell.style.fontSize = '9px';
+
+          const routine = filteredRoutines.find(r =>
+            r.classLevel === cls.level &&
+            r.section === (selectedSection || 'A') &&
+            r.dayOfWeek === day &&
+            r.period === period
+          );
+
+          if (routine) {
+            dayCell.innerHTML = `
+              <div style="font-weight: bold; color: #1f2937;">${routine.subject.name}</div>
+              <div style="color: #6b7280;">${routine.teacher.name}</div>
+              <div style="color: #9ca3af;">Room ${routine.room}</div>
+            `;
+          } else {
+            dayCell.textContent = '-';
+            dayCell.style.textAlign = 'center';
+            dayCell.style.color = '#9ca3af';
+          }
+
+          row.appendChild(dayCell);
+        });
+
+        tbody.appendChild(row);
+      }
+
+      table.appendChild(tbody);
+      classSection.appendChild(table);
+      container.appendChild(classSection);
+    });
+  };
+
+  const generateDailyPDFContent = async (container) => {
+    const classesToShow = selectedClass
+      ? classes.filter(cls => cls.level === selectedClass)
+      : classes.slice(0, 5);
+
+    const daySection = document.createElement('div');
+    daySection.style.marginBottom = '20px';
+
+    const dayTitle = document.createElement('h2');
+    dayTitle.textContent = `${selectedDay} Schedule`;
+    dayTitle.style.color = '#1f2937';
+    dayTitle.style.marginBottom = '10px';
+    dayTitle.style.borderBottom = '2px solid #e5e7eb';
+    dayTitle.style.paddingBottom = '5px';
+    daySection.appendChild(dayTitle);
+
+    const table = document.createElement('table');
+    table.style.width = '100%';
+    table.style.borderCollapse = 'collapse';
+
+    // Table header
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    headerRow.style.backgroundColor = '#f9fafb';
+
+    const headers = ['Period', 'Time', ...classesToShow.map(cls => `Class ${cls.level}`)];
+    headers.forEach(headerText => {
+      const th = document.createElement('th');
+      th.textContent = headerText;
+      th.style.border = '1px solid #d1d5db';
+      th.style.padding = '8px';
+      th.style.textAlign = 'center';
+      th.style.fontWeight = 'bold';
+      th.style.fontSize = '11px';
+      headerRow.appendChild(th);
+    });
+
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    // Table body
+    const tbody = document.createElement('tbody');
+
+    for (let period = 1; period <= 6; period++) {
+      const row = document.createElement('tr');
+
+      // Period cell
+      const periodCell = document.createElement('td');
+      periodCell.textContent = `Period ${period}`;
+      periodCell.style.border = '1px solid #d1d5db';
+      periodCell.style.padding = '6px';
+      periodCell.style.textAlign = 'center';
+      periodCell.style.fontWeight = 'bold';
+      periodCell.style.fontSize = '10px';
+      row.appendChild(periodCell);
+
+      // Time cell
+      const timeCell = document.createElement('td');
+      const periodTimes = {
+        1: '09:00-09:45', 2: '09:46-10:30', 3: '10:31-11:15',
+        4: '11:16-12:00', 5: '12:46-13:30', 6: '13:31-14:15'
+      };
+      timeCell.textContent = periodTimes[period];
+      timeCell.style.border = '1px solid #d1d5db';
+      timeCell.style.padding = '6px';
+      timeCell.style.textAlign = 'center';
+      timeCell.style.fontSize = '10px';
+      row.appendChild(timeCell);
+
+      // Class cells
+      classesToShow.forEach(cls => {
+        const classCell = document.createElement('td');
+        classCell.style.border = '1px solid #d1d5db';
+        classCell.style.padding = '6px';
+        classCell.style.fontSize = '9px';
+
+        const routine = filteredRoutines.find(r =>
+          r.classLevel === cls.level &&
+          r.section === (selectedSection || 'A') &&
+          r.dayOfWeek === selectedDay &&
+          r.period === period
+        );
+
+        if (routine) {
+          classCell.innerHTML = `
+            <div style="font-weight: bold; color: #1f2937;">${routine.subject.name}</div>
+            <div style="color: #6b7280;">${routine.teacher.name}</div>
+            <div style="color: #9ca3af;">Room ${routine.room}</div>
+          `;
+        } else {
+          classCell.textContent = '-';
+          classCell.style.textAlign = 'center';
+          classCell.style.color = '#9ca3af';
+        }
+
+        row.appendChild(classCell);
+      });
+
+      tbody.appendChild(row);
+    }
+
+    table.appendChild(tbody);
+    daySection.appendChild(table);
+    container.appendChild(daySection);
+  };
+
 
   const filteredRoutines = routines.filter(routine => {
     if (selectedClass && routine.classLevel !== selectedClass) return false;
@@ -318,6 +640,12 @@ const ClassSchedules = () => {
             className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
           >
             {viewMode === 'weekly' ? '📅 Daily View' : '📊 Weekly View'}
+          </button>
+          <button
+            onClick={exportToPDF}
+            className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
+          >
+            📄 Export PDF
           </button>
           <button
             onClick={() => setShowAddModal(true)}
@@ -538,7 +866,7 @@ const ClassSchedules = () => {
                         {routineForm.subject ? `Select Teacher (${availableTeachers.length} available)` : 'Select subject first'}
                       </option>
                       {availableTeachers.map(teacher => (
-                        <option key={teacher._id} value={teacher.user._id}>{teacher.name} ({teacher.subjects?.join(', ') || 'No subjects'})</option>
+                        <option key={teacher._id} value={teacher.user?._id || teacher._id}>{teacher.name} ({teacher.subjects?.join(', ') || 'No subjects'})</option>
                       ))}
                     </select>
                   </div>
@@ -612,6 +940,7 @@ const ClassSchedules = () => {
 const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes, onEdit, onDelete }) => {
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const periods = [1, 2, 3, 4, 5, 6];
+
 
   const getClassesToShow = () => {
     if (selectedClass) {
@@ -709,6 +1038,7 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
 // Daily Schedule View Component
 const DailyScheduleView = ({ routines, selectedDay, selectedClass, selectedSection, classes, onEdit, onDelete }) => {
   const periods = [1, 2, 3, 4, 5, 6];
+
 
   const getClassesToShow = () => {
     if (selectedClass) {

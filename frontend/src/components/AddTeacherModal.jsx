@@ -415,22 +415,6 @@ const AddTeacherModal = ({ isOpen, onClose, onTeacherAdded }) => {
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Subjects (Optional - for reference only)
-                </label>
-                <input
-                  type="text"
-                  name="subjects"
-                  value={formData.subjects}
-                  onChange={handleInputChange}
-                  placeholder="e.g., English, Mathematics, Science, History"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  Teachers will be assigned to classes by their Teacher ID, not by subjects
-                </p>
-              </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">

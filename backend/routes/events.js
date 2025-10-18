@@ -51,7 +51,7 @@ const upload = multer({
 
 // Get all events (admin view)
 router.get('/admin', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   try {
     const events = await Event.find()
@@ -115,7 +115,7 @@ router.get('/:id', async (req, res) => {
 
 // Create event
 router.post('/', auth, upload.array('attachments', 10), async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   const {
     title,
@@ -169,7 +169,7 @@ router.post('/', auth, upload.array('attachments', 10), async (req, res) => {
 
 // Update event
 router.put('/:id', auth, upload.array('attachments', 10), async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   const {
     title,
@@ -234,7 +234,7 @@ router.put('/:id', auth, upload.array('attachments', 10), async (req, res) => {
 
 // Delete event
 router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   try {
     const event = await Event.findByIdAndDelete(req.params.id);

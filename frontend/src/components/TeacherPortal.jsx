@@ -107,6 +107,7 @@ const TeacherPortal = () => {
           schedDate.setDate(today.getDate() + 1);
         }
         setScheduleDate(schedDate);
+        setSelectedDate(schedDate); // Auto-select today's date for attendance
         const scheduleDateStr = schedDate.getFullYear() + '-' + String(schedDate.getMonth() + 1).padStart(2, '0') + '-' + String(schedDate.getDate()).padStart(2, '0');
 
         // Get tomorrow's date for upcoming routines
@@ -1498,6 +1499,22 @@ const TeacherPortal = () => {
           </div>
         )}
 
+        {/* Attendance Section - Only show when a day is clicked */}
+        {selectedDayDate && !selectedHoliday && (
+          <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">
+              Mark Attendance for {selectedDayDate.toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+              })}
+            </h3>
+
+            <AttendanceManagement selectedDate={selectedDayDate} />
+          </div>
+        )}
+
         {/* Selected Holiday */}
         {selectedHoliday && (
           <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
@@ -1759,7 +1776,7 @@ const TeacherPortal = () => {
                   : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
-              📅 Schedule
+              📊 Attendance
             </button>
             <button
               onClick={() => setActiveSection('resources')}

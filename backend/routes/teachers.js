@@ -1,7 +1,9 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 const Teacher = require('../models/Teacher');
 const User = require('../models/User');
+const Subject = require('../models/Subject'); // Make sure Subject model is imported
+const Role = require('../models/Role'); // Add Role model import
 const { generateUniqueTeacherId } = require('../utils/idGenerator');
 const multer = require('multer');
 const path = require('path');
@@ -41,29 +43,29 @@ const upload = multer({
   }
 });
 
-// Get all teachers (public)
-router.get('/', async (req, res) => {
+// GET all teachers for admin view
+router.get('/admin', auth, requireRole('admin', 'super admin'), async (req, res) => {
   try {
+    // Ensure you are populating 'subjects' here
     const teachers = await Teacher.find({ isActive: true })
       .populate('user', 'name email')
-      .select('-joiningDate') // Don't show joining date on public view
-      .sort({ createdAt: -1 });
+      .populate('subjects'); // <-- THIS LINE IS CRUCIAL
+
     res.json(teachers);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Error fetching teachers for admin:', err);
+    res.status(500).json({ error: 'Server error' });
   }
 });
 
-// Get all teachers for admin (including inactive)
-router.get('/admin', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+// GET all teachers
+router.get('/', auth, async (req, res) => {
   try {
-    const teachers = await Teacher.find()
+    const teachers = await Teacher.find({ isActive: true })
       .populate('user', 'name email')
+      .select('-joiningDate')
       .sort({ createdAt: -1 });
+
     res.json(teachers);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -75,7 +77,7 @@ router.get('/:id', async (req, res) => {
   try {
     const teacher = await Teacher.findById(req.params.id)
       .populate('user', 'name email')
-      .select('-joiningDate'); // Don't show joining date on public view
+      .select('-joiningDate');
 
     if (!teacher) {
       return res.status(404).json({ error: 'Teacher not found' });
@@ -87,142 +89,82 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// Create teacher (admin only)
-router.post('/', auth, upload.single('profilePhoto'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+// Create a new teacher
+router.post('/', auth, requireRole('Super Admin', 'Admin'), upload.single('profilePhoto'), async (req, res) => {
   const {
-    name,
-    email,
-    password,
-    educationQualification,
-    researchSubject,
-    researchProfileLinks,
-    contactNumber,
-    bio,
-    subjects,
-    experience,
-    joiningDate,
-    socialLinks,
-    teacherId,
-    rank
+    name, email, password, educationQualification, researchSubject,
+    researchProfileLinks, joiningDate, contactNumber, bio, subjects,
+    experience, rank, socialLinks
   } = req.body;
 
-  console.log('Creating teacher with data:', { name, email, teacherId }); // Debug log
-
   try {
+    // Check if a user with this email already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ error: 'This email address is already in use.' });
+    }
+
+    // Find the 'Teacher' role
+    const teacherRole = await Role.findOne({ name: 'Teacher' });
+    if (!teacherRole) {
+      return res.status(400).json({ error: 'Teacher role not configured' });
+    }
+
     // Create user account first
     const hashedPassword = await require('bcryptjs').hash(password, 10);
-    console.log('Password hashed successfully'); // Debug log
-    const user = new User({
-      name,
-      email,
-      password: hashedPassword,
-      role: 'teacher'
-    });
-    await user.save();
-    console.log('User created with ID:', user._id); // Debug log
+    const newUser = new User({ name, email, password: hashedPassword, role: teacherRole._id });
+    await newUser.save();
+
+    // Get subject names from the request body
+    let subjectNames = [];
+    if (subjects && typeof subjects === 'string') {
+      subjectNames = subjects.split(',').map(s => s.trim()).filter(s => s);
+    } else if (Array.isArray(subjects)) {
+      subjectNames = subjects;
+    }
+
+    // Find the Subject documents to get their ObjectIds
+    const subjectDocs = await Subject.find({ name: { $in: subjectNames } });
+    const subjectIds = subjectDocs.map(doc => doc._id);
 
     // Handle teacher ID
-    let finalTeacherId;
-    if (teacherId) {
-      // Validate format: JUFM-{4 uppercase letters separated by hyphens}
-      const teacherIdRegex = /^JUFM-[A-Z]-[A-Z]-[A-Z]-[A-Z]$/;
-      if (!teacherIdRegex.test(teacherId)) {
-        return res.status(400).json({ error: 'Teacher ID must be in format JUFM-{4 uppercase letters} (e.g., JUFM-A-B-C-D)' });
-      }
+    const teacherId = req.body.teacherId || await generateUniqueTeacherId();
 
-      // Check uniqueness
-      const existingTeacher = await Teacher.findOne({ teacherId });
-      if (existingTeacher) {
-        return res.status(400).json({ error: 'Teacher ID already exists' });
-      }
+    // Handle file upload
+    const profilePhotoPath = req.file ? `/uploads/profile-photos/${req.file.filename}` : null;
 
-      finalTeacherId = teacherId;
-    } else {
-      // Generate unique teacher ID
-      finalTeacherId = await generateUniqueTeacherId();
-    }
+    // Parse JSON strings for links
+    const parsedResearchLinks = researchProfileLinks ? JSON.parse(researchProfileLinks) : [];
+    const parsedSocialLinks = socialLinks ? JSON.parse(socialLinks) : {};
 
-    // Handle profile photo
-    let profilePhoto = null;
-    if (req.file) {
-      profilePhoto = {
-        filename: req.file.filename,
-        originalName: req.file.originalname,
-        mimetype: req.file.mimetype,
-        size: req.file.size,
-        path: req.file.path
-      };
-    }
-
-    // Parse research profile links
-    let parsedResearchLinks = [];
-    if (researchProfileLinks) {
-      try {
-        parsedResearchLinks = JSON.parse(researchProfileLinks);
-      } catch (e) {
-        parsedResearchLinks = [];
-      }
-    }
-
-    // Parse social links
-    let parsedSocialLinks = {};
-    if (socialLinks) {
-      try {
-        parsedSocialLinks = JSON.parse(socialLinks);
-      } catch (e) {
-        parsedSocialLinks = {};
-      }
-    }
-
-    // Parse subjects
-    let parsedSubjects = [];
-    if (subjects) {
-      try {
-        parsedSubjects = JSON.parse(subjects);
-      } catch (e) {
-        parsedSubjects = subjects.split(',').map(s => s.trim());
-      }
-    }
-
-    // Create teacher profile
-    console.log('Creating teacher profile with teacherId:', finalTeacherId); // Debug log
-    const teacher = new Teacher({
-      user: user._id,
-      teacherId: finalTeacherId,
+    const newTeacher = new Teacher({
+      user: newUser._id,
+      teacherId,
       name,
       educationQualification,
       researchSubject,
       researchProfileLinks: parsedResearchLinks,
-      joiningDate: joiningDate ? new Date(joiningDate) : new Date(),
-      socialLinks: parsedSocialLinks,
+      joiningDate: joiningDate ? new Date(joiningDate) : new Date(), // Default to current date if not provided
       contactNumber,
       bio,
-      subjects: parsedSubjects,
-      experience: parseInt(experience) || 0,
+      subjects: subjectIds, // 3. Use the array of ObjectIds here
+      experience,
       rank,
-      profilePhoto
+      isActive: true,
+      profilePhoto: profilePhotoPath,
+      socialLinks: parsedSocialLinks,
     });
 
-    await teacher.save();
-    console.log('Teacher profile created with ID:', teacher._id); // Debug log
-    await teacher.populate('user', 'name email');
+    await newTeacher.save();
 
-    console.log('Teacher creation successful:', { teacherId: finalTeacherId, userId: user._id }); // Debug log
-    res.status(201).json(teacher);
-  } catch (err) {
-    res.status(400).json({ error: err.message });
+    res.status(201).json(newTeacher);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
   }
 });
 
 // Update teacher (admin only)
-router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto'), async (req, res) => {
 
   // Prevent updating password and teacherId after account creation
   const {
@@ -301,9 +243,33 @@ router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
     // Parse subjects
     if (subjects) {
       try {
-        teacher.subjects = JSON.parse(subjects);
+        let subjectNames = [];
+        if (typeof subjects === 'string') {
+          // Try to parse as JSON first
+          try {
+            const parsed = JSON.parse(subjects);
+            if (Array.isArray(parsed)) {
+              subjectNames = parsed;
+            } else {
+              subjectNames = [parsed];
+            }
+          } catch (jsonError) {
+            // If JSON parsing fails, treat as comma-separated string
+            subjectNames = subjects.split(',').map(s => s.trim()).filter(s => s);
+          }
+        } else if (Array.isArray(subjects)) {
+          subjectNames = subjects;
+        }
+
+        // Convert subject names to ObjectIds
+        if (subjectNames.length > 0) {
+          const subjectDocs = await Subject.find({ name: { $in: subjectNames } });
+          teacher.subjects = subjectDocs.map(doc => doc._id);
+        } else {
+          teacher.subjects = [];
+        }
       } catch (e) {
-        teacher.subjects = subjects.split(',').map(s => s.trim());
+        teacher.subjects = [];
       }
     }
 
@@ -327,11 +293,7 @@ router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
 });
 
 // Delete teacher (admin only)
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const teacher = await Teacher.findById(req.params.id);
     if (!teacher) {
@@ -359,11 +321,7 @@ router.delete('/:id', auth, async (req, res) => {
 });
 
 // Delete teacher by email (admin only)
-router.delete('/by-email/:email', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.delete('/by-email/:email', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     // Find user by email
     const user = await User.findOne({ email: req.params.email });

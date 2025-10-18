@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 const Resource = require('../models/Resource');
 const Class = require('../models/Class');
 

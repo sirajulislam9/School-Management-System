@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 const Parent = require('../models/Parent');
 const Student = require('../models/Student');
 const User = require('../models/User');
@@ -12,7 +12,7 @@ const Class = require('../models/Class');
 const multer = require('multer');
 const path = require('path');
 
-// Map class levels from student format to subject format
+// Map class levels from student format to class level format
 const mapClassLevel = (classLevel) => {
   const mapping = {
     '1': 'I',
@@ -61,12 +61,8 @@ const upload = multer({
 });
 
 // Get all parents (Admin only)
-router.get('/', auth, async (req, res) => {
+router.get('/', auth, requireRole('Super Admin'), async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
     const parents = await Parent.find({})
       .populate('user', 'name email')
       .populate('children', 'name email')
@@ -79,11 +75,8 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Create new parent (Admin only)
-router.post('/', auth, async (req, res) => {
+router.post('/', auth, requireRole('Super Admin'), async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Access denied' });
-    }
 
     const { name, email, password, phone, address, occupation, relationship, children } = req.body;
 
@@ -118,11 +111,19 @@ router.post('/', auth, async (req, res) => {
 
     // Create user account
     const hashedPassword = require('bcryptjs').hashSync(password, 10);
+
+    // Find the Parent role by name
+    const Role = require('../models/Role');
+    const parentRole = await Role.findOne({ name: 'Parent' });
+    if (!parentRole) {
+      return res.status(400).json({ error: 'Parent role not configured' });
+    }
+
     const user = new User({
       name,
       email,
       password: hashedPassword,
-      role: 'parent'
+      role: parentRole._id
     });
 
     await user.save();
@@ -154,11 +155,8 @@ router.post('/', auth, async (req, res) => {
 });
 
 // Update parent (Admin only)
-router.put('/:id', auth, async (req, res) => {
+router.put('/:id', auth, requireRole('Super Admin'), async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Access denied' });
-    }
 
     const { name, email, phone, address, occupation, relationship, children } = req.body;
 
@@ -218,11 +216,8 @@ router.put('/:id', auth, async (req, res) => {
 });
 
 // Delete parent (Admin only)
-router.delete('/:id', auth, async (req, res) => {
+router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Access denied' });
-    }
 
     const parent = await Parent.findById(req.params.id);
     if (!parent) {
@@ -414,7 +409,7 @@ router.get('/children/:studentId/assignments', auth, async (req, res) => {
     const assignments = await Assignment.find({
       class: classDoc._id,
       $or: [
-        { subject: { $in: student.subjects.map(s => s.subject) } },
+        { subject: { $in: student.subjects.map(s => s.subject || s) } },
         { assignedTo: req.params.studentId }
       ]
     })
@@ -468,7 +463,7 @@ router.get('/children/:studentId/subjects', auth, async (req, res) => {
     }
 
     const subjects = await Subject.find({
-      _id: { $in: student.subjects.map(s => s.subject) }
+      _id: { $in: student.subjects.map(s => s.subject || s) }
     }).populate('teacher', 'name');
 
     res.json(subjects);

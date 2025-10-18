@@ -384,7 +384,7 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
             {/* Subjects */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Subjects (comma-separated)
+                Subjects (Optional - for reference only)
               </label>
               <input
                 type="text"
@@ -395,7 +395,7 @@ const EditTeacherModal = ({ isOpen, onClose, teacher, onTeacherUpdated }) => {
                 placeholder="e.g., Mathematics, Physics, Chemistry"
               />
               <p className="text-xs text-gray-500 mt-1">
-                Enter subjects separated by commas
+                Teachers are assigned to classes by their Teacher ID, not by subjects
               </p>
             </div>
 

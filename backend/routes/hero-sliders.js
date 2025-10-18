@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 const HeroSlider = require('../models/HeroSlider');
 const multer = require('multer');
 const path = require('path');
@@ -50,11 +50,7 @@ router.get('/', async (req, res) => {
 });
 
 // Get all hero sliders for admin
-router.get('/admin', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.get('/admin', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const sliders = await HeroSlider.find().sort({ order: 1 });
     res.json(sliders);
@@ -77,10 +73,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create hero slider (admin only)
-router.post('/', auth, upload.single('image'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.post('/', auth, requireRole('Super Admin'), upload.single('image'), async (req, res) => {
 
   const { title, text, buttons, cssClass, order, active } = req.body;
 
@@ -117,10 +110,7 @@ router.post('/', auth, upload.single('image'), async (req, res) => {
 });
 
 // Update hero slider (admin only)
-router.put('/:id', auth, upload.single('image'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.put('/:id', auth, requireRole('Super Admin'), upload.single('image'), async (req, res) => {
 
   const { title, text, buttons, cssClass, order, active } = req.body;
 
@@ -166,10 +156,7 @@ router.put('/:id', auth, upload.single('image'), async (req, res) => {
 });
 
 // Delete hero slider (admin only)
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 
   try {
     const slider = await HeroSlider.findById(req.params.id);

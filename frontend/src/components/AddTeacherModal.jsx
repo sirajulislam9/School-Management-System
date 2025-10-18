@@ -392,7 +392,7 @@ const AddTeacherModal = ({ isOpen, onClose, onTeacherAdded }) => {
                   name="educationQualification"
                   value={formData.educationQualification}
                   onChange={handleInputChange}
-                  placeholder="e.g., Ph.D. in Computer Science"
+                  placeholder="e.g., PGCE, B.Ed., M.Sc. in Mathematics"
                   className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                     errors.educationQualification ? 'border-red-500' : 'border-gray-300'
                   }`}
@@ -410,23 +410,26 @@ const AddTeacherModal = ({ isOpen, onClose, onTeacherAdded }) => {
                   name="researchSubject"
                   value={formData.researchSubject}
                   onChange={handleInputChange}
-                  placeholder="e.g., Artificial Intelligence & Machine Learning"
+                  placeholder="e.g., Educational Psychology, Curriculum Development"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Subjects (comma-separated)
+                  Subjects (Optional - for reference only)
                 </label>
                 <input
                   type="text"
                   name="subjects"
                   value={formData.subjects}
                   onChange={handleInputChange}
-                  placeholder="e.g., Computer Science, Data Structures, Algorithms"
+                  placeholder="e.g., English, Mathematics, Science, History"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+                <p className="text-xs text-gray-500 mt-1">
+                  Teachers will be assigned to classes by their Teacher ID, not by subjects
+                </p>
               </div>
 
               <div>
@@ -486,13 +489,13 @@ const AddTeacherModal = ({ isOpen, onClose, onTeacherAdded }) => {
             {/* Research Profile Links */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Research Profile Links
+                Professional Links
               </label>
               {formData.researchProfileLinks.map((link, index) => (
                 <div key={index} className="flex gap-2 mb-2">
                   <input
                     type="text"
-                    placeholder="Title (e.g., Google Scholar)"
+                    placeholder="Title (e.g., LinkedIn, ResearchGate)"
                     value={link.title}
                     onChange={(e) => handleResearchLinkChange(index, 'title', e.target.value)}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -520,7 +523,7 @@ const AddTeacherModal = ({ isOpen, onClose, onTeacherAdded }) => {
                 onClick={addResearchLink}
                 className="px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 text-sm"
               >
-                + Add Research Link
+                + Add Professional Link
               </button>
             </div>
 

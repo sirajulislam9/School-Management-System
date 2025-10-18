@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 const Question = require('../models/Question');
 const Class = require('../models/Class');
 

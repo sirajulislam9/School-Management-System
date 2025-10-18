@@ -5,7 +5,7 @@ const Holiday = require('../models/Holiday');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Parent = require('../models/Parent');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -35,7 +35,7 @@ router.post('/mark', auth, async (req, res) => {
     // Check if attendance already exists for this date, class, and subject
     const existingAttendance = await Attendance.findOne({
       class: classId,
-      subject: subjectId,
+      subject_id: subjectId,
       date: new Date(date)
     });
 
@@ -45,7 +45,7 @@ router.post('/mark', auth, async (req, res) => {
 
     const attendance = new Attendance({
       class: classId,
-      subject: subjectId,
+      subject_id: subjectId,
       date: new Date(date),
       records,
       markedBy: req.user.id
@@ -195,7 +195,7 @@ router.post('/generate-reports', auth, async (req, res) => {
 
         const attendanceRecords = await Attendance.find({
           class: student.class,
-          subject: subject._id,
+          subject_id: subject._id,
           date: { $gte: startDate, $lt: endDate },
           'records.student': student._id
         });
@@ -228,14 +228,18 @@ router.post('/generate-reports', auth, async (req, res) => {
           {
             student: student._id,
             subject: subject._id,
+            class: student.class,
             month: targetMonth + 1,
             year: targetYear
           },
           {
             totalPresent,
+            totalAbsent: totalDays - totalPresent,
             totalDays,
+            workingDays: totalDays,
             percentage: Math.round(percentage * 100) / 100,
-            feedback
+            feedback,
+            summary: `Attendance for ${new Date(targetYear, targetMonth).toLocaleString('default', { month: 'long' })} ${targetYear}`
           },
           { upsert: true, new: true }
         );
@@ -421,6 +425,189 @@ router.get('/export/pdf', auth, async (req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.setHeader('Content-Disposition', `attachment; filename="attendance-reports-${month || 'all'}-${year || 'all'}.html"`);
     res.send(html);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// QR Code attendance marking
+router.post('/qr-mark', auth, async (req, res) => {
+  if (req.user.role !== 'student') {
+    return res.status(403).json({ error: 'Only students can mark attendance via QR' });
+  }
+
+  const { qrData } = req.body;
+  let parsedData;
+
+  try {
+    parsedData = JSON.parse(qrData);
+  } catch (error) {
+    return res.status(400).json({ error: 'Invalid QR code data' });
+  }
+
+  const { class: classId, subject: subjectId, date, teacher: teacherId } = parsedData;
+
+  try {
+    // Check if attendance already exists for this student on this date
+    const existingAttendance = await Attendance.findOne({
+      class: classId,
+      subject_id: subjectId,
+      date: new Date(date),
+      'records.student': req.user.id
+    });
+
+    if (existingAttendance) {
+      return res.status(400).json({ error: 'Attendance already marked for this session' });
+    }
+
+    // Find or create attendance record
+    let attendance = await Attendance.findOne({
+      class: classId,
+      subject_id: subjectId,
+      date: new Date(date)
+    });
+
+    if (!attendance) {
+      attendance = new Attendance({
+        class: classId,
+        subject_id: subjectId,
+        date: new Date(date),
+        records: [],
+        markedBy: teacherId
+      });
+    }
+
+    // Add student record
+    attendance.records.push({
+      student: req.user.id,
+      status: 'present'
+    });
+
+    await attendance.save();
+    res.json({ message: 'Attendance marked successfully via QR code' });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Biometric attendance marking
+router.post('/biometric-mark', auth, async (req, res) => {
+  if (req.user.role !== 'student') {
+    return res.status(403).json({ error: 'Only students can mark attendance via biometric' });
+  }
+
+  const { biometricData, classId, subjectId, date } = req.body;
+
+  try {
+    // Verify biometric data (simplified - in production, integrate with biometric hardware)
+    const isVerified = biometricData && biometricData.fingerprint; // Placeholder verification
+
+    if (!isVerified) {
+      return res.status(400).json({ error: 'Biometric verification failed' });
+    }
+
+    // Check if attendance already exists for this student on this date
+    const existingAttendance = await Attendance.findOne({
+      class: classId,
+      subject_id: subjectId,
+      date: new Date(date),
+      'records.student': req.user.id
+    });
+
+    if (existingAttendance) {
+      return res.status(400).json({ error: 'Attendance already marked for this session' });
+    }
+
+    // Find or create attendance record
+    let attendance = await Attendance.findOne({
+      class: classId,
+      subject_id: subjectId,
+      date: new Date(date)
+    });
+
+    if (!attendance) {
+      attendance = new Attendance({
+        class: classId,
+        subject_id: subjectId,
+        date: new Date(date),
+        records: [],
+        markedBy: req.body.teacherId || req.user.id // Fallback
+      });
+    }
+
+    // Add student record
+    attendance.records.push({
+      student: req.user.id,
+      status: 'present'
+    });
+
+    await attendance.save();
+    res.json({ message: 'Attendance marked successfully via biometric' });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get attendance statistics for dashboard
+router.get('/stats/:studentId', auth, async (req, res) => {
+  try {
+    let studentId = req.params.studentId;
+
+    // Access control
+    if (req.user.role === 'parent') {
+      const parent = await Parent.findOne({ user: req.user.id });
+      if (!parent || !parent.children.includes(studentId)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+    } else if (req.user.role === 'student') {
+      const student = await Student.findOne({ user: req.user.id });
+      if (!student || student._id.toString() !== studentId) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+    }
+
+    const { month, year } = req.query;
+    const currentMonth = month ? parseInt(month) : new Date().getMonth() + 1;
+    const currentYear = year ? parseInt(year) : new Date().getFullYear();
+
+    const startDate = new Date(currentYear, currentMonth - 1, 1);
+    const endDate = new Date(currentYear, currentMonth, 1);
+
+    const attendanceRecords = await Attendance.find({
+      'records.student': studentId,
+      date: { $gte: startDate, $lt: endDate }
+    }).populate('subject', 'name');
+
+    let totalPresent = 0;
+    let totalDays = 0;
+    const subjectStats = {};
+
+    attendanceRecords.forEach(record => {
+      const studentRecord = record.records.find(r => r.student.toString() === studentId);
+      if (studentRecord) {
+        totalDays++;
+        if (studentRecord.status === 'present') totalPresent++;
+
+        const subjectName = record.subject?.name || 'Unknown';
+        if (!subjectStats[subjectName]) {
+          subjectStats[subjectName] = { present: 0, total: 0 };
+        }
+        subjectStats[subjectName].total++;
+        if (studentRecord.status === 'present') {
+          subjectStats[subjectName].present++;
+        }
+      }
+    });
+
+    const percentage = totalDays > 0 ? Math.round((totalPresent / totalDays) * 100) : 0;
+
+    res.json({
+      totalPresent,
+      totalAbsent: totalDays - totalPresent,
+      totalDays,
+      percentage,
+      subjectBreakdown: subjectStats
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

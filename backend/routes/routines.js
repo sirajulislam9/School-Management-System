@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 const Routine = require('../models/Routine');
 
 const router = express.Router();
@@ -171,11 +171,13 @@ router.get('/standard-schedule', auth, async (req, res) => {
   }
 });
 
-// GET /routines/check-conflicts - Check for scheduling conflicts
+// POST /routines/check-conflicts - Check for scheduling conflicts
 router.post('/check-conflicts', auth, async (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
 
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, excludeId } = req.body;
+
+  console.log('[DEBUG] Checking conflicts for:', { classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, excludeId });
 
   try {
     const conflictData = {
@@ -193,6 +195,17 @@ router.post('/check-conflicts', auth, async (req, res) => {
 
     const conflicts = await Routine.checkConflicts(conflictData);
 
+    console.log('[DEBUG] Found conflicts:', conflicts.length, conflicts.map(c => ({
+      id: c._id,
+      teacher: c.teacher,
+      room: c.room,
+      classLevel: c.classLevel,
+      section: c.section,
+      dayOfWeek: c.dayOfWeek,
+      period: c.period,
+      startTime: c.startTime
+    })));
+
     res.json({
       hasConflicts: conflicts.length > 0,
       conflicts: conflicts.map(c => ({
@@ -202,6 +215,7 @@ router.post('/check-conflicts', auth, async (req, res) => {
       }))
     });
   } catch (err) {
+    console.error('[ERROR] Conflict check failed:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -211,15 +225,19 @@ router.post('/', auth, async (req, res) => {
   if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room } = req.body;
 
+  console.log('[DEBUG] Creating routine with request body:', req.body);
+
   try {
     // Validate required fields
     if (!classValue || !section || !dayOfWeek || !period || !startTime || !endTime || !subject || !teacher || !room) {
+      console.log('[ERROR] Missing required fields:', { classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room });
       return res.status(400).json({ error: 'All fields are required' });
     }
 
     // Validate class enum
     const validClasses = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'];
     if (!validClasses.includes(classValue)) {
+      console.log('[ERROR] Invalid class value:', classValue);
       return res.status(400).json({ error: `Invalid class value: ${classValue}` });
     }
 
@@ -236,8 +254,18 @@ router.post('/', auth, async (req, res) => {
       room
     };
 
+    console.log('[DEBUG] Checking conflicts for routine data:', routineData);
     const conflicts = await Routine.checkConflicts(routineData);
+    console.log('[DEBUG] Conflicts found:', conflicts.length);
     if (conflicts.length > 0) {
+      console.log('[DEBUG] Conflict details:', conflicts.map(c => ({
+        teacher: c.teacher,
+        room: c.room,
+        classLevel: c.classLevel,
+        section: c.section,
+        dayOfWeek: c.dayOfWeek,
+        period: c.period
+      })));
       return res.status(400).json({
         error: 'Schedule conflict detected',
         conflicts: conflicts.map(c => ({
@@ -249,19 +277,22 @@ router.post('/', auth, async (req, res) => {
     }
 
     // Create and save the routine
-    console.log('Creating routine with data:', routineData);
+    console.log('[DEBUG] Creating routine with data:', routineData);
     const newRoutine = new Routine(routineData);
-    console.log('New routine object:', newRoutine);
+    console.log('[DEBUG] New routine object before save:', newRoutine);
     await newRoutine.save();
+    console.log('[DEBUG] Routine saved successfully with ID:', newRoutine._id);
 
     const populatedRoutine = await Routine.findById(newRoutine._id)
       .populate('subject', 'name')
       .populate('teacher', 'name email');
 
+    console.log('[DEBUG] Populated routine:', populatedRoutine);
     res.status(201).json(populatedRoutine);
   } catch (err) {
-    console.error('Routine creation error:', err);
-    console.error('Error details:', err.errors);
+    console.error('[ERROR] Routine creation error:', err);
+    console.error('[ERROR] Error details:', err.errors);
+    console.error('[ERROR] Error stack:', err.stack);
     res.status(400).json({
       error: err.message,
       details: err.errors

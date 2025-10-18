@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
+import io from 'socket.io-client';
 
 const Messages = ({ userRole, userId }) => {
   const [messages, setMessages] = useState([]);
@@ -13,10 +14,54 @@ const Messages = ({ userRole, userId }) => {
   const [showCompose, setShowCompose] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inbox');
+  const [isTyping, setIsTyping] = useState(false);
+  const [typingUser, setTypingUser] = useState(null);
+  const socketRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
 
   useEffect(() => {
     fetchMessages();
     fetchContacts();
+
+    // Initialize socket connection
+    socketRef.current = io('http://localhost:5000');
+    socketRef.current.emit('authenticate', userId);
+
+    // Listen for real-time events
+    socketRef.current.on('newMessage', (message) => {
+      setMessages(prev => [message, ...prev]);
+    });
+
+    socketRef.current.on('messageRead', (data) => {
+      setMessages(prev => prev.map(msg =>
+        msg._id === data.messageId ? { ...msg, isRead: true, readAt: data.readAt } : msg
+      ));
+    });
+
+    socketRef.current.on('userTyping', (data) => {
+      setTypingUser(data.senderName);
+      setIsTyping(true);
+    });
+
+    socketRef.current.on('userStopTyping', () => {
+      setIsTyping(false);
+      setTypingUser(null);
+    });
+
+    socketRef.current.on('messageSent', (message) => {
+      setMessages(prev => [message, ...prev]);
+    });
+
+    socketRef.current.on('messageError', (error) => {
+      console.error('Message error:', error);
+      alert('Failed to send message: ' + error.error);
+    });
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+      }
+    };
   }, [userId, fetchMessages, fetchContacts]);
 
   const fetchMessages = useCallback(async () => {
@@ -62,20 +107,30 @@ const Messages = ({ userRole, userId }) => {
   const sendMessage = async (e) => {
     e.preventDefault();
     try {
-      let endpoint;
-      if (userRole === 'parent') {
-        endpoint = 'http://localhost:5000/api/parents/messages';
-      } else if (userRole === 'teacher') {
-        endpoint = `http://localhost:5000/api/teachers/${userId}/messages`;
-      }
+      // Send via socket for real-time messaging
+      if (socketRef.current) {
+        socketRef.current.emit('sendMessage', {
+          ...newMessage,
+          sender: userId
+        });
+      } else {
+        // Fallback to HTTP API
+        let endpoint;
+        if (userRole === 'parent') {
+          endpoint = 'http://localhost:5000/api/parents/messages';
+        } else if (userRole === 'teacher') {
+          endpoint = `http://localhost:5000/api/teachers/${userId}/messages`;
+        }
 
-      await axios.post(endpoint, newMessage, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+        await axios.post(endpoint, newMessage, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        });
+
+        fetchMessages();
+      }
 
       setNewMessage({ receiver: '', subject: '', content: '', messageType: 'general' });
       setShowCompose(false);
-      fetchMessages();
       alert('Message sent successfully!');
     } catch (error) {
       console.error('Error sending message:', error);
@@ -85,16 +140,22 @@ const Messages = ({ userRole, userId }) => {
 
   const markAsRead = async (messageId) => {
     try {
-      let endpoint;
-      if (userRole === 'parent') {
-        endpoint = `http://localhost:5000/api/parents/messages/${messageId}/read`;
-      } else if (userRole === 'teacher') {
-        endpoint = `http://localhost:5000/api/teachers/${userId}/messages/${messageId}/read`;
-      }
+      // Send via socket for real-time updates
+      if (socketRef.current) {
+        socketRef.current.emit('markAsRead', messageId);
+      } else {
+        // Fallback to HTTP API
+        let endpoint;
+        if (userRole === 'parent') {
+          endpoint = `http://localhost:5000/api/parents/messages/${messageId}/read`;
+        } else if (userRole === 'teacher') {
+          endpoint = `http://localhost:5000/api/teachers/${userId}/messages/${messageId}/read`;
+        }
 
-      await axios.put(endpoint, {}, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
+        await axios.put(endpoint, {}, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        });
+      }
 
       setMessages(messages.map(msg =>
         msg._id === messageId ? { ...msg, isRead: true, readAt: new Date() } : msg
@@ -102,6 +163,31 @@ const Messages = ({ userRole, userId }) => {
     } catch (error) {
       console.error('Error marking message as read:', error);
     }
+  };
+
+  const handleTyping = () => {
+    if (!socketRef.current || !newMessage.receiver) return;
+
+    if (!isTyping) {
+      socketRef.current.emit('typing', {
+        receiverId: newMessage.receiver,
+        senderName: 'You' // This should be the actual user name
+      });
+      setIsTyping(true);
+    }
+
+    // Clear existing timeout
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    // Set new timeout to stop typing indicator
+    typingTimeoutRef.current = setTimeout(() => {
+      socketRef.current.emit('stopTyping', {
+        receiverId: newMessage.receiver
+      });
+      setIsTyping(false);
+    }, 1000);
   };
 
   const filteredMessages = messages.filter(message => {
@@ -164,13 +250,18 @@ const Messages = ({ userRole, userId }) => {
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className={`inline-block px-2 py-1 text-xs rounded ${message.messageType === 'urgent' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}`}>
-                    {message.messageType}
-                  </span>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {new Date(message.createdAt).toLocaleDateString()}
-                  </p>
-                </div>
+                    <span className={`inline-block px-2 py-1 text-xs rounded ${message.messageType === 'urgent' ? 'bg-red-100 text-red-800' : message.messageType === 'attendance' ? 'bg-yellow-100 text-yellow-800' : message.messageType === 'fee' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                      {message.messageType}
+                    </span>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {new Date(message.createdAt).toLocaleDateString()}
+                    </p>
+                    {message.isRead && message.readAt && (
+                      <p className="text-xs text-green-600 mt-1">
+                        Read {new Date(message.readAt).toLocaleTimeString()}
+                      </p>
+                    )}
+                  </div>
               </div>
               <p className="text-gray-700 line-clamp-2">{message.content}</p>
               {!message.isRead && message.receiver._id === userId && (
@@ -252,11 +343,17 @@ const Messages = ({ userRole, userId }) => {
                 </label>
                 <textarea
                   value={newMessage.content}
-                  onChange={(e) => setNewMessage({...newMessage, content: e.target.value})}
+                  onChange={(e) => {
+                    setNewMessage({...newMessage, content: e.target.value});
+                    handleTyping(e);
+                  }}
                   rows={6}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 />
+                {isTyping && typingUser && (
+                  <p className="text-sm text-gray-500 mt-1">{typingUser} is typing...</p>
+                )}
               </div>
 
               <div className="flex justify-end space-x-3 pt-4">

@@ -1,12 +1,12 @@
 const mongoose = require('mongoose');
 const Subject = require('./models/Subject');
-const subjectLists = require('./data/subjects');
+const subjects = require('./data/subjects');
 require('dotenv').config();
 
 async function createSubjects() {
   try {
     // Connect to MongoDB
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/school-portal', {
+    await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/school-portal', {
       useNewUrlParser: true,
       useUnifiedTopology: true,
     });
@@ -17,24 +17,29 @@ async function createSubjects() {
     await Subject.deleteMany({});
     console.log('Cleared existing subjects');
 
-    // Create subjects from predefined lists
-    const allSubjects = [];
+    // Create subjects from the subjects array
+    const allSubjects = subjects.map(subject => ({
+      name: subject.name,
+      type: subject.type,
+      papers: subject.papers,
+      applicableClassLevels: subject.applicableClassLevels
+    }));
 
-    Object.keys(subjectLists).forEach(level => {
-      subjectLists[level].forEach(subject => {
-        allSubjects.push({
-          name: subject.name,
-          type: subject.type,
-          papers: subject.papers,
-          applicableClassLevels: subject.applicableClassLevels
-        });
-      });
+    // Merge applicableClassLevels for subjects with the same name and type
+    const subjectMap = new Map();
+
+    allSubjects.forEach(subject => {
+      const key = `${subject.name}-${subject.type}`;
+      if (subjectMap.has(key)) {
+        // Merge applicableClassLevels
+        const existing = subjectMap.get(key);
+        existing.applicableClassLevels = [...new Set([...existing.applicableClassLevels, ...subject.applicableClassLevels])];
+      } else {
+        subjectMap.set(key, { ...subject });
+      }
     });
 
-    // Remove duplicates based on name
-    const uniqueSubjects = allSubjects.filter((subject, index, self) =>
-      index === self.findIndex(s => s.name === subject.name)
-    );
+    const uniqueSubjects = Array.from(subjectMap.values());
 
     await Subject.insertMany(uniqueSubjects);
     console.log(`Created ${uniqueSubjects.length} subjects`);

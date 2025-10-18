@@ -2,8 +2,9 @@ const mongoose = require('mongoose');
 
 const attendanceSchema = new mongoose.Schema({
   class: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', required: true },
-  subject: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', required: true },
+  subject_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', required: true },
   date: { type: Date, required: true },
+  status: { type: String, enum: ['marked', 'pending'], default: 'marked' },
   records: [{
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     status: { type: String, enum: ['present', 'absent'], required: true },

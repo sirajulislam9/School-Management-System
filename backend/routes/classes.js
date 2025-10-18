@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 const Class = require('../models/Class');
 const Subject = require('../models/Subject');
 
@@ -9,7 +9,7 @@ router.get('/', auth, async (req, res) => {
   try {
     let classes;
     try {
-      if (req.user.role === 'admin') {
+      if (req.user.role === 'Super Admin') {
         classes = await Class.find({})
           .populate('teachers', 'name')
           .populate('students', 'name')
@@ -65,7 +65,7 @@ router.get('/', auth, async (req, res) => {
     } catch (populateError) {
       console.error('Populate error:', populateError);
       // Fallback to basic query without populate
-      if (req.user.role === 'admin') {
+      if (req.user.role === 'Super Admin') {
         classes = await Class.find({});
       } else if (req.user.role === 'teacher') {
         classes = await Class.find({ teacher: req.user.id });
@@ -83,11 +83,25 @@ router.post('/', auth, async (req, res) => {
   if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Not authorized' });
   const { name, level, subjects } = req.body;
   try {
-    const newClass = new Class({ name, level, subjects, teacher: req.user.id });
+    // Get applicable subjects for this class level
+    const applicableSubjects = await Subject.find({
+      applicableClassLevels: level
+    }).select('_id');
+
+    const subjectIds = applicableSubjects.map(s => s._id);
+
+    const newClass = new Class({
+      name,
+      level,
+      subjects: subjectIds,
+      teachers: [req.user.id]
+    });
     await newClass.save();
     await newClass.populate('subjects', 'name type papers');
+    await newClass.populate('teachers', 'name');
     res.status(201).json(newClass);
   } catch (err) {
+    console.error('Error creating class:', err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -109,10 +123,10 @@ router.put('/:id', auth, async (req, res) => {
     cls.level = level;
     cls.section = section || cls.section;
     cls.subjects = subjects;
-    if (req.user.role === 'admin' && teachers) {
+    if (req.user.role === 'Super Admin' && teachers) {
       cls.teachers = teachers;
     }
-    if (req.user.role === 'admin' && teacherAssignments) {
+    if (req.user.role === 'Super Admin' && teacherAssignments) {
       cls.teacherAssignments = teacherAssignments;
     }
     await cls.save();
@@ -156,8 +170,9 @@ router.get('/:id/teacher-appointments', auth, async (req, res) => {
 });
 
 router.post('/:id/teacher-appointments', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   const { subject, teacher } = req.body;
+
   try {
     const cls = await Class.findById(req.params.id);
     if (!cls) {
@@ -181,8 +196,10 @@ router.post('/:id/teacher-appointments', auth, async (req, res) => {
     }
 
     await cls.save();
+
     await cls.populate('teacherAssignments.teacher', 'name');
     await cls.populate('teacherAssignments.subject', 'name');
+
     res.status(201).json(cls.teacherAssignments);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -190,7 +207,7 @@ router.post('/:id/teacher-appointments', auth, async (req, res) => {
 });
 
 router.delete('/:id/teacher-appointments/:appointmentId', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   try {
     const cls = await Class.findById(req.params.id);
     if (!cls) {
@@ -202,6 +219,29 @@ router.delete('/:id/teacher-appointments/:appointmentId', auth, async (req, res)
     res.json({ message: 'Teacher appointment removed successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// GET all classes for admin view
+router.get('/admin', auth, requireRole('admin', 'super admin'), async (req, res) => {
+  try {
+    const classes = await Class.find({})
+      .populate({
+        path: 'subjects',
+        select: 'name'
+      })
+      .populate({
+        path: 'teacherAssignments.teacher',
+        select: 'name rank'
+      })
+      .populate({
+        path: 'teacherAssignments.subject',
+        select: 'name'
+      });
+    res.json(classes);
+  } catch (err) {
+    console.error('Error fetching all classes for admin:', err);
+    res.status(500).json({ error: 'Server error' });
   }
 });
 

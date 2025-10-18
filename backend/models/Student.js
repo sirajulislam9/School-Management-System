@@ -18,7 +18,7 @@ const studentSchema = new mongoose.Schema({
   class: {
     type: String,
     required: true,
-    enum: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'HSC1', 'HSC2']
+    enum: ['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13']
   },
   section: {
     type: String,
@@ -100,18 +100,20 @@ const studentSchema = new mongoose.Schema({
 // Generate unique student ID based on class
 studentSchema.statics.generateStudentId = function(className) {
   const classMap = {
-    '1': 'C1',
-    '2': 'C2',
-    '3': 'C3',
-    '4': 'C4',
-    '5': 'C5',
-    '6': 'C6',
-    '7': 'C7',
-    '8': 'C8',
-    '9': 'C9',
-    '10': 'C10',
-    'HSC1': 'HSC1',
-    'HSC2': 'HSC2'
+    'Reception': 'REC',
+    'Year 1': 'Y1',
+    'Year 2': 'Y2',
+    'Year 3': 'Y3',
+    'Year 4': 'Y4',
+    'Year 5': 'Y5',
+    'Year 6': 'Y6',
+    'Year 7': 'Y7',
+    'Year 8': 'Y8',
+    'Year 9': 'Y9',
+    'Year 10': 'Y10',
+    'Year 11': 'Y11',
+    'Year 12': 'Y12',
+    'Year 13': 'Y13'
   };
 
   const prefix = classMap[className] || 'STD';

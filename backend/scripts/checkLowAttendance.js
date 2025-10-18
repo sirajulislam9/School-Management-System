@@ -3,6 +3,7 @@ const AttendanceReport = require('../models/AttendanceReport');
 const User = require('../models/User');
 const Parent = require('../models/Parent');
 const Notice = require('../models/Notice');
+const Student = require('../models/Student');
 require('dotenv').config();
 
 // Check for students with low attendance and send notifications
@@ -23,18 +24,40 @@ const checkLowAttendance = async () => {
 
     console.log(`Found ${lowAttendanceReports.length} low attendance reports`);
 
+    // Group by student to avoid duplicate notifications
+    const studentNotifications = {};
+
     for (const report of lowAttendanceReports) {
-      // Get student user details
-      const student = await User.findById(report.student).populate('role');
+      const studentId = report.student._id.toString();
+
+      if (!studentNotifications[studentId]) {
+        studentNotifications[studentId] = {
+          student: report.student,
+          subjects: [],
+          parents: []
+        };
+      }
+
+      studentNotifications[studentId].subjects.push({
+        name: report.subject.name,
+        percentage: report.percentage
+      });
+    }
+
+    for (const studentId in studentNotifications) {
+      const notification = studentNotifications[studentId];
+      const student = await User.findById(studentId);
       if (!student) continue;
 
       // Get parents of this student
-      const parents = await Parent.find({ children: report.student }).populate('user', 'name email');
+      const parents = await Parent.find({ children: studentId }).populate('user', 'name email');
+      notification.parents = parents;
 
-      // Create notification for student
+      // Create consolidated notification for student
+      const subjectList = notification.subjects.map(s => `${s.name} (${s.percentage}%)`).join(', ');
       await Notice.create({
-        title: `Low Attendance Alert - ${report.subject.name}`,
-        content: `Your attendance in ${report.subject.name} is ${report.percentage}%, which is below 70%. Please improve your attendance to avoid academic penalties.`,
+        title: `Low Attendance Alert - Multiple Subjects`,
+        content: `Your attendance in the following subjects is below 70%: ${subjectList}. Please improve your attendance to avoid academic penalties.`,
         type: 'academic',
         targetRoles: ['student'],
         createdBy: null, // System generated
@@ -45,8 +68,8 @@ const checkLowAttendance = async () => {
       // Create notifications for parents
       for (const parent of parents) {
         await Notice.create({
-          title: `Low Attendance Alert for ${student.name} - ${report.subject.name}`,
-          content: `Your child's (${student.name}) attendance in ${report.subject.name} is ${report.percentage}%, which is below 70%. Please ensure regular attendance.`,
+          title: `Low Attendance Alert for ${student.name} - Multiple Subjects`,
+          content: `Your child's (${student.name}) attendance in the following subjects is below 70%: ${subjectList}. Please ensure regular attendance.`,
           type: 'parent',
           targetRoles: ['parent'],
           createdBy: null, // System generated
@@ -55,10 +78,10 @@ const checkLowAttendance = async () => {
         });
       }
 
-      console.log(`Sent notifications for ${student.name} - ${report.subject.name}: ${report.percentage}%`);
+      console.log(`Sent consolidated notifications for ${student.name}: ${notification.subjects.length} subjects`);
     }
 
-    return { success: true, notificationsSent: lowAttendanceReports.length };
+    return { success: true, notificationsSent: Object.keys(studentNotifications).length };
 
   } catch (error) {
     console.error('Error checking low attendance:', error);
@@ -84,44 +107,66 @@ const checkVeryLowAttendance = async () => {
 
     console.log(`Found ${veryLowAttendanceReports.length} very low attendance reports`);
 
+    // Group by student to avoid duplicate warnings
+    const studentWarnings = {};
+
     for (const report of veryLowAttendanceReports) {
-      // Get student user details
-      const student = await User.findById(report.student).populate('role');
+      const studentId = report.student._id.toString();
+
+      if (!studentWarnings[studentId]) {
+        studentWarnings[studentId] = {
+          student: report.student,
+          subjects: [],
+          parents: []
+        };
+      }
+
+      studentWarnings[studentId].subjects.push({
+        name: report.subject.name,
+        percentage: report.percentage
+      });
+    }
+
+    for (const studentId in studentWarnings) {
+      const warning = studentWarnings[studentId];
+      const student = await User.findById(studentId);
       if (!student) continue;
 
       // Get parents of this student
-      const parents = await Parent.find({ children: report.student }).populate('user', 'name email');
+      const parents = await Parent.find({ children: studentId }).populate('user', 'name email');
+      warning.parents = parents;
 
-      // Create warning notification for student
+      // Create consolidated warning notification for student
+      const subjectList = warning.subjects.map(s => `${s.name} (${s.percentage}%)`).join(', ');
       await Notice.create({
-        title: `⚠️ Attendance Warning - ${report.subject.name}`,
-        content: `WARNING: Your attendance in ${report.subject.name} is critically low at ${report.percentage}%. Immediate improvement is required to avoid severe academic consequences.`,
+        title: `🚨 CRITICAL Attendance Warning - Multiple Subjects`,
+        content: `URGENT WARNING: Your attendance in the following subjects is critically low: ${subjectList}. Immediate improvement is required to avoid severe academic consequences including potential suspension.`,
         type: 'academic',
         targetRoles: ['student'],
         createdBy: null, // System generated
         targetTeacher: null,
         published: true,
-        pinned: true // Pin important warnings
+        pinned: true // Pin critical warnings
       });
 
       // Create warning notifications for parents
       for (const parent of parents) {
         await Notice.create({
-          title: `🚨 Critical Attendance Warning for ${student.name} - ${report.subject.name}`,
-          content: `URGENT: Your child's (${student.name}) attendance in ${report.subject.name} is critically low at ${report.percentage}%. Immediate action is required.`,
+          title: `🚨 CRITICAL Attendance Warning for ${student.name}`,
+          content: `EMERGENCY: Your child's (${student.name}) attendance in the following subjects is critically low: ${subjectList}. Immediate action is required to prevent severe academic consequences.`,
           type: 'parent',
           targetRoles: ['parent'],
           createdBy: null, // System generated
           targetTeacher: null,
           published: true,
-          pinned: true // Pin important warnings
+          pinned: true // Pin critical warnings
         });
       }
 
-      console.log(`Sent CRITICAL warnings for ${student.name} - ${report.subject.name}: ${report.percentage}%`);
+      console.log(`Sent CRITICAL consolidated warnings for ${student.name}: ${warning.subjects.length} subjects`);
     }
 
-    return { success: true, warningsSent: veryLowAttendanceReports.length };
+    return { success: true, warningsSent: Object.keys(studentWarnings).length };
 
   } catch (error) {
     console.error('Error checking very low attendance:', error);

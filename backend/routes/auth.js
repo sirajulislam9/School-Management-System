@@ -2,16 +2,28 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const auth = require('../middleware/auth');
+const Role = require('../models/Role');
+const { auth, requireRole, requireHierarchy } = require('../middleware/auth');
 
 const router = express.Router();
 
 router.post('/register', async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const { name, email, password, roleName } = req.body;
   console.log('Register attempt:', req.body);
   try {
+    // Find the role by name
+    const role = await Role.findOne({ name: roleName });
+    if (!role) {
+      return res.status(400).json({ error: 'Invalid role specified' });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = new User({ name, email, password: hashedPassword, role });
+    const user = new User({
+      name,
+      email,
+      password: hashedPassword,
+      role: role._id
+    });
     await user.save();
     res.status(201).json({ message: 'User registered' });
   } catch (err) {
@@ -22,10 +34,11 @@ router.post('/register', async (req, res) => {
 
 router.post('/login', async (req, res) => {
   const { email, password, studentId, teacherId, parentId } = req.body;
-  console.log('Login attempt:', { email, studentId, teacherId, parentId }); // Debug log
+  console.log('Backend: Login attempt received:', { email, studentId, teacherId, parentId, hasPassword: !!password }); // Debug log
 
   // Validate that password is provided
   if (!password) {
+    console.log('Backend: Password not provided');
     return res.status(400).json({ error: 'Password is required' });
   }
 
@@ -70,23 +83,30 @@ router.post('/login', async (req, res) => {
     }
 
     if (!user) {
-      console.log('No user found'); // Debug log
+      console.log('Backend: No user found for provided credentials'); // Debug log
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    console.log('Backend: User found, checking password');
     const passwordMatch = await bcrypt.compare(password, user.password);
-    console.log('Password match:', passwordMatch); // Debug log
+    console.log('Backend: Password match result:', passwordMatch); // Debug log
 
     if (!passwordMatch) {
-      console.log('Password does not match'); // Debug log
+      console.log('Backend: Password does not match'); // Debug log
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    // Include ID in response and token if it's a student or teacher
-    let responseData = { user: { _id: user._id, name: user.name, role: user.role } };
-    let tokenPayload = { id: user._id, role: user.role, name: user.name };
+    console.log('Backend: Authentication successful, generating token');
 
-    if (user.role === 'student') {
+    // Get role name for response with populate
+    const populatedUser = await User.findById(user._id).populate('role');
+    const roleName = populatedUser.role ? populatedUser.role.name : 'Unknown';
+
+    // Include ID in response and token if it's a student or teacher
+    let responseData = { user: { _id: user._id, name: user.name, role: roleName } };
+    let tokenPayload = { id: user._id, role: roleName, name: user.name };
+
+    if (roleName === 'student') {
       const Student = require('../models/Student');
       const student = await Student.findOne({ user: user._id });
       if (student) {
@@ -97,14 +117,14 @@ router.post('/login', async (req, res) => {
         tokenPayload.class = student.class;
         tokenPayload.rollNumber = student.rollNumber;
       }
-    } else if (user.role === 'teacher') {
+    } else if (roleName === 'teacher') {
       const Teacher = require('../models/Teacher');
       const teacher = await Teacher.findOne({ user: user._id });
       if (teacher) {
         responseData.user.teacherId = teacher.teacherId;
         tokenPayload.teacherId = teacher.teacherId;
       }
-    } else if (user.role === 'parent') {
+    } else if (roleName === 'parent') {
       const Parent = require('../models/Parent');
       const parent = await Parent.findOne({ user: user._id });
       if (parent) {
@@ -118,8 +138,10 @@ router.post('/login', async (req, res) => {
     const token = jwt.sign(tokenPayload, process.env.JWT_SECRET);
     responseData.token = token;
 
+    console.log('Backend: Login successful, sending response');
     res.json(responseData);
   } catch (err) {
+    console.error('Backend: Login error:', err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -180,11 +202,14 @@ router.post('/forgot-password', async (req, res) => {
 // Profile management routes
 router.get('/profile', auth, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('-password');
+    const user = await User.findById(req.user.id).select('-password').populate('role');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    res.json(user);
+    // Include role name in response
+    const userResponse = user.toObject();
+    userResponse.role = user.role ? user.role.name : 'Unknown';
+    res.json(userResponse);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -198,6 +223,74 @@ router.put('/profile', auth, async (req, res) => {
     if (name !== undefined) updateData.name = name;
     if (phone !== undefined) updateData.phone = phone;
     if (address !== undefined) updateData.address = address;
+// Role management routes (Super Admin only)
+router.get('/roles', auth, requireHierarchy(100), async (req, res) => {
+  try {
+    const roles = await Role.find().populate('permissions');
+    res.json(roles);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/roles', auth, requireHierarchy(100), async (req, res) => {
+  try {
+    const { name, description, permissions, hierarchy } = req.body;
+    const role = new Role({ name, description, permissions, hierarchy });
+    await role.save();
+    res.status(201).json(role);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// User role management (Super Admin and high-level admins)
+router.put('/users/:id/role', auth, requireHierarchy(80), async (req, res) => {
+  try {
+    const { roleName } = req.body;
+    const role = await Role.findOne({ name: roleName });
+    if (!role) {
+      return res.status(400).json({ error: 'Role not found' });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { role: role._id },
+      { new: true }
+    ).populate('role');
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json(user);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get all users with roles (for admin management)
+router.get('/users', auth, requireHierarchy(60), async (req, res) => {
+  try {
+    const users = await User.find()
+      .select('-password')
+      .populate('role')
+      .populate('additionalPermissions')
+      .populate('deniedPermissions');
+
+    // Transform role to role name for frontend compatibility
+    const transformedUsers = users.map(user => ({
+      ...user.toObject(),
+      role: user.role ? user.role.name : 'Unknown'
+    }));
+
+    res.json(transformedUsers);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;
     if (bio !== undefined) updateData.bio = bio;
     if (profileImage !== undefined) updateData.profileImage = profileImage;
 

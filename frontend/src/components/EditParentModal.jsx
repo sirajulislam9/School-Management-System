@@ -65,34 +65,22 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
         })
       ]);
 
-      console.log('EditParentModal - Students data:', studentsRes.data);
-      console.log('EditParentModal - Parents data:', parentsRes.data);
-      console.log('EditParentModal - Current parent:', parent);
-
       // Get all assigned student IDs from other parents (exclude current parent)
       const assignedStudentIds = new Set();
       parentsRes.data.forEach(p => {
-        console.log('EditParentModal - Parent:', p._id, 'children:', p.children);
         if (p._id !== parent?._id && p.children) {
           p.children.forEach(childId => assignedStudentIds.add(childId));
         }
       });
 
-      console.log('EditParentModal - Assigned student IDs from other parents:', assignedStudentIds);
-
       // Include current parent's children plus available students
       const currentParentChildren = parent?.children || [];
-      console.log('EditParentModal - Current parent children:', currentParentChildren);
 
       const availableStudents = studentsRes.data.filter(student => {
         const isAssignedToOtherParent = assignedStudentIds.has(student.user._id);
         const isCurrentParentChild = currentParentChildren.includes(student.user._id);
-        const shouldInclude = !isAssignedToOtherParent || isCurrentParentChild;
-        console.log(`EditParentModal - Student ${student.name} (${student.user._id}): assignedToOther=${isAssignedToOtherParent}, currentParentChild=${isCurrentParentChild}, include=${shouldInclude}`);
-        return shouldInclude;
+        return !isAssignedToOtherParent || isCurrentParentChild;
       });
-
-      console.log('EditParentModal - Available students:', availableStudents);
 
       setStudents(availableStudents);
     } catch (error) {
@@ -103,22 +91,26 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
   // Filter students when class changes
   useEffect(() => {
     if (formData.studentClass) {
-      const classLevelToStudentClass = {
-        'I': '1',
-        'II': '2',
-        'III': '3',
-        'IV': '4',
-        'V': '5',
-        'VI': '6',
-        'VII': '7',
-        'VIII': '8',
-        'IX': '9',
-        'X': '10',
-        'HSC': 'HSC1'
+      // Map frontend class values to backend class values for comparison
+      const classMapping = {
+        'reception': 'Reception',
+        'year1': 'Year 1',
+        'year2': 'Year 2',
+        'year3': 'Year 3',
+        'year4': 'Year 4',
+        'year5': 'Year 5',
+        'year6': 'Year 6',
+        'year7': 'Year 7',
+        'year8': 'Year 8',
+        'year9': 'Year 9',
+        'year10': 'Year 10',
+        'year11': 'Year 11',
+        'year12': 'Year 12',
+        'year13': 'Year 13'
       };
 
-      const studentClassValue = classLevelToStudentClass[formData.studentClass] || formData.studentClass;
-      const filtered = students.filter(student => student.class === studentClassValue);
+      const backendClassValue = classMapping[formData.studentClass] || formData.studentClass;
+      const filtered = students.filter(student => student.class === backendClassValue);
       setFilteredStudents(filtered);
 
       // Clear student selection if not in filtered list
@@ -137,22 +129,26 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
   // Filter additional students when additional class changes
   useEffect(() => {
     if (additionalClass) {
-      const classLevelToStudentClass = {
-        'I': '1',
-        'II': '2',
-        'III': '3',
-        'IV': '4',
-        'V': '5',
-        'VI': '6',
-        'VII': '7',
-        'VIII': '8',
-        'IX': '9',
-        'X': '10',
-        'HSC': 'HSC1'
+      // Map frontend class values to backend class values for comparison
+      const classMapping = {
+        'reception': 'Reception',
+        'year1': 'Year 1',
+        'year2': 'Year 2',
+        'year3': 'Year 3',
+        'year4': 'Year 4',
+        'year5': 'Year 5',
+        'year6': 'Year 6',
+        'year7': 'Year 7',
+        'year8': 'Year 8',
+        'year9': 'Year 9',
+        'year10': 'Year 10',
+        'year11': 'Year 11',
+        'year12': 'Year 12',
+        'year13': 'Year 13'
       };
 
-      const studentClassValue = classLevelToStudentClass[additionalClass] || additionalClass;
-      const filtered = students.filter(student => student.class === studentClassValue);
+      const backendClassValue = classMapping[additionalClass] || additionalClass;
+      const filtered = students.filter(student => student.class === backendClassValue);
       setAdditionalFilteredStudents(filtered);
     } else {
       setAdditionalFilteredStudents([]);
@@ -313,17 +309,20 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
                   required
                 >
                   <option value="">Select Class</option>
-                  <option value="I">Class I</option>
-                  <option value="II">Class II</option>
-                  <option value="III">Class III</option>
-                  <option value="IV">Class IV</option>
-                  <option value="V">Class V</option>
-                  <option value="VI">Class VI</option>
-                  <option value="VII">Class VII</option>
-                  <option value="VIII">Class VIII</option>
-                  <option value="IX">Class IX</option>
-                  <option value="X">Class X</option>
-                  <option value="HSC">HSC</option>
+                  <option value="reception">Reception</option>
+                  <option value="year1">Year 1</option>
+                  <option value="year2">Year 2</option>
+                  <option value="year3">Year 3</option>
+                  <option value="year4">Year 4</option>
+                  <option value="year5">Year 5</option>
+                  <option value="year6">Year 6</option>
+                  <option value="year7">Year 7</option>
+                  <option value="year8">Year 8</option>
+                  <option value="year9">Year 9</option>
+                  <option value="year10">Year 10</option>
+                  <option value="year11">Year 11</option>
+                  <option value="year12">Year 12</option>
+                  <option value="year13">Year 13</option>
                 </select>
               </div>
 
@@ -377,17 +376,20 @@ const EditParentModal = ({ isOpen, onClose, parent, onParentUpdated }) => {
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
                     >
                       <option value="">Select Class</option>
-                      <option value="I">Class I</option>
-                      <option value="II">Class II</option>
-                      <option value="III">Class III</option>
-                      <option value="IV">Class IV</option>
-                      <option value="V">Class V</option>
-                      <option value="VI">Class VI</option>
-                      <option value="VII">Class VII</option>
-                      <option value="VIII">Class VIII</option>
-                      <option value="IX">Class IX</option>
-                      <option value="X">Class X</option>
-                      <option value="HSC">HSC</option>
+                      <option value="reception">Reception</option>
+                      <option value="year1">Year 1</option>
+                      <option value="year2">Year 2</option>
+                      <option value="year3">Year 3</option>
+                      <option value="year4">Year 4</option>
+                      <option value="year5">Year 5</option>
+                      <option value="year6">Year 6</option>
+                      <option value="year7">Year 7</option>
+                      <option value="year8">Year 8</option>
+                      <option value="year9">Year 9</option>
+                      <option value="year10">Year 10</option>
+                      <option value="year11">Year 11</option>
+                      <option value="year12">Year 12</option>
+                      <option value="year13">Year 13</option>
                     </select>
                   </div>
                 </div>

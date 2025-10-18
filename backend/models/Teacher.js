@@ -53,7 +53,8 @@ const teacherSchema = new mongoose.Schema({
     type: String
   },
   subjects: [{
-    type: String
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Subject'
   }],
   experience: {
     type: Number, // years of experience

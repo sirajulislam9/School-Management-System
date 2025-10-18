@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 const User = require('./models/User');
+const Role = require('./models/Role');
 
 async function createAdmin() {
   try {
@@ -21,13 +22,20 @@ async function createAdmin() {
       return;
     }
 
+    // Find the Super Admin role
+    const adminRole = await Role.findOne({ name: 'Super Admin' });
+    if (!adminRole) {
+      console.log('❌ Super Admin role not found. Please run create-roles-permissions.js first.');
+      return;
+    }
+
     // Create admin user
     const hashedPassword = await bcrypt.hash('admin123', 10);
     const admin = new User({
       name: 'Administrator',
       email: 'admin@school.com',
       password: hashedPassword,
-      role: 'admin'
+      role: adminRole._id
     });
 
     await admin.save();

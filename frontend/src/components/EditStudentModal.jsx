@@ -25,26 +25,43 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
 
   // Map class values to subject level format
   const getSubjectLevel = (classValue) => {
+    console.log('DEBUG: getSubjectLevel called with:', classValue);
     const classMap = {
-      '1': 'I', '2': 'II', '3': 'III', '4': 'IV', '5': 'V',
-      '6': 'VI', '7': 'VII', '8': 'VIII', '9': 'IX', '10': 'X',
-      'SSC': 'SSC', 'HSC': 'HSC'
+      'reception': 'Reception',
+      'year1': 'Year 1',
+      'year2': 'Year 2',
+      'year3': 'Year 3',
+      'year4': 'Year 4',
+      'year5': 'Year 5',
+      'year6': 'Year 6',
+      'year7': 'Year 7',
+      'year8': 'Year 8',
+      'year9': 'Year 9',
+      'year10': 'Year 10',
+      'year11': 'Year 11',
+      'year12': 'Year 12',
+      'year13': 'Year 13'
     };
-    return classMap[classValue] || classValue;
+    const result = classMap[classValue] || classValue;
+    console.log('DEBUG: getSubjectLevel result:', result);
+    return result;
   };
 
   const fetchSubjects = async (classLevel) => {
     if (!classLevel) return;
 
+    console.log('DEBUG: fetchSubjects called with classLevel:', classLevel);
     setSubjectsLoading(true);
     try {
       const level = getSubjectLevel(classLevel);
+      console.log('DEBUG: Fetching subjects for level:', level);
       const response = await axios.get(`http://localhost:5000/api/subjects/class/${level}`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
         }
       });
       setAvailableSubjects(response.data);
+      console.log('DEBUG: Fetched subjects:', response.data);
     } catch (error) {
       console.error('Error fetching subjects:', error);
       setAvailableSubjects([]);
@@ -55,7 +72,7 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
 
   useEffect(() => {
     if (student) {
-      const classLevel = student.class || '1';
+      const classLevel = student.class || 'reception';
       setFormData({
         name: student.name || '',
         email: student.email || '',
@@ -360,18 +377,20 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 >
-                  <option value="1">Class 1</option>
-                  <option value="2">Class 2</option>
-                  <option value="3">Class 3</option>
-                  <option value="4">Class 4</option>
-                  <option value="5">Class 5</option>
-                  <option value="6">Class 6</option>
-                  <option value="7">Class 7</option>
-                  <option value="8">Class 8</option>
-                  <option value="9">Class 9</option>
-                  <option value="10">Class 10</option>
-                  <option value="ssc">SSC</option>
-                  <option value="hsc">HSC</option>
+                  <option value="reception">Reception</option>
+                  <option value="year1">Year 1</option>
+                  <option value="year2">Year 2</option>
+                  <option value="year3">Year 3</option>
+                  <option value="year4">Year 4</option>
+                  <option value="year5">Year 5</option>
+                  <option value="year6">Year 6</option>
+                  <option value="year7">Year 7</option>
+                  <option value="year8">Year 8</option>
+                  <option value="year9">Year 9</option>
+                  <option value="year10">Year 10</option>
+                  <option value="year11">Year 11</option>
+                  <option value="year12">Year 12</option>
+                  <option value="year13">Year 13</option>
                 </select>
               </div>
 
@@ -422,7 +441,7 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto border rounded-md p-3">
                   {availableSubjects.map((subject) => {
-                    const isSSCOrHSC = formData.class === 'ssc' || formData.class === 'hsc';
+                    const isSSCOrHSC = formData.class === 'year12' || formData.class === 'year13';
                     const hasPapers = subject.papers;
 
                     if (isSSCOrHSC && hasPapers) {

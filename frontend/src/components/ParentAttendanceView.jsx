@@ -285,20 +285,29 @@ const ParentAttendanceView = ({ selectedChild }) => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-4 gap-4">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-green-600">{report.totalPresent}</div>
                     <div className="text-sm text-gray-600">Days Present</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-600">{report.totalDays}</div>
-                    <div className="text-sm text-gray-600">Total Days</div>
+                    <div className="text-2xl font-bold text-red-600">{report.totalAbsent}</div>
+                    <div className="text-sm text-gray-600">Days Absent</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-blue-600">{report.workingDays}</div>
+                    <div className="text-sm text-gray-600">Working Days</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-purple-600">{report.percentage}%</div>
                     <div className="text-sm text-gray-600">Attendance %</div>
                   </div>
                 </div>
+                {report.summary && (
+                  <div className="mt-4 p-3 bg-gray-50 rounded-md">
+                    <p className="text-sm text-gray-700">{report.summary}</p>
+                  </div>
+                )}
               </div>
             ))
           )}

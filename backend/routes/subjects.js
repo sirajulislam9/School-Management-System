@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 const Subject = require('../models/Subject');
 const subjectLists = require('../data/subjects');
 
@@ -8,7 +8,8 @@ const router = express.Router();
 // Get all subjects
 router.get('/', auth, async (req, res) => {
   try {
-    const subjects = await Subject.find().sort({ createdAt: -1 });
+    const subjects = await Subject.find(); // Do not populate 'teachers' here
+
     res.json(subjects);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -119,6 +120,23 @@ router.put('/:id', auth, async (req, res) => {
     res.json(subject);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Clear all subjects (admin only)
+router.delete('/clear-all', auth, async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Not authorized' });
+  }
+
+  try {
+    const result = await Subject.deleteMany({});
+    res.json({
+      message: `Successfully cleared all ${result.deletedCount} subjects`,
+      deletedCount: result.deletedCount
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

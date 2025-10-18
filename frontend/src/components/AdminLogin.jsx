@@ -12,11 +12,13 @@ const AdminLogin = () => {
     e.preventDefault();
     try {
       const loggedInUser = await login({ email, password });
+      console.log('Logged in user:', loggedInUser);
 
       // Check if the logged-in user is an admin using the returned data
-      if (loggedInUser?.role === 'admin') {
+      if (loggedInUser?.role === 'Super Admin') {
         navigate('/admin');
       } else {
+        console.log('Access denied, role:', loggedInUser?.role);
         alert('Access denied. This login is for administrators only.');
       }
 

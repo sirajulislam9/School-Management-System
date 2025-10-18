@@ -1,9 +1,18 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const http = require('http');
+const socketIo = require('socket.io');
 require('dotenv').config();
 
 const app = express();
+const server = http.createServer(app);
+const io = socketIo(server, {
+  cors: {
+    origin: "http://localhost:3000",
+    methods: ["GET", "POST"]
+  }
+});
 
 app.use(cors());
 app.use(express.json());
@@ -41,16 +50,125 @@ app.use('/api/notices', require('./routes/notices'));
 app.use('/api/news', require('./routes/news'));
 app.use('/api/teachers', require('./routes/teachers'));
 app.use('/api/students', require('./routes/students'));
+app.use('/api/parents', require('./routes/parents'));
+app.use('/api/seed', require('./routes/seed'));
 app.use('/api/subjects', require('./routes/subjects'));
 app.use('/api/routines', require('./routes/routines'));
 app.use('/api/parents', require('./routes/parents'));
 app.use('/api/holidays', require('./routes/holidays'));
 app.use('/api/resources', require('./routes/resources'));
+app.use('/api/fees', require('./routes/fees'));
 app.use('/api/hero-sliders', require('./routes/hero-sliders'));
 app.use('/api/attendance', require('./routes/attendance'));
 app.use('/api/carousels', require('./routes/carousels'));
+app.use('/api/exam-schedules', require('./routes/examSchedules'));
+app.use('/api/grades', require('./routes/grades'));
+app.use('/api/results', require('./routes/results'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/analytics', require('./routes/analytics'));
+app.use('/api/settings', require('./routes/settings'));
+app.use('/api/messages', require('./routes/messages'));
+app.use('/api/events', require('./routes/events'));
+app.use('/api/rsvps', require('./routes/rsvps'));
+app.use('/api/support', require('./routes/support'));
+
+// Socket.io connection handling
+const connectedUsers = new Map();
+
+io.on('connection', (socket) => {
+  console.log('User connected:', socket.id);
+
+  // User authentication via socket
+  socket.on('authenticate', (userId) => {
+    connectedUsers.set(userId, socket.id);
+    socket.userId = userId;
+    console.log(`User ${userId} authenticated with socket ${socket.id}`);
+  });
+
+  // Handle real-time messaging
+  socket.on('sendMessage', async (messageData) => {
+    try {
+      const Message = require('./models/Message');
+      const message = new Message({
+        sender: messageData.sender,
+        receiver: messageData.receiver,
+        subject: messageData.subject,
+        content: messageData.content,
+        messageType: messageData.messageType || 'general',
+        priority: messageData.priority || 'normal',
+        conversationId: messageData.conversationId
+      });
+
+      await message.save();
+      await message.populate('sender', 'name role');
+      await message.populate('receiver', 'name role');
+
+      // Emit to receiver if online
+      const receiverSocketId = connectedUsers.get(messageData.receiver);
+      if (receiverSocketId) {
+        io.to(receiverSocketId).emit('newMessage', message);
+      }
+
+      // Emit to sender
+      socket.emit('messageSent', message);
+    } catch (error) {
+      socket.emit('messageError', { error: error.message });
+    }
+  });
+
+  // Handle message read status
+  socket.on('markAsRead', async (messageId) => {
+    try {
+      const Message = require('./models/Message');
+      const message = await Message.findById(messageId);
+
+      if (message && message.receiver.toString() === socket.userId) {
+        message.isRead = true;
+        message.readAt = new Date();
+        await message.save();
+
+        // Notify sender that message was read
+        const senderSocketId = connectedUsers.get(message.sender.toString());
+        if (senderSocketId) {
+          io.to(senderSocketId).emit('messageRead', { messageId, readAt: message.readAt });
+        }
+      }
+    } catch (error) {
+      console.error('Error marking message as read:', error);
+    }
+  });
+
+  // Handle typing indicators
+  socket.on('typing', (data) => {
+    const receiverSocketId = connectedUsers.get(data.receiverId);
+    if (receiverSocketId) {
+      io.to(receiverSocketId).emit('userTyping', {
+        senderId: socket.userId,
+        senderName: data.senderName
+      });
+    }
+  });
+
+  socket.on('stopTyping', (data) => {
+    const receiverSocketId = connectedUsers.get(data.receiverId);
+    if (receiverSocketId) {
+      io.to(receiverSocketId).emit('userStopTyping', {
+        senderId: socket.userId
+      });
+    }
+  });
+
+  // Handle disconnect
+  socket.on('disconnect', () => {
+    if (socket.userId) {
+      connectedUsers.delete(socket.userId);
+      console.log(`User ${socket.userId} disconnected`);
+    }
+    console.log('User disconnected:', socket.id);
+  });
+});
 
 app.get('/', (req, res) => res.send('API running'));
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+server.listen(PORT, () => console.log(`Server running on port ${PORT}`));

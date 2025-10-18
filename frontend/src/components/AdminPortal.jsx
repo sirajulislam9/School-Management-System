@@ -9,21 +9,36 @@ import EditTeacherModal from './EditTeacherModal';
 import EditStudentModal from './EditStudentModal';
 import AddParentModal from './AddParentModal';
 import EditParentModal from './EditParentModal';
-import EditRoutineModal from './EditRoutineModal';
 import AddHolidayModal from './AddHolidayModal';
+import TeacherAppointments from './TeacherAppointments';
+import ClassSchedules from './ClassSchedules';
+import ExamSchedules from './ExamSchedules';
+import FeeManagement from './FeeManagement';
+import AnalyticsDashboard from './AnalyticsDashboard';
+import SettingsManagement from './SettingsManagement';
+import EventManagement from './EventManagement';
+import SupportSystem from './SupportSystem';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import schoolLogo from '../assets/school-logo.png';
+import { Bar, Pie } from 'react-chartjs-2';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement } from 'chart.js';
+import { ResponsiveBar } from '@nivo/bar';
+import { ResponsivePie } from '@nivo/pie';
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Register Chart.js components
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement);
+
 const AdminPortal = () => {
-  const { user, logout } = useContext(AuthContext);
+  const { user, logout, authChecked } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [activeSection, setActiveSection] = useState('dashboard');
   const [viewMode, setViewMode] = useState('list'); // 'list' or 'detail'
   const [selectedItem, setSelectedItem] = useState(null);
+  const [academicManagementExpanded, setAcademicManagementExpanded] = useState(false);
   const [notices, setNotices] = useState([]);
   const [news, setNews] = useState([]);
   const [teachers, setTeachers] = useState([]);
@@ -43,6 +58,13 @@ const AdminPortal = () => {
   const [isParentModalOpen, setIsParentModalOpen] = useState(false);
   const [isEditParentModalOpen, setIsEditParentModalOpen] = useState(false);
   const [selectedParent, setSelectedParent] = useState(null);
+  const [holidays, setHolidays] = useState([]);
+  const [heroSliders, setHeroSliders] = useState([]);
+  const [carousels, setCarousels] = useState([]);
+  const [editingHeroSlider, setEditingHeroSlider] = useState(null);
+  const [editingCarousel, setEditingCarousel] = useState(null);
+
+  // Subjects state
   const [subjects, setSubjects] = useState([]);
   const [subjectForm, setSubjectForm] = useState({
     name: '',
@@ -51,15 +73,16 @@ const AdminPortal = () => {
     applicableClassLevels: []
   });
   const [editingSubjectId, setEditingSubjectId] = useState(null);
+  const [subjectClassFilter, setSubjectClassFilter] = useState('');
+  const [subjectTypeFilter, setSubjectTypeFilter] = useState('');
+  const [subjectSearchTerm, setSubjectSearchTerm] = useState('');
   const [seedingSubjects, setSeedingSubjects] = useState(false);
+  const [clearingDuplicates, setClearingDuplicates] = useState(false);
+  const [selectedSubjects, setSelectedSubjects] = useState([]);
+  const [bulkOperationLoading, setBulkOperationLoading] = useState(false);
+
+  // Routines state
   const [routines, setRoutines] = useState([]);
-  const [holidays, setHolidays] = useState([]);
-  const [heroSliders, setHeroSliders] = useState([]);
-  const [carousels, setCarousels] = useState([]);
-  const [selectedClass, setSelectedClass] = useState('');
-  const [selectedDay, setSelectedDay] = useState('Monday');
-  const [editingHeroSlider, setEditingHeroSlider] = useState(null);
-  const [editingCarousel, setEditingCarousel] = useState(null);
   const [routineForm, setRoutineForm] = useState({
     class: '',
     section: 'A',
@@ -90,69 +113,12 @@ const AdminPortal = () => {
       endTime: times.end
     }));
   };
-  const [isEditRoutineModalOpen, setIsEditRoutineModalOpen] = useState(false);
-  const [selectedRoutine, setSelectedRoutine] = useState(null);
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
   const [editingHoliday, setEditingHoliday] = useState(null);
-
-  // Filter subjects based on selected class
-  const [filteredSubjects, setFilteredSubjects] = useState([]);
-  const [availableTeachers, setAvailableTeachers] = useState([]);
-
-  // Update filtered subjects when class changes
-  useEffect(() => {
-    const { class: selectedClass, subject: selectedSubject } = routineForm;
-    if (selectedClass && subjects.length > 0) {
-      const applicableSubjects = subjects.filter(subject =>
-        subject.applicableClassLevels && subject.applicableClassLevels.includes(selectedClass)
-      );
-      setFilteredSubjects(applicableSubjects);
-
-      // Clear selected subject if it's not applicable to the new class
-      if (selectedSubject) {
-        const selectedSubjectObj = subjects.find(s => s._id === selectedSubject);
-        if (!selectedSubjectObj || !selectedSubjectObj.applicableClassLevels.includes(selectedClass)) {
-          setRoutineForm(prev => ({ ...prev, subject: '' }));
-        }
-      }
-    } else {
-      setFilteredSubjects([]);
-      // Clear selections when no class is selected
-      if (selectedSubject) {
-        setRoutineForm(prev => ({ ...prev, subject: '' }));
-      }
-    }
-  }, [routineForm, subjects, classes]);
-
-  // Fetch available teachers when class, section, and subject change
-  useEffect(() => {
-    const fetchAvailableTeachers = async () => {
-      const { class: selectedClass, section, subject } = routineForm;
-      if (selectedClass && section && subject) {
-        try {
-          const response = await axios.get(`http://localhost:5000/api/routines/available-teachers?classLevel=${selectedClass}&section=${section}&subject=${subject}`, {
-            headers: {
-              'Authorization': `Bearer ${localStorage.getItem('token')}`
-            }
-          });
-          setAvailableTeachers(response.data);
-        } catch (err) {
-          console.error('Error fetching available teachers:', err);
-          setAvailableTeachers([]);
-        }
-      } else {
-        setAvailableTeachers([]);
-      }
-    };
-
-    fetchAvailableTeachers();
-  }, [routineForm]);
 
   // Filter states
   const [newsTypeFilter, setNewsTypeFilter] = useState('');
   const [newsTagFilter, setNewsTagFilter] = useState('');
-  const [subjectClassFilter, setSubjectClassFilter] = useState('');
-  const [clearingDuplicates, setClearingDuplicates] = useState(false);
   const [studentClassFilter, setStudentClassFilter] = useState('');
   const [studentSectionFilter, setStudentSectionFilter] = useState('');
   const [noticeTypeFilter, setNoticeTypeFilter] = useState('');
@@ -160,18 +126,20 @@ const AdminPortal = () => {
   // Map class levels from student format to subject format
   const mapClassLevel = (classLevel) => {
     const mapping = {
-      '1': 'I',
-      '2': 'II',
-      '3': 'III',
-      '4': 'IV',
-      '5': 'V',
-      '6': 'VI',
-      '7': 'VII',
-      '8': 'VIII',
-      '9': 'IX',
-      '10': 'X',
-      'SSC': 'SSC',
-      'HSC': 'HSC'
+      'Reception': 'Reception',
+      'Year 1': 'Year 1',
+      'Year 2': 'Year 2',
+      'Year 3': 'Year 3',
+      'Year 4': 'Year 4',
+      'Year 5': 'Year 5',
+      'Year 6': 'Year 6',
+      'Year 7': 'Year 7',
+      'Year 8': 'Year 8',
+      'Year 9': 'Year 9',
+      'Year 10': 'Year 10',
+      'Year 11': 'Year 11',
+      'Year 12': 'Year 12',
+      'Year 13': 'Year 13'
     };
     return mapping[classLevel] || classLevel;
   };
@@ -210,6 +178,12 @@ const AdminPortal = () => {
     console.log('AdminPortal - Current user:', user);
     console.log('AdminPortal - User role:', user?.role);
     console.log('AdminPortal - Token exists:', !!localStorage.getItem('token'));
+    console.log('AdminPortal - Auth checked:', authChecked);
+
+    // Only fetch data after authentication has been verified
+    if (!authChecked) {
+      return;
+    }
 
     const fetchData = async () => {
       const token = localStorage.getItem('token');
@@ -222,7 +196,7 @@ const AdminPortal = () => {
       }
 
       try {
-        const [noticesRes, newsRes, teachersRes, studentsRes, subjectsRes, routinesRes, classesRes, parentsRes, holidaysRes, heroSlidersRes, carouselsRes] = await Promise.all([
+        const [noticesRes, newsRes, teachersRes, studentsRes, classesRes, parentsRes, holidaysRes, heroSlidersRes, carouselsRes, subjectsRes, routinesRes] = await Promise.all([
           axios.get('http://localhost:5000/api/notices', {
             headers: {
               'Authorization': `Bearer ${token}`
@@ -239,16 +213,6 @@ const AdminPortal = () => {
             }
           }),
           axios.get('http://localhost:5000/api/students', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/subjects', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/routines', {
             headers: {
               'Authorization': `Bearer ${token}`
             }
@@ -277,19 +241,29 @@ const AdminPortal = () => {
             headers: {
               'Authorization': `Bearer ${token}`
             }
+          }),
+          axios.get('http://localhost:5000/api/subjects', {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/routines', {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
           })
         ]);
         setNotices(noticesRes.data);
         setNews(newsRes.data);
         setTeachers(teachersRes.data);
         setStudents(studentsRes.data);
-        setSubjects(subjectsRes.data);
-        setRoutines(routinesRes.data);
         setClasses(classesRes.data);
         setParents(parentsRes.data);
         setHolidays(holidaysRes.data);
         setHeroSliders(heroSlidersRes.data);
         setCarousels(carouselsRes.data);
+        setSubjects(subjectsRes.data);
+        setRoutines(routinesRes.data);
       } catch (err) {
         console.error('AdminPortal fetch error:', err);
         if (err.response?.status === 401) {
@@ -305,7 +279,30 @@ const AdminPortal = () => {
       }
     };
     fetchData();
-  }, [user, logout]);
+  }, [user, logout, authChecked]);
+
+  // Computed variables
+  const filteredSubjects = subjects.filter(subject => {
+    if (!routineForm.class) return true;
+    return subject.applicableClassLevels && subject.applicableClassLevels.includes(routineForm.class);
+  });
+
+  // Enhanced subject filtering for subjects management
+  const filteredSubjectsForManagement = subjects.filter(subject => {
+    // Class filter
+    if (subjectClassFilter && !subject.applicableClassLevels.includes(subjectClassFilter)) return false;
+    // Type filter
+    if (subjectTypeFilter && subject.type !== subjectTypeFilter) return false;
+    // Search filter
+    if (subjectSearchTerm && !subject.name.toLowerCase().includes(subjectSearchTerm.toLowerCase())) return false;
+    return true;
+  });
+
+  const availableTeachers = teachers.filter(teacher => {
+    if (!routineForm.subject) return true;
+    // Filter teachers who teach the selected subject
+    return teacher.subjects && teacher.subjects.includes(routineForm.subject);
+  });
 
   // GSAP animations
   useEffect(() => {
@@ -424,9 +421,9 @@ const AdminPortal = () => {
   const handleSubjectSubmit = async (e) => {
     e.preventDefault();
 
-    // Validate that papers are required if H.S.C is selected
-    if (subjectForm.applicableClassLevels.includes('HSC') && !subjectForm.papers.trim()) {
-      alert('Papers field is required when H.S.C is selected as an applicable class level.');
+    // Validate that papers are required if Year 12 or Year 13 is selected
+    if ((subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')) && !subjectForm.papers.trim()) {
+      alert('Papers field is required when Year 12 or Year 13 is selected as an applicable class level.');
       return;
     }
 
@@ -517,8 +514,8 @@ const AdminPortal = () => {
         ? prev.applicableClassLevels.filter(l => l !== level)
         : [...prev.applicableClassLevels, level];
 
-      // Clear papers if H.S.C is not selected
-      const newPapers = newLevels.includes('HSC') ? prev.papers : '';
+      // Clear papers if Year 12 or Year 13 is not selected
+      const newPapers = newLevels.includes('Year 12') || newLevels.includes('Year 13') ? prev.papers : '';
 
       return {
         ...prev,
@@ -526,6 +523,86 @@ const AdminPortal = () => {
         papers: newPapers
       };
     });
+  };
+
+  // Bulk operations handlers
+  const handleSelectAllSubjects = () => {
+    if (selectedSubjects.length === filteredSubjectsForManagement.length) {
+      setSelectedSubjects([]);
+    } else {
+      setSelectedSubjects(filteredSubjectsForManagement.map(s => s._id));
+    }
+  };
+
+  const handleSelectSubject = (subjectId) => {
+    setSelectedSubjects(prev =>
+      prev.includes(subjectId)
+        ? prev.filter(id => id !== subjectId)
+        : [...prev, subjectId]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (!window.confirm(`Are you sure you want to delete ${selectedSubjects.length} subjects? This action cannot be undone.`)) {
+      return;
+    }
+
+    setBulkOperationLoading(true);
+    try {
+      const deletePromises = selectedSubjects.map(id =>
+        axios.delete(`http://localhost:5000/api/subjects/${id}`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        })
+      );
+
+      await Promise.all(deletePromises);
+
+      // Refresh subjects
+      const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      setSubjects(subjectsResponse.data);
+      setSelectedSubjects([]);
+      alert(`${selectedSubjects.length} subjects deleted successfully!`);
+    } catch (error) {
+      console.error('Bulk delete error:', error);
+      alert('Failed to delete some subjects. Please try again.');
+    } finally {
+      setBulkOperationLoading(false);
+    }
+  };
+
+  const handleBulkEdit = async (updates) => {
+    setBulkOperationLoading(true);
+    try {
+      const updatePromises = selectedSubjects.map(id =>
+        axios.put(`http://localhost:5000/api/subjects/${id}`, updates, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        })
+      );
+
+      await Promise.all(updatePromises);
+
+      // Refresh subjects
+      const subjectsResponse = await axios.get('http://localhost:5000/api/subjects', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      setSubjects(subjectsResponse.data);
+      setSelectedSubjects([]);
+      alert(`${selectedSubjects.length} subjects updated successfully!`);
+    } catch (error) {
+      console.error('Bulk edit error:', error);
+      alert('Failed to update some subjects. Please try again.');
+    } finally {
+      setBulkOperationLoading(false);
+    }
+  };
+
+  // Clear all filters
+  const clearAllFilters = () => {
+    setSubjectClassFilter('');
+    setSubjectTypeFilter('');
+    setSubjectSearchTerm('');
   };
 
   const handleRoutineSubmit = async (e) => {
@@ -612,31 +689,7 @@ const AdminPortal = () => {
     }
   };
 
-  const handleDeleteRoutine = async (routineId) => {
-    if (!window.confirm('Are you sure you want to delete this routine? This action cannot be undone.')) {
-      return;
-    }
 
-    try {
-      await axios.delete(`http://localhost:5000/api/routines/${routineId}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-
-      // Remove from local state
-      setRoutines(prev => prev.filter(routine => routine._id !== routineId));
-      alert('Routine deleted successfully!');
-    } catch (error) {
-      console.error('Error deleting routine:', error);
-      alert(`Failed to delete routine: ${error.response?.data?.error || error.message}`);
-    }
-  };
-
-  const handleEditRoutine = (routine) => {
-    setSelectedRoutine(routine);
-    setIsEditRoutineModalOpen(true);
-  };
 
   const handleRoutineUpdated = (updatedRoutine) => {
     setRoutines(prev => prev.map(routine =>
@@ -948,7 +1001,22 @@ const AdminPortal = () => {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  // Wait for authentication check to complete before showing access denied
+  if (!authChecked) {
+    return (
+      <div className="text-center mt-10 p-8">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 max-w-md mx-auto">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <h2 className="text-xl font-bold text-blue-800 mb-4">Verifying Authentication</h2>
+          <p className="text-blue-600">
+            Please wait while we verify your session...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || (user.role !== 'admin' && user.role !== 'Super Admin')) {
     return (
       <div className="text-center mt-10 p-8">
         <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md mx-auto">
@@ -1292,10 +1360,71 @@ const AdminPortal = () => {
         }, {});
 
         const studentBreakdown = students.reduce((acc, student) => {
-          const classLevel = mapClassLevel(student.class.toString());
+          const classLevel = student.class.toString();
           acc[classLevel] = (acc[classLevel] || 0) + 1;
           return acc;
         }, {});
+
+        // Prepare data for charts
+        const teacherChartData = Object.entries(teacherBreakdown).map(([rank, count]) => ({
+          rank: rank.replace(' ', '\n'),
+          count,
+          color: rank === 'Principal' ? '#8B5CF6' :
+                 rank === 'Vice Principal' ? '#A855F7' :
+                 rank === 'Senior Teacher' ? '#C084FC' :
+                 rank === 'Associate Teacher' ? '#DDD6FE' : '#EDE9FE'
+        }));
+
+        const studentChartData = Object.entries(studentBreakdown).map(([classLevel, count]) => ({
+          class: classLevel,
+          students: count
+        }));
+
+        const genderBreakdown = students.reduce((acc, student) => {
+          acc[student.gender] = (acc[student.gender] || 0) + 1;
+          return acc;
+        }, {});
+
+        const genderChartData = [
+          {
+            id: 'Male',
+            label: 'Male',
+            value: genderBreakdown['Male'] || 0,
+            color: '#3B82F6'
+          },
+          {
+            id: 'Female',
+            label: 'Female',
+            value: genderBreakdown['Female'] || 0,
+            color: '#EC4899'
+          }
+        ];
+
+        const chartOptions = {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'top',
+            },
+            title: {
+              display: true,
+              text: 'Student Distribution by Class',
+            },
+          },
+        };
+
+        const studentBarData = {
+          labels: Object.keys(studentBreakdown),
+          datasets: [
+            {
+              label: 'Number of Students',
+              data: Object.values(studentBreakdown),
+              backgroundColor: 'rgba(59, 130, 246, 0.8)',
+              borderColor: 'rgba(59, 130, 246, 1)',
+              borderWidth: 1,
+            },
+          ],
+        };
 
         return (
           <div className="space-y-8">
@@ -1361,12 +1490,150 @@ const AdminPortal = () => {
                 <div className="text-left">
                   <h4 className="text-sm font-medium text-orange-700 mb-2 font-sans">Students by Class:</h4>
                   <div className="space-y-1 max-h-32 overflow-y-auto">
-                    {['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'SSC', 'HSC'].map(classLevel => (
+                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map(classLevel => (
                       <div key={classLevel} className="flex justify-between items-center text-sm font-sans">
-                        <span className="text-orange-600">Class {classLevel}</span>
+                        <span className="text-orange-600">{classLevel}</span>
                         <span className="font-semibold text-orange-800">{studentBreakdown[classLevel] || 0}</span>
                       </div>
                     ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Advanced Charts Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Student Distribution Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Student Distribution by Class</h3>
+                <div className="h-80">
+                  <Bar data={studentBarData} options={chartOptions} />
+                </div>
+              </div>
+
+              {/* Teacher Distribution Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Teacher Distribution by Rank</h3>
+                <div className="h-80">
+                  <ResponsiveBar
+                    data={teacherChartData}
+                    keys={['count']}
+                    indexBy="rank"
+                    margin={{ top: 20, right: 30, bottom: 50, left: 60 }}
+                    padding={0.3}
+                    colors={(d) => d.data.color}
+                    axisBottom={{
+                      tickSize: 5,
+                      tickPadding: 5,
+                      tickRotation: 0,
+                      legend: 'Teacher Rank',
+                      legendPosition: 'middle',
+                      legendOffset: 40
+                    }}
+                    axisLeft={{
+                      tickSize: 5,
+                      tickPadding: 5,
+                      tickRotation: 0,
+                      legend: 'Count',
+                      legendPosition: 'middle',
+                      legendOffset: -50
+                    }}
+                    labelSkipWidth={12}
+                    labelSkipHeight={12}
+                    animate={true}
+                    motionStiffness={90}
+                    motionDamping={15}
+                  />
+                </div>
+              </div>
+
+              {/* Gender Distribution Pie Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Student Gender Distribution</h3>
+                <div className="h-80">
+                  <ResponsivePie
+                    data={genderChartData}
+                    margin={{ top: 40, right: 80, bottom: 80, left: 80 }}
+                    innerRadius={0.5}
+                    padAngle={0.7}
+                    cornerRadius={3}
+                    activeOuterRadiusOffset={8}
+                    colors={{ datum: 'data.color' }}
+                    borderWidth={1}
+                    borderColor={{ from: 'color', modifiers: [['darker', 0.2]] }}
+                    arcLinkLabelsSkipAngle={10}
+                    arcLinkLabelsTextColor="#333333"
+                    arcLinkLabelsThickness={2}
+                    arcLinkLabelsColor={{ from: 'color' }}
+                    arcLabelsSkipAngle={10}
+                    arcLabelsTextColor={{ from: 'color', modifiers: [['darker', 2]] }}
+                    animate={true}
+                    motionStiffness={90}
+                    motionDamping={15}
+                    legends={[
+                      {
+                        anchor: 'bottom',
+                        direction: 'row',
+                        justify: false,
+                        translateX: 0,
+                        translateY: 56,
+                        itemsSpacing: 0,
+                        itemWidth: 100,
+                        itemHeight: 18,
+                        itemTextColor: '#999',
+                        itemDirection: 'left-to-right',
+                        itemOpacity: 1,
+                        symbolSize: 18,
+                        symbolShape: 'circle',
+                        effects: [
+                          {
+                            on: 'hover',
+                            style: {
+                              itemTextColor: '#000'
+                            }
+                          }
+                        ]
+                      }
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Content Analytics Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Content Analytics</h3>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center p-4 bg-blue-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-blue-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Total Notices</span>
+                    </div>
+                    <span className="text-2xl font-bold text-blue-600">{notices.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center p-4 bg-green-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-green-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Total News</span>
+                    </div>
+                    <span className="text-2xl font-bold text-green-600">{news.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center p-4 bg-purple-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-purple-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Published Content</span>
+                    </div>
+                    <span className="text-2xl font-bold text-purple-600">
+                      {notices.filter(n => n.published).length + news.filter(n => n.published).length}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center p-4 bg-orange-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-orange-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Draft Content</span>
+                    </div>
+                    <span className="text-2xl font-bold text-orange-600">
+                      {notices.filter(n => !n.published).length + news.filter(n => !n.published).length}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -2736,11 +3003,6 @@ const AdminPortal = () => {
         );
       }
       case 'subjects': {
-        const filteredSubjects = subjects.filter(subject => {
-          if (subjectClassFilter && !subject.applicableClassLevels.includes(subjectClassFilter)) return false;
-          return true;
-        });
-
         return (
           <div>
             <div className="flex justify-between items-center mb-6">
@@ -2770,6 +3032,14 @@ const AdminPortal = () => {
                         }
                       });
                       setSubjects(subjectsResponse.data);
+
+                      // Refresh classes to include the new subject
+                      const classesResponse = await axios.get('http://localhost:5000/api/classes', {
+                        headers: {
+                          'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        }
+                      });
+                      setClasses(classesResponse.data);
                     } catch {
                       alert('Failed to seed subjects. They may already be seeded.');
                     } finally {
@@ -2817,88 +3087,194 @@ const AdminPortal = () => {
               </div>
             </div>
 
-            {/* Filters */}
+            {/* Enhanced Filters */}
             <div className="bg-white p-4 rounded-lg shadow mb-6">
-              <div className="flex flex-wrap gap-4 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Search Subjects</label>
+                  <input
+                    type="text"
+                    value={subjectSearchTerm}
+                    onChange={(e) => setSubjectSearchTerm(e.target.value)}
+                    placeholder="Search by name..."
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
                   <select
                     value={subjectClassFilter}
                     onChange={(e) => setSubjectClassFilter(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
                   >
                     <option value="">All Classes</option>
-                    <option value="I">Class I</option>
-                    <option value="II">Class II</option>
-                    <option value="III">Class III</option>
-                    <option value="IV">Class IV</option>
-                    <option value="V">Class V</option>
-                    <option value="VI">Class VI</option>
-                    <option value="VII">Class VII</option>
-                    <option value="VIII">Class VIII</option>
-                    <option value="IX">Class IX</option>
-                    <option value="X">Class X</option>
-                    <option value="HSC">HSC</option>
+                    <option value="Reception">Reception</option>
+                    <option value="Year 1">Year 1</option>
+                    <option value="Year 2">Year 2</option>
+                    <option value="Year 3">Year 3</option>
+                    <option value="Year 4">Year 4</option>
+                    <option value="Year 5">Year 5</option>
+                    <option value="Year 6">Year 6</option>
+                    <option value="Year 7">Year 7</option>
+                    <option value="Year 8">Year 8</option>
+                    <option value="Year 9">Year 9</option>
+                    <option value="Year 10">Year 10</option>
+                    <option value="Year 11">Year 11</option>
+                    <option value="Year 12">Year 12</option>
+                    <option value="Year 13">Year 13</option>
                   </select>
                 </div>
-                <button
-                  onClick={() => {
-                    setSubjectClassFilter('');
-                  }}
-                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
-                >
-                  Clear Filter
-                </button>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Type</label>
+                  <select
+                    value={subjectTypeFilter}
+                    onChange={(e) => setSubjectTypeFilter(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  >
+                    <option value="">All Types</option>
+                    <option value="main">Main Subject</option>
+                    <option value="optional">Optional Subject</option>
+                  </select>
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={clearAllFilters}
+                    className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                  >
+                    Clear All
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredSubjects.map((subject) => (
-                <div key={subject._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
-                  <div className="flex flex-col h-full">
-                    <div className="flex-1">
-                      <h3 className="font-bold text-lg mb-2">{subject.name}</h3>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className={`px-2 py-1 rounded text-xs font-medium ${
-                          subject.type === 'main' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
-                        }`}>
-                          {subject.type}
-                        </span>
-                        {subject.papers && subject.applicableClassLevels.includes('HSC') && (
-                          <span className="px-2 py-1 rounded text-xs bg-purple-100 text-purple-800">
-                            {subject.papers} Paper{subject.papers !== '1st' && subject.papers !== '2nd' ? 's' : ''}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        <p>📚 Applicable Classes: {subject.applicableClassLevels.join(', ')}</p>
-                      </div>
-                    </div>
+            {/* Bulk Actions */}
+            {selectedSubjects.length > 0 && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <span className="text-sm font-medium text-blue-800">
+                      {selectedSubjects.length} subject{selectedSubjects.length !== 1 ? 's' : ''} selected
+                    </span>
+                    <button
+                      onClick={handleSelectAllSubjects}
+                      className="text-sm text-blue-600 hover:text-blue-800 underline"
+                    >
+                      {selectedSubjects.length === filteredSubjectsForManagement.length ? 'Deselect All' : 'Select All'}
+                    </button>
+                  </div>
+                  <div className="flex space-x-2">
+                    <button
+                      onClick={() => handleBulkEdit({ type: 'optional' })}
+                      disabled={bulkOperationLoading}
+                      className="px-3 py-1 bg-yellow-500 text-white text-sm rounded hover:bg-yellow-600 disabled:opacity-50"
+                    >
+                      Mark as Optional
+                    </button>
+                    <button
+                      onClick={() => handleBulkEdit({ type: 'main' })}
+                      disabled={bulkOperationLoading}
+                      className="px-3 py-1 bg-green-500 text-white text-sm rounded hover:bg-green-600 disabled:opacity-50"
+                    >
+                      Mark as Main
+                    </button>
+                    <button
+                      onClick={handleBulkDelete}
+                      disabled={bulkOperationLoading}
+                      className="px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600 disabled:opacity-50"
+                    >
+                      {bulkOperationLoading ? 'Deleting...' : 'Delete Selected'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                        Created: {new Date(subject.createdAt || Date.now()).toLocaleDateString()}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredSubjectsForManagement.map((subject) => {
+                // Find teacher assignments for this subject
+                const teacherAssignments = [];
+                classes.forEach(cls => {
+                  const assignment = cls.teacherAssignments?.find(ta => ta.subject.toString() === subject._id.toString());
+                  if (assignment) {
+                    const teacher = teachers.find(t => t.user.toString() === assignment.teacher.toString());
+                    if (teacher) {
+                      teacherAssignments.push({
+                        class: cls.level,
+                        teacher: teacher.name
+                      });
+                    }
+                  }
+                });
+
+                return (
+                  <div key={subject._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                    <div className="flex flex-col h-full">
+                      {/* Selection Checkbox */}
+                      <div className="flex items-start mb-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedSubjects.includes(subject._id)}
+                          onChange={() => handleSelectSubject(subject._id)}
+                          className="mt-1 mr-3"
+                        />
+                        <div className="flex-1">
+                          <h3 className="font-bold text-lg mb-2">{subject.name}</h3>
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className={`px-2 py-1 rounded text-xs font-medium ${
+                              subject.type === 'main' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                            }`}>
+                              {subject.type}
+                            </span>
+                            {subject.papers && (subject.applicableClassLevels.includes('Year 12') || subject.applicableClassLevels.includes('Year 13')) && (
+                              <span className="px-2 py-1 rounded text-xs bg-purple-100 text-purple-800">
+                                {subject.papers} Paper{subject.papers !== '1st' && subject.papers !== '2nd' ? 's' : ''}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-sm text-gray-600 mb-3">
+                            <p>📚 Classes: {subject.applicableClassLevels.join(', ')}</p>
+                            {teacherAssignments.length > 0 && (
+                              <div className="mt-2">
+                                <p className="font-medium text-gray-700">👨‍🏫 Teachers:</p>
+                                {teacherAssignments.slice(0, 2).map((assignment, idx) => (
+                                  <p key={idx} className="text-xs text-gray-600">
+                                    {assignment.class}: {assignment.teacher}
+                                  </p>
+                                ))}
+                                {teacherAssignments.length > 2 && (
+                                  <p className="text-xs text-gray-500">+{teacherAssignments.length - 2} more</p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => handleEditSubject(subject)}
-                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
-                          title="Edit Subject"
-                        >
-                          ✏️ Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteSubject(subject._id)}
-                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
-                          title="Delete Subject"
-                        >
-                          🗑️ Delete
-                        </button>
+
+                      <div className="flex items-center justify-between mt-auto pt-3 border-t border-gray-100">
+                        <div className="text-xs text-gray-500">
+                          Created: {new Date(subject.createdAt || Date.now()).toLocaleDateString()}
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => handleEditSubject(subject)}
+                            className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                            title="Edit Subject"
+                          >
+                            ✏️ Edit
+                          </button>
+                          <button
+                            onClick={() => handleDeleteSubject(subject._id)}
+                            className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                            title="Delete Subject"
+                          >
+                            🗑️ Delete
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {subjects.length === 0 && (
@@ -2945,6 +3321,22 @@ const AdminPortal = () => {
                     {seedingSubjects ? '🌱 Seeding...' : '🌱 Seed Default Subjects'}
                   </button>
                 </div>
+              </div>
+            )}
+
+            {filteredSubjectsForManagement.length === 0 && subjects.length > 0 && (
+              <div className="text-center py-12 bg-gray-50 rounded-xl">
+                <div className="text-4xl mb-4">🔍</div>
+                <h3 className="text-xl font-bold text-gray-600 mb-2">No subjects match your filters</h3>
+                <p className="text-gray-500 text-sm mb-4">
+                  Try adjusting your search criteria or clear all filters.
+                </p>
+                <button
+                  onClick={clearAllFilters}
+                  className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition duration-200"
+                >
+                  Clear All Filters
+                </button>
               </div>
             )}
           </div>
@@ -3014,7 +3406,7 @@ const AdminPortal = () => {
                     Applicable Class Levels *
                   </label>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                    {['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'].map(level => (
+                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map(level => (
                       <label key={level} className="flex items-center">
                         <input
                           type="checkbox"
@@ -3022,7 +3414,7 @@ const AdminPortal = () => {
                           onChange={() => handleClassLevelToggle(level)}
                           className="mr-2"
                         />
-                        <span className="text-sm">Class {level}</span>
+                        <span className="text-sm">{level}</span>
                       </label>
                     ))}
                   </div>
@@ -3089,17 +3481,17 @@ const AdminPortal = () => {
                   </select>
                 </div>
 
-                {subjectForm.applicableClassLevels.includes('HSC') && (
+                {(subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')) && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Papers (Required for H.S.C)
+                      Papers (Required for Year 12/13)
                     </label>
                     <input
                       type="text"
                       value={subjectForm.papers}
                       onChange={(e) => setSubjectForm({...subjectForm, papers: e.target.value})}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      required={subjectForm.applicableClassLevels.includes('HSC')}
+                      required={subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')}
                     />
                   </div>
                 )}
@@ -3109,7 +3501,7 @@ const AdminPortal = () => {
                     Applicable Class Levels *
                   </label>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                    {['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'HSC'].map(level => (
+                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map(level => (
                       <label key={level} className="flex items-center">
                         <input
                           type="checkbox"
@@ -3117,7 +3509,7 @@ const AdminPortal = () => {
                           onChange={() => handleClassLevelToggle(level)}
                           className="mr-2"
                         />
-                        <span className="text-sm">Class {level}</span>
+                        <span className="text-sm">{level}</span>
                       </label>
                     ))}
                   </div>
@@ -3297,206 +3689,27 @@ const AdminPortal = () => {
         );
       case 'routines':
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Class Routines Management</h2>
-              <button
-                onClick={() => setActiveSection('add-routine')}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-              >
-                + Add Routine
-              </button>
-            </div>
-
-            {/* Filters */}
-            <div className="bg-white p-4 rounded-lg shadow mb-6">
-              <div className="flex flex-wrap gap-4 items-end">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
-                  <select
-                    value={selectedClass}
-                    onChange={(e) => setSelectedClass(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">All Classes</option>
-                    {classes.map(cls => (
-                      <option key={cls._id} value={cls.level}>{cls.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Day</label>
-                  <select
-                    value={selectedDay}
-                    onChange={(e) => setSelectedDay(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                      <option key={day} value={day}>{day}</option>
-                    ))}
-                  </select>
-                </div>
-                <button
-                  onClick={() => { setSelectedClass(''); setSelectedDay('Monday'); }}
-                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
-                >
-                  Clear Filters
-                </button>
-              </div>
-            </div>
-
-            {/* Routines Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {routines
-                .filter(routine => (!selectedClass || routine?.classLevel === selectedClass) &&
-                                  (!selectedDay || routine?.dayOfWeek === selectedDay))
-                .map((routine) => (
-                  <div key={routine?._id || Math.random()} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <h3 className="font-bold text-lg">{routine?.subject?.name || 'Unknown Subject'}</h3>
-                        <p className="text-gray-600 text-sm">
-                          Class {routine?.classLevel || 'Unknown'} - {routine?.dayOfWeek || 'Unknown Day'}
-                        </p>
-                      </div>
-                      <div className="flex space-x-2">
-                        <button
-                          onClick={() => handleEditRoutine(routine)}
-                          className="text-blue-500 hover:text-blue-700 text-sm"
-                          title="Edit Routine"
-                        >
-                          ✏️ Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteRoutine(routine._id)}
-                          className="text-red-500 hover:text-red-700 text-sm"
-                          title="Delete Routine"
-                        >
-                          🗑️ Delete
-                        </button>
-                      </div>
-                    </div>
-                    <div className="text-sm text-gray-600 space-y-1">
-                      <p><strong>Period:</strong> {routine?.period || 'N/A'}</p>
-                      <p><strong>Time:</strong> {routine?.startTime || 'N/A'} - {routine?.endTime || 'N/A'}</p>
-                      <p><strong>Teacher:</strong> {routine?.teacher?.name || teachers?.find(t => String(t.user?._id) === String(routine?.teacher))?.name || 'Unknown Teacher'}</p>
-                      <p><strong>Room:</strong> {routine?.room || 'N/A'}</p>
-                    </div>
-                  </div>
-                ))}
-            </div>
-
-            {routines.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">📅</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Routines Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
-                  Create class routines to organize your school's schedule.
-                </p>
-                <button
-                  onClick={() => setActiveSection('add-routine')}
-                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
-                >
-                  Create First Routine
-                </button>
-              </div>
-            )}
-          </div>
+          <ClassSchedules
+            routines={routines}
+            setRoutines={setRoutines}
+            classes={classes}
+            subjects={subjects}
+            teachers={teachers}
+            onRoutineUpdated={handleRoutineUpdated}
+          />
         );
       case 'appoint-teachers':
         return (
           <div>
-            <h2 className="text-2xl font-bold mb-6">Appoint Teachers to Classes</h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {classes.map(cls => (
-                <div key={cls._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 admin-card">
-                  <h3 className="text-xl font-heading font-bold mb-4">Class {cls.level}</h3>
-
-                  <div className="space-y-4">
-                    {cls.subjects.map(subject => {
-                      const assignment = cls.teacherAssignments?.find(ta => ta.subject._id === subject._id);
-                      return (
-                        <div key={subject._id} className="bg-white/80 rounded-lg shadow hover:shadow-lg transition duration-200 p-3">
-                          <div className="flex justify-between items-center mb-2">
-                            <span className="font-medium">{subject.name}</span>
-                            {assignment ? (
-                              <span className="text-green-600 text-sm">✓ Appointed</span>
-                              ) : (
-                              <span className="text-red-600 text-sm">✗ Not Appointed</span>
-                              )}
-                          </div>
-
-                          <select
-                            value={assignment?.teacher?._id || ''}
-                            onChange={async (e) => {
-                              const teacherId = e.target.value;
-                              try {
-                                if (teacherId) {
-                                  // Appoint teacher
-                                  await axios.post(`http://localhost:5000/api/classes/${cls._id}/teacher-appointments`, {
-                                    subject: subject._id,
-                                    teacher: teacherId
-                                  }, {
-                                    headers: {
-                                      'Authorization': `Bearer ${localStorage.getItem('token')}`
-                                    }
-                                  });
-                                  alert('Teacher appointed successfully!');
-                                } else if (assignment) {
-                                  // Remove appointment
-                                  await axios.delete(`http://localhost:5000/api/classes/${cls._id}/teacher-appointments/${assignment._id}`, {
-                                    headers: {
-                                      'Authorization': `Bearer ${localStorage.getItem('token')}`
-                                    }
-                                  });
-                                  alert('Teacher appointment removed successfully!');
-                                }
- 
-                                // Refresh classes
-                                const classesResponse = await axios.get('http://localhost:5000/api/classes', {
-                                  headers: {
-                                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                                  }
-                                });
-                                setClasses(classesResponse.data);
-                              } catch (err) {
-                                console.error('Error updating teacher appointment:', err);
-                                alert(`Failed to ${teacherId ? 'appoint' : 'remove'} teacher appointment`);
-                              }
-                            }}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="">Select Teacher</option>
-                            {teachers.map(teacher => (
-                              <option key={teacher._id} value={teacher.user?._id || teacher._id}>
-                                {teacher.name} ({teacher.rank})
-                              </option>
-                            ))}
-                          </select>
-
-                          {assignment && (
-                            <p className="text-sm text-gray-600 mt-1">
-                              Appointed to: {assignment.teacher.name}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('dashboard')}
+                className="mr-4 text-blue-600 hover:text-blue-800"
+              >
+                ← Back to Dashboard
+              </button>
             </div>
-
-            {classes.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">🏫</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Classes Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
-                  Create classes first before assigning teachers.
-                </p>
-              </div>
-            )}
+            <TeacherAppointments />
           </div>
         );
       case 'hero-sliders':
@@ -4318,6 +4531,14 @@ const AdminPortal = () => {
             </form>
           </div>
         );
+      case 'fees':
+        return <FeeManagement />;
+      case 'exam-schedules':
+        return <ExamSchedules />;
+      case 'analytics':
+        return <AnalyticsDashboard />;
+      case 'settings':
+        return <SettingsManagement />;
       case 'holidays':
         return (
           <div>
@@ -4414,6 +4635,10 @@ const AdminPortal = () => {
             )}
           </div>
         );
+      case 'events':
+        return <EventManagement />;
+      case 'support':
+        return <SupportSystem />;
       default:
         return <div>Section not found</div>;
     }
@@ -4445,94 +4670,183 @@ const AdminPortal = () => {
             >
               📊 Dashboard
             </button>
-            <button
-              onClick={() => setActiveSection('notices')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'notices' || activeSection === 'add-notice' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📢 Notices
-            </button>
-            <button
-              onClick={() => setActiveSection('news')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'news' || activeSection === 'add-news' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📰 News
-            </button>
-            <button
-              onClick={() => setActiveSection('teachers')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              👨‍🏫 Teachers
-            </button>
-            <button
-              onClick={() => setActiveSection('students')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'students' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              👨‍🎓 Students
-            </button>
-            <button
-              onClick={() => setActiveSection('parents')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'parents' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              👨‍👩‍👧‍👦 Parents
-            </button>
-            <button
-              onClick={() => setActiveSection('subjects')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'subjects' || activeSection === 'add-subject' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📚 Subjects
-            </button>
-            <button
-              onClick={() => setActiveSection('appoint-teachers')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'appoint-teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              👨‍🏫 Appoint Teachers
-            </button>
-            <button
-              onClick={() => setActiveSection('routines')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'routines' || activeSection === 'add-routine' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📅 Routines
-            </button>
-            <button
-              onClick={() => setActiveSection('hero-sliders')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'hero-sliders' || activeSection === 'add-hero-slider' || activeSection === 'edit-hero-slider' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              🎠 Hero Sliders
-            </button>
-            <button
-              onClick={() => setActiveSection('carousels')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'carousels' || activeSection === 'add-carousel' || activeSection === 'edit-carousel' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              🎡 Carousels
-            </button>
-            <button
-              onClick={() => setActiveSection('holidays')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'holidays' || activeSection === 'add-holiday' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              🎉 Holidays
-            </button>
+
+            {/* Academic Management Section */}
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              <button
+                onClick={() => setAcademicManagementExpanded(!academicManagementExpanded)}
+                className="menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 bg-blue-50 text-blue-700 hover:bg-blue-100 flex items-center justify-between"
+              >
+                <span>🎓 Academic Management</span>
+                <span className={`transform transition-transform ${academicManagementExpanded ? 'rotate-90' : ''}`}>▶</span>
+              </button>
+
+              {academicManagementExpanded && (
+                <div className="ml-4 mt-2 space-y-1">
+                  <button
+                    onClick={() => setActiveSection('subjects')}
+                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
+                      activeSection === 'subjects' || activeSection === 'add-subject' || activeSection === 'edit-subject' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
+                    }`}
+                  >
+                    📚 Subjects
+                  </button>
+                  <button
+                    onClick={() => setActiveSection('appoint-teachers')}
+                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
+                      activeSection === 'appoint-teachers' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
+                    }`}
+                  >
+                    👨‍🏫 Teacher Appointments
+                  </button>
+                  <button
+                    onClick={() => setActiveSection('routines')}
+                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
+                      activeSection === 'routines' || activeSection === 'add-routine' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
+                    }`}
+                  >
+                    📅 Class Schedules
+                  </button>
+                  <button
+                    onClick={() => setActiveSection('exam-schedules')}
+                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
+                      activeSection === 'exam-schedules' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
+                    }`}
+                  >
+                    📝 Exam Schedules
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Fee Collection Section */}
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              <button
+                onClick={() => setActiveSection('fees')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'fees' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                💰 Fee Collection
+              </button>
+            </div>
+
+            {/* User Management Section */}
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">User Management</div>
+              <button
+                onClick={() => setActiveSection('teachers')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                👨‍🏫 Teachers
+              </button>
+              <button
+                onClick={() => setActiveSection('students')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'students' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                👨‍🎓 Students
+              </button>
+              <button
+                onClick={() => setActiveSection('parents')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'parents' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                👨‍👩‍👧‍👦 Parents
+              </button>
+            </div>
+
+            {/* Analytics and Reports Section */}
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">Analytics & Reports</div>
+              <button
+                onClick={() => setActiveSection('analytics')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'analytics' ? 'bg-purple-100 text-purple-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                📊 Analytics Dashboard
+              </button>
+            </div>
+
+            {/* System Settings Section */}
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">System Settings</div>
+              <button
+                onClick={() => setActiveSection('settings')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'settings' ? 'bg-indigo-100 text-indigo-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                ⚙️ Settings & Configuration
+              </button>
+            </div>
+
+            {/* Content Management Section */}
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">Content Management</div>
+              <button
+                onClick={() => setActiveSection('notices')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'notices' || activeSection === 'add-notice' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                📢 Notices
+              </button>
+              <button
+                onClick={() => setActiveSection('news')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'news' || activeSection === 'add-news' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                📰 News
+              </button>
+              <button
+                onClick={() => setActiveSection('hero-sliders')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'hero-sliders' || activeSection === 'add-hero-slider' || activeSection === 'edit-hero-slider' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                🎠 Hero Sliders
+              </button>
+              <button
+                onClick={() => setActiveSection('carousels')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'carousels' || activeSection === 'add-carousel' || activeSection === 'edit-carousel' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                🎡 Carousels
+              </button>
+              <button
+                onClick={() => setActiveSection('holidays')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'holidays' || activeSection === 'add-holiday' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                🎉 Holidays
+              </button>
+              <button
+                onClick={() => setActiveSection('events')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'events' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                📅 Events
+              </button>
+              <button
+                onClick={() => setActiveSection('support')}
+                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                  activeSection === 'support' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
+                }`}
+              >
+                🆘 Support & Helpdesk
+              </button>
+            </div>
+
             <button
               onClick={handleLogout}
               className="menu-item w-full text-left px-4 py-3 bg-gray-100 text-red-700 hover:bg-red-100 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg"
@@ -4631,15 +4945,6 @@ const AdminPortal = () => {
         }}
       />
 
-      {/* Edit Routine Modal */}
-      <EditRoutineModal
-        isOpen={isEditRoutineModalOpen}
-        onClose={() => setIsEditRoutineModalOpen(false)}
-        routine={selectedRoutine}
-        onRoutineUpdated={handleRoutineUpdated}
-        classes={classes}
-        subjects={subjects}
-      />
 
       {/* Add Holiday Modal */}
       <AddHolidayModal

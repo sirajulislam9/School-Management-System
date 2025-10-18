@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 const Carousel = require('../models/Carousel');
 const multer = require('multer');
 const path = require('path');
@@ -50,11 +50,7 @@ router.get('/', async (req, res) => {
 });
 
 // Get all carousels for admin
-router.get('/admin', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.get('/admin', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const carousels = await Carousel.find().sort({ order: 1 });
     res.json(carousels);
@@ -77,10 +73,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create carousel (admin only)
-router.post('/', auth, upload.single('image'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.post('/', auth, requireRole('Super Admin'), upload.single('image'), async (req, res) => {
 
   const { title, text, cssClass, order, active } = req.body;
 
@@ -107,10 +100,7 @@ router.post('/', auth, upload.single('image'), async (req, res) => {
 });
 
 // Update carousel (admin only)
-router.put('/:id', auth, upload.single('image'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.put('/:id', auth, requireRole('Super Admin'), upload.single('image'), async (req, res) => {
 
   const { title, text, cssClass, order, active } = req.body;
 
@@ -147,10 +137,7 @@ router.put('/:id', auth, upload.single('image'), async (req, res) => {
 });
 
 // Delete carousel (admin only)
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 
   try {
     const carousel = await Carousel.findById(req.params.id);

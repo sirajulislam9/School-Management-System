@@ -66,14 +66,55 @@ routineSchema.methods.checkConflict = async function() {
 
 // Static method to check for conflicts (used in routes)
 routineSchema.statics.checkConflicts = async function(routineData) {
+  console.log('[DEBUG] checkConflicts called with:', routineData);
+
+  const teacherConflictQuery = {
+    teacher: routineData.teacher,
+    dayOfWeek: routineData.dayOfWeek,
+    startTime: routineData.startTime,
+    isActive: true
+  };
+  if (routineData._id) teacherConflictQuery._id = { $ne: routineData._id };
+
+  const classPeriodConflictQuery = {
+    classLevel: routineData.classLevel,
+    section: routineData.section,
+    dayOfWeek: routineData.dayOfWeek,
+    period: routineData.period,
+    isActive: true
+  };
+  if (routineData._id) classPeriodConflictQuery._id = { $ne: routineData._id };
+
+  const roomConflictQuery = {
+    room: routineData.room,
+    dayOfWeek: routineData.dayOfWeek,
+    startTime: routineData.startTime,
+    isActive: true
+  };
+  if (routineData._id) roomConflictQuery._id = { $ne: routineData._id };
+
+  console.log('[DEBUG] Teacher conflict query:', teacherConflictQuery);
+  console.log('[DEBUG] Class period conflict query:', classPeriodConflictQuery);
+  console.log('[DEBUG] Room conflict query:', roomConflictQuery);
+
   const conflicts = await this.find({
     $or: [
-      { teacher: routineData.teacher, dayOfWeek: routineData.dayOfWeek, startTime: routineData.startTime },
-      { classLevel: routineData.classLevel, section: routineData.section, dayOfWeek: routineData.dayOfWeek, period: routineData.period }
-    ],
-    _id: { $ne: routineData._id || null },
-    isActive: true
+      teacherConflictQuery,
+      classPeriodConflictQuery,
+      roomConflictQuery
+    ]
   });
+
+  console.log('[DEBUG] Raw conflicts found:', conflicts.length, conflicts.map(c => ({
+    id: c._id,
+    teacher: c.teacher,
+    room: c.room,
+    classLevel: c.classLevel,
+    section: c.section,
+    dayOfWeek: c.dayOfWeek,
+    period: c.period,
+    startTime: c.startTime
+  })));
 
   return conflicts;
 };

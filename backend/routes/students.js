@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 const Student = require('../models/Student');
 const User = require('../models/User');
 const multer = require('multer');
@@ -41,11 +41,7 @@ const upload = multer({
 });
 
 // Get all students (admin only)
-router.get('/', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.get('/', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const students = await Student.find()
       .populate('user', 'name email')
@@ -58,11 +54,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Get students by class (admin only)
-router.get('/class/:className', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.get('/class/:className', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const students = await Student.find({
       class: req.params.className,
@@ -78,11 +70,7 @@ router.get('/class/:className', auth, async (req, res) => {
 });
 
 // Get next student ID for a class
-router.get('/next-id/:className', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.get('/next-id/:className', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const studentId = await Student.generateNextId(req.params.className);
     res.json({ studentId });
@@ -92,11 +80,7 @@ router.get('/next-id/:className', auth, async (req, res) => {
 });
 
 // Get single student by ID
-router.get('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.get('/:id', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const student = await Student.findById(req.params.id)
       .populate('user', 'name email')
@@ -140,22 +124,34 @@ router.get('/student/:studentId', auth, async (req, res) => {
 });
 
 // Create student (admin only)
-router.post('/', auth, upload.single('profilePhoto'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.post('/', auth, requireRole('Super Admin'), upload.single('profilePhoto'), async (req, res) => {
+  // Temporarily disable detailed logging for production
+  // console.log('=== STUDENT CREATION REQUEST ===');
+  // console.log('Headers:', req.headers);
+  // console.log('Body keys:', Object.keys(req.body));
+  // console.log('Body values:', req.body);
+  // console.log('File:', req.file);
 
-  // Parse subjects array from FormData
-  const subjects = [];
-  Object.keys(req.body).forEach(key => {
-    const match = key.match(/^subjects\[(\d+)\]\[(\w+)\]$/);
-    if (match) {
-      const index = parseInt(match[1]);
-      const field = match[2];
-      if (!subjects[index]) subjects[index] = {};
-      subjects[index][field] = req.body[key];
+  // Parse subjects array from FormData - handle both old and new formats
+  let subjects = [];
+  if (req.body.subjects) {
+    try {
+      // Try to parse as JSON first (new format)
+      subjects = JSON.parse(req.body.subjects);
+    } catch (e) {
+      // Fall back to old format parsing
+      Object.keys(req.body).forEach(key => {
+        const match = key.match(/^subjects\[(\d+)\]\[(\w+)\]$/);
+        if (match) {
+          const index = parseInt(match[1]);
+          const field = match[2];
+          if (!subjects[index]) subjects[index] = {};
+          subjects[index][field] = req.body[key];
+        }
+      });
     }
-  });
+  }
+  // console.log('Parsed subjects:', subjects);
 
   const {
     name,
@@ -172,11 +168,24 @@ router.post('/', auth, upload.single('profilePhoto'), async (req, res) => {
     admissionDate
   } = req.body;
 
+  // console.log('Extracted fields:', {
+  //   name,
+  //   email,
+  //   password: password ? '[REDACTED]' : undefined,
+  //   studentClass,
+  //   section,
+  //   rollNumber,
+  //   dateOfBirth,
+  //   gender,
+  //   address,
+  //   contactNumber,
+  //   parentContact,
+  //   admissionDate
+  // });
+
   try {
     // Check if email already exists
-    console.log('Checking email:', email);
     const existingUser = await User.findOne({ email });
-    console.log('Existing user found:', !!existingUser);
     if (existingUser) {
       return res.status(400).json({ error: 'Email already exists' });
     }
@@ -189,11 +198,19 @@ router.post('/', auth, upload.single('profilePhoto'), async (req, res) => {
 
     // Create user account first
     const hashedPassword = await require('bcryptjs').hash(password, 10);
+
+    // Find the Student role by name
+    const Role = require('../models/Role');
+    const studentRole = await Role.findOne({ name: 'Student' });
+    if (!studentRole) {
+      return res.status(500).json({ error: 'Student role not configured' });
+    }
+
     const user = new User({
       name,
       email,
       password: hashedPassword,
-      role: 'student'
+      role: studentRole._id
     });
     await user.save();
 
@@ -245,23 +262,28 @@ router.post('/', auth, upload.single('profilePhoto'), async (req, res) => {
 });
 
 // Update student (admin only)
-router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto'), async (req, res) => {
 
 
-  // Parse subjects array from FormData
-  const subjects = [];
-  Object.keys(req.body).forEach(key => {
-    const match = key.match(/^subjects\[(\d+)\]\[(\w+)\]$/);
-    if (match) {
-      const index = parseInt(match[1]);
-      const field = match[2];
-      if (!subjects[index]) subjects[index] = {};
-      subjects[index][field] = req.body[key];
+  // Parse subjects array from FormData - handle both old and new formats
+  let subjects = [];
+  if (req.body.subjects) {
+    try {
+      // Try to parse as JSON first (new format)
+      subjects = JSON.parse(req.body.subjects);
+    } catch (e) {
+      // Fall back to old format parsing
+      Object.keys(req.body).forEach(key => {
+        const match = key.match(/^subjects\[(\d+)\]\[(\w+)\]$/);
+        if (match) {
+          const index = parseInt(match[1]);
+          const field = match[2];
+          if (!subjects[index]) subjects[index] = {};
+          subjects[index][field] = req.body[key];
+        }
+      });
     }
-  });
+  }
 
   const {
     name,
@@ -326,10 +348,7 @@ router.put('/:id', auth, upload.single('profilePhoto'), async (req, res) => {
 });
 
 // Delete student (admin only)
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 
   try {
     const student = await Student.findById(req.params.id);
@@ -355,10 +374,7 @@ router.delete('/:id', auth, async (req, res) => {
 });
 
 // Generate new login code for student
-router.post('/:id/generate-code', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.post('/:id/generate-code', auth, requireRole('Super Admin'), async (req, res) => {
 
   try {
     const student = await Student.findById(req.params.id);
@@ -379,6 +395,20 @@ router.post('/:id/generate-code', auth, async (req, res) => {
     });
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Clear all students (admin only)
+router.delete('/clear-all', auth, requireRole('Super Admin'), async (req, res) => {
+
+  try {
+    const result = await Student.deleteMany({});
+    res.json({
+      message: `Successfully cleared all ${result.deletedCount} students`,
+      deletedCount: result.deletedCount
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

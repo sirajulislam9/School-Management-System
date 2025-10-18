@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 const News = require('../models/News');
 const multer = require('multer');
 const path = require('path');
@@ -66,11 +66,7 @@ router.get('/', async (req, res) => {
 });
 
 // Get all news for admin (including unpublished)
-router.get('/admin', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
+router.get('/admin', auth, requireRole('Super Admin'), async (req, res) => {
   try {
     const news = await News.find()
       .populate('author', 'name')
@@ -82,13 +78,10 @@ router.get('/admin', auth, async (req, res) => {
 });
 
 // Create news (admin only)
-router.post('/', auth, upload.fields([
+router.post('/', auth, requireRole('Super Admin'), upload.fields([
   { name: 'attachments', maxCount: 10 },
   { name: 'featuredImage', maxCount: 1 }
 ]), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
 
   const { title, content, richContent, type, tags, published, layout, scheduledDate } = req.body;
 
@@ -133,10 +126,7 @@ router.post('/', auth, upload.fields([
 });
 
 // Update news (admin only)
-router.put('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.put('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 
   try {
     const updateData = { ...req.body };
@@ -170,10 +160,7 @@ router.put('/:id', auth, async (req, res) => {
 });
 
 // Delete news (admin only)
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 
   try {
     const news = await News.findByIdAndDelete(req.params.id);
@@ -209,10 +196,7 @@ router.get('/:slug', async (req, res) => {
 });
 
 // Upload media for rich text editor (admin only)
-router.post('/upload-media', auth, upload.single('media'), async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.post('/upload-media', auth, requireRole('Super Admin'), upload.single('media'), async (req, res) => {
 
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });

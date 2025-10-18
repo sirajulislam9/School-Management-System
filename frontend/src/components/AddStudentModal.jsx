@@ -25,51 +25,77 @@ const AddStudentModal = ({ isOpen, onClose, onStudentAdded }) => {
 
   // Map class levels from student format to subject format
   const mapClassLevel = (classLevel) => {
+    console.log('DEBUG: mapClassLevel called with:', classLevel);
     const mapping = {
-      '1': 'I',
-      '2': 'II',
-      '3': 'III',
-      '4': 'IV',
-      '5': 'V',
-      '6': 'VI',
-      '7': 'VII',
-      '8': 'VIII',
-      '9': 'IX',
-      '10': 'X',
-      'hsc1': 'HSC',
-      'hsc2': 'HSC'
+      'reception': 'Reception',
+      'year1': 'Year 1',
+      'year2': 'Year 2',
+      'year3': 'Year 3',
+      'year4': 'Year 4',
+      'year5': 'Year 5',
+      'year6': 'Year 6',
+      'year7': 'Year 7',
+      'year8': 'Year 8',
+      'year9': 'Year 9',
+      'year10': 'Year 10',
+      'year11': 'Year 11',
+      'year12': 'Year 12',
+      'year13': 'Year 13'
     };
-    return mapping[classLevel] || classLevel;
+    const result = mapping[classLevel] || classLevel;
+    console.log('DEBUG: mapClassLevel result:', result);
+    return result;
   };
 
   // Map class levels to backend format for student creation
   const mapClassToBackend = (classLevel) => {
+    console.log('DEBUG: mapClassToBackend called with:', classLevel);
     const mapping = {
-      'hsc1': 'HSC1',
-      'hsc2': 'HSC2'
+      'reception': 'Reception',
+      'year1': 'Year 1',
+      'year2': 'Year 2',
+      'year3': 'Year 3',
+      'year4': 'Year 4',
+      'year5': 'Year 5',
+      'year6': 'Year 6',
+      'year7': 'Year 7',
+      'year8': 'Year 8',
+      'year9': 'Year 9',
+      'year10': 'Year 10',
+      'year11': 'Year 11',
+      'year12': 'Year 12',
+      'year13': 'Year 13'
     };
-    return mapping[classLevel] || classLevel;
+    const result = mapping[classLevel] || classLevel;
+    console.log('DEBUG: mapClassToBackend result:', result);
+    return result;
   };
 
   // Generate student ID and fetch subjects when class changes
   useEffect(() => {
+    console.log('DEBUG: useEffect triggered for class change:', formData.class);
     const generateStudentId = async () => {
       try {
         const backendClass = mapClassToBackend(formData.class);
+        console.log('DEBUG: Fetching next ID for backend class:', backendClass);
         const response = await axios.get(`http://localhost:5000/api/students/next-id/${backendClass}`);
         setGeneratedId(response.data.studentId);
+        console.log('DEBUG: Generated ID:', response.data.studentId);
       } catch (error) {
         console.error('Error generating student ID:', error);
-        const classPrefix = formData.class === 'hsc1' ? 'HSC1' : formData.class === 'hsc2' ? 'HSC2' : `C${formData.class}`;
+        const classPrefix = mapClassToBackend(formData.class).replace(' ', '');
         setGeneratedId(`${classPrefix}-001`);
+        console.log('DEBUG: Fallback ID generated:', `${classPrefix}-001`);
       }
     };
 
     const fetchSubjects = async () => {
       try {
         const mappedLevel = mapClassLevel(formData.class);
+        console.log('DEBUG: Fetching subjects for mapped level:', mappedLevel);
         const response = await axios.get(`http://localhost:5000/api/subjects/class/${mappedLevel}`);
         setSubjects(response.data);
+        console.log('DEBUG: Fetched subjects:', response.data);
       } catch (err) {
         console.error('Failed to fetch subjects:', err);
         setSubjects([]);
@@ -154,10 +180,10 @@ const AddStudentModal = ({ isOpen, onClose, onStudentAdded }) => {
       // Add all form fields
       Object.keys(formData).forEach(key => {
         if (key === 'subjects') {
-          formData.subjects.forEach((subjectId, index) => {
-            submitData.append(`subjects[${index}][subject]`, subjectId);
-            submitData.append(`subjects[${index}][paper]`, '1st'); // Default paper
-          });
+          // Send subjects as JSON array
+          submitData.append('subjects', JSON.stringify(
+            formData.subjects.map(subjectId => ({ subject: subjectId, paper: '1st' }))
+          ));
         } else if (key === 'class') {
           submitData.append(key, mapClassToBackend(formData[key]));
         } else {
@@ -182,7 +208,7 @@ const AddStudentModal = ({ isOpen, onClose, onStudentAdded }) => {
         name: '',
         email: '',
         password: '',
-        class: '1',
+        class: 'reception',
         section: 'A',
         rollNumber: '',
         dateOfBirth: '',
@@ -350,18 +376,20 @@ const AddStudentModal = ({ isOpen, onClose, onStudentAdded }) => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 >
-                  <option value="1">Class 1</option>
-                  <option value="2">Class 2</option>
-                  <option value="3">Class 3</option>
-                  <option value="4">Class 4</option>
-                  <option value="5">Class 5</option>
-                  <option value="6">Class 6</option>
-                  <option value="7">Class 7</option>
-                  <option value="8">Class 8</option>
-                  <option value="9">Class 9</option>
-                  <option value="10">Class 10</option>
-                  <option value="hsc1">H.S.C (1st Year)</option>
-                  <option value="hsc2">H.S.C (2nd Year)</option>
+                  <option value="reception">Reception</option>
+                  <option value="year1">Year 1</option>
+                  <option value="year2">Year 2</option>
+                  <option value="year3">Year 3</option>
+                  <option value="year4">Year 4</option>
+                  <option value="year5">Year 5</option>
+                  <option value="year6">Year 6</option>
+                  <option value="year7">Year 7</option>
+                  <option value="year8">Year 8</option>
+                  <option value="year9">Year 9</option>
+                  <option value="year10">Year 10</option>
+                  <option value="year11">Year 11</option>
+                  <option value="year12">Year 12</option>
+                  <option value="year13">Year 13</option>
                 </select>
               </div>
 

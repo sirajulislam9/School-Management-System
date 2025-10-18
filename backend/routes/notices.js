@@ -1,5 +1,5 @@
 const express = require('express');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 const Notice = require('../models/Notice');
 const multer = require('multer');
 const path = require('path');
@@ -89,7 +89,7 @@ router.get('/', async (req, res) => {
         query.$or = [
           { type: { $in: ['general', 'parent', 'administrative'] } }
         ];
-      } else if (userRole === 'admin') {
+      } else if (userRole === 'Super Admin') {
         // Admins see all notices
         query = {};
       }

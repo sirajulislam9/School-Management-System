@@ -4,6 +4,7 @@ const AttendanceReport = require('../models/AttendanceReport');
 const Holiday = require('../models/Holiday');
 const Student = require('../models/Student');
 const Class = require('../models/Class');
+const User = require('../models/User');
 require('dotenv').config();
 
 // Helper function to check if date is weekend or holiday
@@ -45,7 +46,7 @@ const generateMonthlyReports = async (targetMonth, targetYear) => {
 
         const attendanceRecords = await Attendance.find({
           class: student.class,
-          subject: subject._id,
+          subject_id: subject._id,
           date: { $gte: startDate, $lt: endDate },
           'records.student': student._id
         });
@@ -78,14 +79,18 @@ const generateMonthlyReports = async (targetMonth, targetYear) => {
           {
             student: student._id,
             subject: subject._id,
+            class: student.class,
             month: targetMonth + 1,
             year: targetYear
           },
           {
             totalPresent,
+            totalAbsent: totalDays - totalPresent,
             totalDays,
+            workingDays: totalDays,
             percentage: Math.round(percentage * 100) / 100,
-            feedback
+            feedback,
+            summary: `Attendance for ${new Date(targetYear, targetMonth).toLocaleString('default', { month: 'long' })} ${targetYear}`
           },
           { upsert: true, new: true }
         );

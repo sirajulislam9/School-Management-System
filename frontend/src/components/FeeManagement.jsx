@@ -18,13 +18,17 @@ const FeeManagement = () => {
   const [feeForm, setFeeForm] = useState({
     student: '',
     class: '',
-    feeType: 'tuition',
-    amount: '',
+    feeItems: [{ feeType: 'tuition', amount: '' }],
     dueDate: '',
+    payableDate: '',
+    memoNumber: '',
     description: '',
     academicYear: new Date().getFullYear().toString(),
     semester: 'fall'
   });
+
+  // Filtered students based on selected class
+  const [filteredStudents, setFilteredStudents] = useState([]);
 
   // Bulk fee creation state
   const [bulkFeeForm, setBulkFeeForm] = useState({
@@ -51,10 +55,106 @@ const FeeManagement = () => {
   const [showFeeModal, setShowFeeModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [selectedInvoice, setSelectedInvoice] = useState(null);
+
+  // Number to words function (used in invoice modal)
+  const numberToWords = (num) => {
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+
+    function convertLessThanOneThousand(n) {
+      if (n === 0) return '';
+      let result = '';
+
+      if (n >= 100) {
+        result += ones[Math.floor(n / 100)] + ' Hundred ';
+        n %= 100;
+      }
+
+      if (n >= 20) {
+        result += tens[Math.floor(n / 10)] + ' ';
+        n %= 10;
+      } else if (n >= 10) {
+        result += teens[n - 10] + ' ';
+        return result.trim();
+      }
+
+      if (n > 0) {
+        result += ones[n] + ' ';
+      }
+
+      return result.trim();
+    }
+
+    if (num === 0) return 'Zero';
+
+    let result = '';
+
+    // Handle dollars
+    const dollars = Math.floor(num);
+    const cents = Math.round((num - dollars) * 100);
+
+    result += convertLessThanOneThousand(dollars);
+
+    if (dollars === 1) {
+      result += ' Dollar';
+    } else if (dollars > 1) {
+      result += ' Dollars';
+    }
+
+    if (cents > 0) {
+      result += ' and ' + convertLessThanOneThousand(cents);
+      if (cents === 1) {
+        result += ' Cent';
+      } else {
+        result += ' Cents';
+      }
+    }
+
+    return result.trim();
+  };
 
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Update filtered students when class is selected
+  useEffect(() => {
+    if (feeForm.class) {
+      const selectedClass = classes.find(c => c._id === feeForm.class);
+      const className = selectedClass ? selectedClass.name : '';
+      const classStudents = students.filter(student => student.class === className);
+      setFilteredStudents(classStudents);
+    } else {
+      setFilteredStudents([]);
+    }
+  }, [feeForm.class, students, classes]);
+
+  // Helper functions for fee items
+  const addFeeItem = () => {
+    setFeeForm(prev => ({
+      ...prev,
+      feeItems: [...prev.feeItems, { feeType: 'tuition', amount: '' }]
+    }));
+  };
+
+  const removeFeeItem = (index) => {
+    setFeeForm(prev => ({
+      ...prev,
+      feeItems: prev.feeItems.filter((_, i) => i !== index)
+    }));
+  };
+
+  const updateFeeItem = (index, field, value) => {
+    setFeeForm(prev => ({
+      ...prev,
+      feeItems: prev.feeItems.map((item, i) =>
+        i === index ? { ...item, [field]: value } : item
+      )
+    }));
+  };
 
   const fetchData = async () => {
     try {
@@ -85,7 +185,37 @@ const FeeManagement = () => {
     e.preventDefault();
     try {
       const token = localStorage.getItem('token');
-      await axios.post('http://localhost:5000/api/fees', feeForm, {
+
+      // Prepare fee items with proper feeType handling
+      const processedFeeItems = feeForm.feeItems.map(feeItem => {
+        if (!feeItem.feeType || !feeItem.amount) return null; // Skip empty items
+
+        const feeType = feeItem.feeType === 'custom' ? feeItem.customFeeType : feeItem.feeType;
+
+        return {
+          feeType: feeType,
+          amount: feeItem.amount,
+          description: feeItem.description || ''
+        };
+      }).filter(item => item !== null);
+
+      if (processedFeeItems.length === 0) {
+        alert('Please add at least one fee item');
+        return;
+      }
+
+      // Create single invoice with multiple fee items
+      await axios.post('http://localhost:5000/api/fees', {
+        student: feeForm.student,
+        class: feeForm.class,
+        feeItems: processedFeeItems,
+        dueDate: feeForm.dueDate,
+        payableDate: feeForm.payableDate || feeForm.dueDate,
+        memoNumber: feeForm.memoNumber,
+        description: feeForm.description,
+        academicYear: feeForm.academicYear,
+        semester: feeForm.semester
+      }, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -93,18 +223,19 @@ const FeeManagement = () => {
       setFeeForm({
         student: '',
         class: '',
-        feeType: 'tuition',
-        amount: '',
+        feeItems: [{ feeType: 'tuition', amount: '' }],
         dueDate: '',
+        payableDate: '',
+        memoNumber: '',
         description: '',
         academicYear: new Date().getFullYear().toString(),
         semester: 'fall'
       });
       fetchData();
-      alert('Fee created successfully!');
+      alert('Fee invoice created successfully!');
     } catch (error) {
       console.error('Error creating fee:', error);
-      alert('Failed to create fee');
+      alert('Failed to create fee invoice');
     }
   };
 
@@ -179,6 +310,20 @@ const FeeManagement = () => {
     } catch (error) {
       console.error('Error updating fee status:', error);
       alert('Failed to update fee status');
+    }
+  };
+
+  const handleDeleteFee = async (feeId) => {
+    try {
+      const token = localStorage.getItem('token');
+      await axios.delete(`http://localhost:5000/api/fees/${feeId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      fetchData();
+      alert('Fee record deleted successfully');
+    } catch (error) {
+      console.error('Error deleting fee:', error);
+      alert('Failed to delete fee record');
     }
   };
 
@@ -330,7 +475,7 @@ const FeeManagement = () => {
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <div className="flex items-center space-x-4 mb-3">
-                    <h3 className="text-lg font-semibold">{fee.student.name}</h3>
+                    <h3 className="text-lg font-semibold">{fee.student?.name || 'Unknown Student'}</h3>
                     <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(fee.status)}`}>
                       {fee.status}
                     </span>
@@ -345,7 +490,7 @@ const FeeManagement = () => {
                     </div>
                     <div>
                       <p className="font-medium">Amount</p>
-                      <p className="text-lg font-bold text-green-600">${fee.amount}</p>
+                      <p className="text-lg font-bold text-green-600">${fee.totalAmount}</p>
                     </div>
                     <div>
                       <p className="font-medium">Due Date</p>
@@ -356,6 +501,11 @@ const FeeManagement = () => {
                       <p>{fee.academicYear} - {fee.semester}</p>
                     </div>
                   </div>
+                  {fee.invoiceNumber && (
+                    <div className="mt-2 text-sm text-gray-500">
+                      <p>Invoice: {fee.invoiceNumber}</p>
+                    </div>
+                  )}
                   {fee.description && (
                     <div className="mt-3">
                       <p className="font-medium text-gray-700">Description:</p>
@@ -375,6 +525,15 @@ const FeeManagement = () => {
                   )}
                 </div>
                 <div className="flex flex-col space-y-2 ml-4">
+                  <button
+                    onClick={() => {
+                      setSelectedInvoice(fee);
+                      setShowInvoiceModal(true);
+                    }}
+                    className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
+                  >
+                    View Invoice
+                  </button>
                   {fee.status === 'pending' && (
                     <button
                       onClick={() => {
@@ -397,6 +556,20 @@ const FeeManagement = () => {
                       <option value="waived">Waived</option>
                     </select>
                   )}
+                  <div className="flex space-x-1">
+                    {fee.status !== 'overdue' && (
+                      <button
+                        onClick={() => {
+                          if (window.confirm('Are you sure you want to delete this fee record?')) {
+                            handleDeleteFee(fee._id);
+                          }
+                        }}
+                        className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -411,8 +584,8 @@ const FeeManagement = () => {
             <div key={fee._id} className="bg-red-50 border border-red-200 p-4 rounded-lg">
               <div className="flex justify-between items-center">
                 <div>
-                  <h4 className="font-semibold text-red-800">{fee.student.name}</h4>
-                  <p className="text-red-600">{fee.class.name} - ${fee.amount}</p>
+                  <h4 className="font-semibold text-red-800">{fee.student?.name || 'Unknown Student'}</h4>
+                  <p className="text-red-600">{fee.class.name} - ${fee.totalAmount}</p>
                   <p className="text-sm text-red-500">Due: {new Date(fee.dueDate).toLocaleDateString()}</p>
                 </div>
                 <button
@@ -435,19 +608,19 @@ const FeeManagement = () => {
           <div className="bg-white p-6 rounded-lg shadow">
             <h3 className="text-lg font-semibold mb-4">Total Revenue</h3>
             <p className="text-3xl font-bold text-green-600">
-              ${fees.filter(f => f.status === 'paid').reduce((sum, fee) => sum + fee.amount, 0)}
+              ${fees.filter(f => f.status === 'paid').reduce((sum, fee) => sum + fee.totalAmount, 0)}
             </p>
           </div>
           <div className="bg-white p-6 rounded-lg shadow">
             <h3 className="text-lg font-semibold mb-4">Pending Amount</h3>
             <p className="text-3xl font-bold text-yellow-600">
-              ${fees.filter(f => f.status === 'pending').reduce((sum, fee) => sum + fee.amount, 0)}
+              ${fees.filter(f => f.status === 'pending').reduce((sum, fee) => sum + fee.totalAmount, 0)}
             </p>
           </div>
           <div className="bg-white p-6 rounded-lg shadow">
             <h3 className="text-lg font-semibold mb-4">Overdue Amount</h3>
             <p className="text-3xl font-bold text-red-600">
-              ${fees.filter(f => f.status === 'overdue').reduce((sum, fee) => sum + fee.amount, 0)}
+              ${fees.filter(f => f.status === 'overdue').reduce((sum, fee) => sum + fee.totalAmount, 0)}
             </p>
           </div>
         </div>
@@ -456,28 +629,14 @@ const FeeManagement = () => {
       {/* Add Fee Modal */}
       {showFeeModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg max-w-md w-full mx-4">
+          <div className="bg-white p-6 rounded-lg max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-semibold mb-4">Add New Fee</h3>
             <form onSubmit={handleCreateFee} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Student</label>
-                <select
-                  value={feeForm.student}
-                  onChange={(e) => setFeeForm({...feeForm, student: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                >
-                  <option value="">Select Student</option>
-                  {students.map(student => (
-                    <option key={student._id} value={student._id}>{student.name} - {student.studentId}</option>
-                  ))}
-                </select>
-              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
                 <select
                   value={feeForm.class}
-                  onChange={(e) => setFeeForm({...feeForm, class: e.target.value})}
+                  onChange={(e) => setFeeForm({...feeForm, class: e.target.value, student: ''})}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 >
@@ -487,32 +646,81 @@ const FeeManagement = () => {
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Fee Type</label>
-                  <select
-                    value={feeForm.feeType}
-                    onChange={(e) => setFeeForm({...feeForm, feeType: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="tuition">Tuition</option>
-                    <option value="exam">Exam</option>
-                    <option value="transport">Transport</option>
-                    <option value="library">Library</option>
-                    <option value="sports">Sports</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Amount ($)</label>
-                  <input
-                    type="number"
-                    value={feeForm.amount}
-                    onChange={(e) => setFeeForm({...feeForm, amount: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Student</label>
+                <select
+                  value={feeForm.student}
+                  onChange={(e) => setFeeForm({...feeForm, student: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                  disabled={!feeForm.class}
+                >
+                  <option value="">
+                    {feeForm.class ? 'Select Student' : 'Select a class first'}
+                  </option>
+                  {filteredStudents.map(student => (
+                    <option key={student._id} value={student._id}>{student.name} - {student.studentId}</option>
+                  ))}
+                </select>
+              </div>
+              {/* Fee Items Section */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-3">Fee Items</label>
+                {feeForm.feeItems.map((item, index) => (
+                  <div key={index} className="flex items-center space-x-2 mb-2 p-3 bg-gray-50 rounded-md">
+                    <div className="flex-1">
+                      <select
+                        value={item.feeType}
+                        onChange={(e) => updateFeeItem(index, 'feeType', e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="tuition">Tuition</option>
+                        <option value="exam">Exam</option>
+                        <option value="transport">Transport</option>
+                        <option value="library">Library</option>
+                        <option value="sports">Sports</option>
+                        <option value="other">Other</option>
+                        <option value="custom">Custom Fee Type</option>
+                      </select>
+                      {item.feeType === 'custom' && (
+                        <input
+                          type="text"
+                          placeholder="Enter custom fee type"
+                          value={item.customFeeType || ''}
+                          onChange={(e) => updateFeeItem(index, 'customFeeType', e.target.value)}
+                          className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      )}
+                    </div>
+                    <div className="w-32">
+                      <input
+                        type="number"
+                        placeholder="Amount ($)"
+                        value={item.amount}
+                        onChange={(e) => updateFeeItem(index, 'amount', e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        min="0"
+                        step="0.01"
+                      />
+                    </div>
+                    {feeForm.feeItems.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeFeeItem(index)}
+                        className="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={addFeeItem}
+                  className="mt-2 px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600"
+                >
+                  + Add Another Fee Item
+                </button>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
@@ -522,6 +730,25 @@ const FeeManagement = () => {
                   onChange={(e) => setFeeForm({...feeForm, dueDate: e.target.value})}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Payable Date (Optional)</label>
+                <input
+                  type="date"
+                  value={feeForm.payableDate}
+                  onChange={(e) => setFeeForm({...feeForm, payableDate: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Memo Number (Optional)</label>
+                <input
+                  type="text"
+                  value={feeForm.memoNumber}
+                  onChange={(e) => setFeeForm({...feeForm, memoNumber: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Auto-generated if empty"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -775,6 +1002,110 @@ const FeeManagement = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Invoice Modal */}
+      {showInvoiceModal && selectedInvoice && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-lg max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-semibold">Invoice Details</h3>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => window.open(`http://localhost:5000/api/fees/${selectedInvoice._id}/receipt`, '_blank')}
+                  className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600"
+                >
+                  Download PDF
+                </button>
+                <button
+                  onClick={() => setShowInvoiceModal(false)}
+                  className="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+            {/* Invoice Preview */}
+            <div className="border-2 border-gray-300 p-4 bg-white" style={{width: '400px', margin: '0 auto'}}>
+              {/* Header */}
+              <div className="text-center mb-4">
+                <h1 className="text-lg font-bold">School Management System</h1>
+              </div>
+
+              {/* Invoice Details */}
+              <div className="flex justify-between mb-4 text-sm">
+                <div>
+                  <p><strong>Memo No:</strong> {selectedInvoice.memoNumber}</p>
+                  <p><strong>Creation Date:</strong> {new Date(selectedInvoice.createdAt).toLocaleDateString()}</p>
+                </div>
+                <div>
+                  <p><strong>Payable Date:</strong> {selectedInvoice.payableDate ? new Date(selectedInvoice.payableDate).toLocaleDateString() : 'N/A'}</p>
+                </div>
+              </div>
+
+              {/* Student Details */}
+              <div className="mb-4 text-sm">
+                <p className="text-center"><strong>Student Name:</strong> {selectedInvoice.student?.name || 'Unknown Student'}</p>
+                <p className="text-center"><strong>Student ID:</strong> {selectedInvoice.student?.studentId || 'N/A'}</p>
+                <div className="flex justify-between">
+                  <p><strong>Class:</strong> {selectedInvoice.class.name}</p>
+                  <p><strong>Roll:</strong> {selectedInvoice.student?.rollNumber || 'N/A'}</p>
+                </div>
+              </div>
+
+              {/* Fee Items Table */}
+              <table className="w-full border-collapse border border-gray-300 mb-4 text-sm">
+                <thead>
+                  <tr className="bg-gray-100">
+                    <th className="border border-gray-300 px-2 py-1 text-left">Serial No</th>
+                    <th className="border border-gray-300 px-2 py-1 text-left">Fee Type</th>
+                    <th className="border border-gray-300 px-2 py-1 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedInvoice.feeItems.map((item, index) => (
+                    <tr key={index}>
+                      <td className="border border-gray-300 px-2 py-1">{index + 1}</td>
+                      <td className="border border-gray-300 px-2 py-1">
+                        {item.feeType}
+                      </td>
+                      <td className="border border-gray-300 px-2 py-1 text-right">
+                        ${item.amount}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-gray-100">
+                    <td colSpan="2" className="border border-gray-300 px-2 py-1 font-bold">Total Amount</td>
+                    <td className="border border-gray-300 px-2 py-1 text-right font-bold">${selectedInvoice.totalAmount}</td>
+                  </tr>
+                </tfoot>
+              </table>
+
+              {/* Signatures */}
+              <div className="flex justify-between mt-8">
+                <div className="text-center">
+                  <div className="border-t border-gray-400 pt-1 w-24">
+                    <p className="text-xs">Cash Manager</p>
+                  </div>
+                </div>
+                <div className="text-center">
+                  <div className="border-t border-gray-400 pt-1 w-24">
+                    <p className="text-xs">Class Teacher</p>
+                  </div>
+                </div>
+                <div className="text-center">
+                  <div className="border-t border-gray-400 pt-1 w-24">
+                    <p className="text-xs">Principal</p>
+                  </div>
+                </div>
+              </div>
+
+            </div>
           </div>
         </div>
       )}

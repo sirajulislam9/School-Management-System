@@ -1372,7 +1372,7 @@ const AdminPortal = () => {
           color: rank === 'Principal' ? '#8B5CF6' :
                  rank === 'Vice Principal' ? '#A855F7' :
                  rank === 'Senior Teacher' ? '#C084FC' :
-                 rank === 'Associate Teacher' ? '#DDD6FE' : '#EDE9FE'
+                 rank === 'Associate Teacher' ? '#DDD6FE' : '#a09bb6ff'
         }));
 
         const studentChartData = Object.entries(studentBreakdown).map(([classLevel, count]) => ({

@@ -47,6 +47,7 @@ const FeeManagement = () => {
     paymentMethod: 'cash',
     transactionId: '',
     receiptNumber: '',
+    payableDate: '',
     lateFee: 0,
     discount: 0,
     notes: ''
@@ -56,7 +57,9 @@ const FeeManagement = () => {
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [showEditFeeModal, setShowEditFeeModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [editingFee, setEditingFee] = useState(null);
 
   // Number to words function (used in invoice modal)
   const numberToWords = (num) => {
@@ -239,6 +242,67 @@ const FeeManagement = () => {
     }
   };
 
+  const handleEditFee = async (e) => {
+    e.preventDefault();
+    try {
+      const token = localStorage.getItem('token');
+
+      // Prepare fee items with proper feeType handling
+      const processedFeeItems = feeForm.feeItems.map(feeItem => {
+        if (!feeItem.feeType || !feeItem.amount) return null; // Skip empty items
+
+        const feeType = feeItem.feeType === 'custom' ? feeItem.customFeeType : feeItem.feeType;
+
+        return {
+          feeType: feeType,
+          amount: feeItem.amount,
+          description: feeItem.description || ''
+        };
+      }).filter(item => item !== null);
+
+      if (processedFeeItems.length === 0) {
+        alert('Please add at least one fee item');
+        return;
+      }
+
+      // Calculate new total amount
+      const totalAmount = processedFeeItems.reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
+
+      // Update fee
+      await axios.put(`http://localhost:5000/api/fees/${editingFee._id}`, {
+        feeItems: processedFeeItems,
+        totalAmount,
+        dueDate: feeForm.dueDate,
+        payableDate: feeForm.payableDate || feeForm.dueDate,
+        memoNumber: feeForm.memoNumber,
+        description: feeForm.description,
+        academicYear: feeForm.academicYear,
+        semester: feeForm.semester
+      }, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      setShowEditFeeModal(false);
+      setEditingFee(null);
+      setFeeForm({
+        student: '',
+        class: '',
+        feeItems: [{ feeType: 'tuition', amount: '' }],
+        dueDate: '',
+        payableDate: '',
+        memoNumber: '',
+        description: '',
+        academicYear: new Date().getFullYear().toString(),
+        semester: 'fall'
+      });
+      fetchData();
+      alert('Fee record updated successfully!');
+    } catch (error) {
+      console.error('Error updating fee:', error);
+      alert('Failed to update fee record');
+    }
+  };
+
   const handleBulkCreateFees = async (e) => {
     e.preventDefault();
     try {
@@ -275,6 +339,7 @@ const FeeManagement = () => {
         paymentMethod: paymentForm.paymentMethod,
         transactionId: paymentForm.transactionId,
         receiptNumber: paymentForm.receiptNumber,
+        payableDate: paymentForm.payableDate,
         lateFee: paymentForm.lateFee,
         discount: paymentForm.discount,
         notes: paymentForm.notes
@@ -288,6 +353,7 @@ const FeeManagement = () => {
         paymentMethod: 'cash',
         transactionId: '',
         receiptNumber: '',
+        payableDate: '',
         lateFee: 0,
         discount: 0,
         notes: ''
@@ -545,19 +611,38 @@ const FeeManagement = () => {
                       Record Payment
                     </button>
                   )}
-                  {fee.status !== 'paid' && (
+                  {fee.status !== 'paid' && fee.status !== 'overdue' && (
                     <select
                       value={fee.status}
                       onChange={(e) => handleStatusChange(fee._id, e.target.value)}
                       className="px-2 py-1 border border-gray-300 rounded text-sm"
                     >
                       <option value="pending">Pending</option>
-                      <option value="overdue">Overdue</option>
                       <option value="waived">Waived</option>
                     </select>
                   )}
                   <div className="flex space-x-1">
-                    {fee.status !== 'overdue' && (
+                    <button
+                      onClick={() => {
+                        setEditingFee(fee);
+                        setFeeForm({
+                          student: fee.student._id,
+                          class: fee.class._id,
+                          feeItems: fee.feeItems || [{ feeType: 'tuition', amount: '' }],
+                          dueDate: fee.dueDate ? fee.dueDate.split('T')[0] : '',
+                          payableDate: fee.payableDate ? fee.payableDate.split('T')[0] : '',
+                          memoNumber: fee.memoNumber || '',
+                          description: fee.description || '',
+                          academicYear: fee.academicYear || new Date().getFullYear().toString(),
+                          semester: fee.semester || 'fall'
+                        });
+                        setShowEditFeeModal(true);
+                      }}
+                      className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600"
+                    >
+                      Edit
+                    </button>
+                    {!(fee.status === 'overdue' || fee.status === 'paid') && (
                       <button
                         onClick={() => {
                           if (window.confirm('Are you sure you want to delete this fee record?')) {
@@ -622,6 +707,186 @@ const FeeManagement = () => {
             <p className="text-3xl font-bold text-red-600">
               ${fees.filter(f => f.status === 'overdue').reduce((sum, fee) => sum + fee.totalAmount, 0)}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Fee Modal */}
+      {showEditFeeModal && editingFee && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-lg max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-semibold mb-4">Edit Fee Record</h3>
+            <form onSubmit={handleEditFee} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Student</label>
+                <input
+                  type="text"
+                  value={editingFee.student?.name || 'Unknown Student'}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
+                  readOnly
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
+                <input
+                  type="text"
+                  value={editingFee.class?.name || 'Unknown Class'}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
+                  readOnly
+                />
+              </div>
+              {/* Fee Items Section */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-3">Fee Items</label>
+                {feeForm.feeItems.map((item, index) => (
+                  <div key={index} className="flex items-center space-x-2 mb-2 p-3 bg-gray-50 rounded-md">
+                    <div className="flex-1">
+                      <select
+                        value={item.feeType}
+                        onChange={(e) => updateFeeItem(index, 'feeType', e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="tuition">Tuition</option>
+                        <option value="exam">Exam</option>
+                        <option value="transport">Transport</option>
+                        <option value="library">Library</option>
+                        <option value="sports">Sports</option>
+                        <option value="other">Other</option>
+                        <option value="custom">Custom Fee Type</option>
+                      </select>
+                      {item.feeType === 'custom' && (
+                        <input
+                          type="text"
+                          placeholder="Enter custom fee type"
+                          value={item.customFeeType || ''}
+                          onChange={(e) => updateFeeItem(index, 'customFeeType', e.target.value)}
+                          className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      )}
+                    </div>
+                    <div className="w-32">
+                      <input
+                        type="number"
+                        placeholder="Amount ($)"
+                        value={item.amount}
+                        onChange={(e) => updateFeeItem(index, 'amount', e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        min="0"
+                        step="0.01"
+                      />
+                    </div>
+                    {feeForm.feeItems.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeFeeItem(index)}
+                        className="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={addFeeItem}
+                  className="mt-2 px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600"
+                >
+                  + Add Another Fee Item
+                </button>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                <input
+                  type="date"
+                  value={feeForm.dueDate}
+                  onChange={(e) => setFeeForm({...feeForm, dueDate: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Payable Date (Optional)</label>
+                <input
+                  type="date"
+                  value={feeForm.payableDate}
+                  onChange={(e) => setFeeForm({...feeForm, payableDate: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Memo Number (Optional)</label>
+                <input
+                  type="text"
+                  value={feeForm.memoNumber}
+                  onChange={(e) => setFeeForm({...feeForm, memoNumber: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Auto-generated if empty"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
+                  <input
+                    type="text"
+                    value={feeForm.academicYear}
+                    onChange={(e) => setFeeForm({...feeForm, academicYear: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Semester</label>
+                  <select
+                    value={feeForm.semester}
+                    onChange={(e) => setFeeForm({...feeForm, semester: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="spring">Spring</option>
+                    <option value="summer">Summer</option>
+                    <option value="fall">Fall</option>
+                    <option value="winter">Winter</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <textarea
+                  value={feeForm.description}
+                  onChange={(e) => setFeeForm({...feeForm, description: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  rows={3}
+                />
+              </div>
+              <div className="flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditFeeModal(false);
+                    setEditingFee(null);
+                    setFeeForm({
+                      student: '',
+                      class: '',
+                      feeItems: [{ feeType: 'tuition', amount: '' }],
+                      dueDate: '',
+                      payableDate: '',
+                      memoNumber: '',
+                      description: '',
+                      academicYear: new Date().getFullYear().toString(),
+                      semester: 'fall'
+                    });
+                  }}
+                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  Update Fee
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -953,6 +1218,16 @@ const FeeManagement = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Payable Date</label>
+                <input
+                  type="date"
+                  value={paymentForm.payableDate}
+                  onChange={(e) => setPaymentForm({...paymentForm, payableDate: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Late Fee ($)</label>
@@ -1029,7 +1304,14 @@ const FeeManagement = () => {
             </div>
 
             {/* Invoice Preview */}
-            <div className="border-2 border-gray-300 p-4 bg-white" style={{width: '400px', margin: '0 auto'}}>
+            <div className="border-2 border-gray-300 p-4 bg-white relative" style={{width: '400px', margin: '0 auto'}}>
+              {selectedInvoice.status === 'paid' && (
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 rotate-12 opacity-20 pointer-events-none">
+                  <div className="text-red-600 text-6xl font-bold border-4 border-red-600 rounded-lg px-4 py-2">
+                    PAID
+                  </div>
+                </div>
+              )}
               {/* Header */}
               <div className="text-center mb-4">
                 <h1 className="text-lg font-bold">School Management System</h1>

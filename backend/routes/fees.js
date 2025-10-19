@@ -332,6 +332,13 @@ router.get('/:id/receipt', async (req, res) => {
         <div class="header">School Management System</div>
 
         <div class="memo-background">
+          ${fee.status === 'paid' ? `
+            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(12deg); opacity: 0.2; pointer-events: none; z-index: 10;">
+              <div style="color: red; font-size: 48px; font-weight: bold; border: 4px solid red; border-radius: 8px; padding: 8px 16px;">
+                PAID
+              </div>
+            </div>
+          ` : ''}
           <div class="invoice-details">
             <div>
               <p><strong>Memo No:</strong> ${fee.memoNumber}</p>
@@ -375,6 +382,13 @@ router.get('/:id/receipt', async (req, res) => {
               </tr>
             </tfoot>
           </table>
+        </div>
+
+        <div style="margin-top: 10px; font-size: 10px;">
+          <p><strong>Payment Date:</strong> ${fee.paymentDate ? new Date(fee.paymentDate).toLocaleDateString() : 'N/A'}</p>
+          <p><strong>Payment Method:</strong> ${fee.paymentMethod || 'N/A'}</p>
+          ${fee.transactionId ? `<p><strong>Transaction ID:</strong> ${fee.transactionId}</p>` : ''}
+          ${fee.receiptNumber ? `<p><strong>Receipt Number:</strong> ${fee.receiptNumber}</p>` : ''}
         </div>
 
         <div class="signatures">

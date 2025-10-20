@@ -415,31 +415,107 @@ const StudentPortal = () => {
     fetchData();
   }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel, logout, authChecked]);
 
-  // GSAP animations - only run when user is authenticated and content is loaded
+  // Modern animations - only run when user is authenticated and content is loaded
   useEffect(() => {
     if (user && !loading && !error) {
-      // Ensure menu items are visible before animation
-      gsap.set('.menu-item', { opacity: 1, x: 0 });
+      // Staggered entrance animations for menu items
+      gsap.fromTo('.menu-item',
+        {
+          opacity: 0,
+          x: -20,
+          scale: 0.95
+        },
+        {
+          opacity: 1,
+          x: 0,
+          scale: 1,
+          duration: 0.6,
+          stagger: 0.08,
+          ease: 'back.out(1.7)',
+          delay: 0.2
+        }
+      );
 
-      gsap.from('.card', {
-        opacity: 0,
-        y: 50,
-        duration: 0.8,
-        stagger: 0.2,
-        ease: 'power2.out'
+      // Animate dashboard cards with bounce effect
+      gsap.fromTo('.dashboard-card',
+        {
+          opacity: 0,
+          y: 30,
+          scale: 0.9
+        },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.8,
+          stagger: 0.15,
+          ease: 'back.out(1.7)',
+          delay: 0.5
+        }
+      );
+
+      // Animate charts with fade-in and slide-up
+      gsap.fromTo('.chart-container',
+        {
+          opacity: 0,
+          y: 40
+        },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 1,
+          stagger: 0.2,
+          ease: 'power2.out',
+          delay: 0.8
+        }
+      );
+
+      // Floating background elements animation
+      gsap.to('.floating-bg-1', {
+        y: '+=20',
+        duration: 4,
+        ease: 'power1.inOut',
+        yoyo: true,
+        repeat: -1
       });
 
-      gsap.from('.menu-item', {
-        opacity: 0,
-        x: -30,
-        duration: 0.6,
-        stagger: 0.1,
-        delay: 0.3,
-        ease: 'power2.out',
-        onComplete: () => {
-          // Ensure final state is set
-          gsap.set('.menu-item', { opacity: 1, x: 0 });
-        }
+      gsap.to('.floating-bg-2', {
+        y: '-=15',
+        duration: 3,
+        ease: 'power1.inOut',
+        yoyo: true,
+        repeat: -1,
+        delay: 1
+      });
+
+      gsap.to('.floating-bg-3', {
+        x: '+=10',
+        y: '+=10',
+        duration: 5,
+        ease: 'power1.inOut',
+        yoyo: true,
+        repeat: -1,
+        delay: 0.5
+      });
+
+      gsap.to('.floating-bg-4', {
+        x: '-=15',
+        y: '+=25',
+        duration: 6,
+        ease: 'power1.inOut',
+        yoyo: true,
+        repeat: -1,
+        delay: 1.5
+      });
+
+      gsap.to('.floating-bg-5', {
+        x: '+=20',
+        y: '-=10',
+        duration: 4.5,
+        ease: 'power1.inOut',
+        yoyo: true,
+        repeat: -1,
+        delay: 2
       });
     }
   }, [user, loading, error]);
@@ -500,47 +576,104 @@ const StudentPortal = () => {
       case 'dashboard':
         return (
           <div className="space-y-8">
-            <div className="bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-8 rounded-3xl shadow-2xl border border-white/20 backdrop-blur-sm">
-              <h2 className="text-3xl font-heading font-bold text-gray-800 mb-3">Hello, {user.name}! 👋</h2>
-              <p className="text-gray-600 font-sans italic text-lg">"{randomQuote}"</p>
+            {/* Welcome Section */}
+            <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">👋</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">Hello, {user.name}!</h2>
+                    <p className="text-blue-100 text-lg">Welcome back to your learning dashboard</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">"{randomQuote}"</p>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 text-center card">
-                <h3 className="font-heading font-semibold text-gray-800 mb-2">Assignments Due</h3>
-                <p className="text-3xl font-heading font-bold text-green-600">
-                  {myAssignments.filter(a => new Date(a.dueDate) > new Date() && !getSubmissionStatus(a)).length}
-                </p>
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="dashboard-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📝</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Assignments Due</h3>
+                    <p className="text-3xl font-bold text-red-500 mt-1">
+                      {myAssignments.filter(a => new Date(a.dueDate) > new Date() && !getSubmissionStatus(a)).length}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 text-center card">
-                <h3 className="font-heading font-semibold text-gray-800 mb-2">Average Grade</h3>
-                <p className="text-3xl font-heading font-bold text-blue-600">
-                  {(() => {
-                    const graded = myAssignments.filter(a => {
-                      const submission = getSubmissionStatus(a);
-                      return submission && submission.status === 'graded';
-                    });
-                    if (graded.length === 0) return '0.0';
-                    const average = graded.reduce((sum, a) => {
-                      const sub = getSubmissionStatus(a);
-                      return sum + (sub ? parseInt(sub.grade) || 0 : 0);
-                    }, 0) / graded.length;
-                    return average.toFixed(1);
-                  })()}/100
-                </p>
+
+              <div className="dashboard-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📊</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Average Grade</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {(() => {
+                        const graded = myAssignments.filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded';
+                        });
+                        if (graded.length === 0) return '0.0';
+                        const average = graded.reduce((sum, a) => {
+                          const sub = getSubmissionStatus(a);
+                          return sum + (sub ? parseInt(sub.grade) || 0 : 0);
+                        }, 0) / graded.length;
+                        return average.toFixed(1);
+                      })()}/100
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 text-center card">
-                <h3 className="font-heading font-semibold text-gray-800 mb-2">Attendance %</h3>
-                <p className="text-3xl font-heading font-bold text-purple-600">95%</p>
+
+              <div className="dashboard-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📈</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Attendance %</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">95%</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="dashboard-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-violet-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📚</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Active Subjects</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">{subjects.length}</p>
+                  </div>
+                </div>
               </div>
             </div>
 
             {/* Charts Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
               {/* Grade Distribution Chart */}
-              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 card">
-                <h3 className="text-xl font-heading font-bold text-gray-800 mb-4">Grade Distribution</h3>
-                <div className="h-64">
+              <div className="chart-container bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">📊</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">Grade Distribution</h3>
+                </div>
+                <div className="h-80">
                   <ResponsiveBar
                     data={(() => {
                       const gradeRanges = { 'A (90-100)': 0, 'B (80-89)': 0, 'C (70-79)': 0, 'D (60-69)': 0, 'F (0-59)': 0 };
@@ -559,9 +692,10 @@ const StudentPortal = () => {
                     })()}
                     keys={['count']}
                     indexBy="grade"
-                    margin={{ top: 20, right: 20, bottom: 50, left: 60 }}
-                    padding={0.3}
+                    margin={{ top: 20, right: 20, bottom: 60, left: 60 }}
+                    padding={0.4}
                     colors={['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6']}
+                    borderRadius={8}
                     axisBottom={{
                       tickSize: 5,
                       tickPadding: 5,
@@ -579,6 +713,7 @@ const StudentPortal = () => {
                           text: {
                             fill: '#6B7280',
                             fontSize: 12,
+                            fontWeight: 500,
                           },
                         },
                       },
@@ -588,9 +723,14 @@ const StudentPortal = () => {
               </div>
 
               {/* Upcoming Exams Chart */}
-              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 card">
-                <h3 className="text-xl font-heading font-bold text-gray-800 mb-4">Upcoming Exams</h3>
-                <div className="h-64">
+              <div className="chart-container bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">📝</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">Upcoming Exams</h3>
+                </div>
+                <div className="h-80">
                   <ResponsivePie
                     data={(() => {
                       const examTypes = {};
@@ -610,25 +750,22 @@ const StudentPortal = () => {
                       }));
                     })()}
                     margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
-                    innerRadius={0.5}
-                    padAngle={0.7}
-                    cornerRadius={3}
+                    innerRadius={0.6}
+                    padAngle={2}
+                    cornerRadius={8}
                     activeOuterRadiusOffset={8}
                     colors={{ datum: 'data.color' }}
-                    borderWidth={1}
+                    borderWidth={2}
                     borderColor={{ from: 'color', modifiers: [['darker', 0.2]] }}
                     enableArcLinkLabels={false}
-                    arcLinkLabelsSkipAngle={10}
-                    arcLinkLabelsTextColor="#333333"
-                    arcLinkLabelsThickness={2}
-                    arcLinkLabelsColor={{ from: 'color' }}
                     arcLabelsSkipAngle={10}
                     arcLabelsTextColor={{ from: 'color', modifiers: [['darker', 2]] }}
                     theme={{
                       labels: {
                         text: {
-                          fontSize: 12,
+                          fontSize: 14,
                           fill: '#374151',
+                          fontWeight: 600,
                         },
                       },
                     }}
@@ -638,9 +775,14 @@ const StudentPortal = () => {
             </div>
 
             {/* Performance Trend Chart */}
-            <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20 card">
-              <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">Performance Trend</h3>
-              <div className="h-80">
+            <div className="chart-container bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+              <div className="flex items-center space-x-3 mb-8">
+                <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center">
+                  <span className="text-white text-lg">📈</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-800">Performance Trend</h3>
+              </div>
+              <div className="h-96">
                 <Line
                   data={{
                     labels: (() => {
@@ -678,6 +820,11 @@ const StudentPortal = () => {
                       backgroundColor: 'rgba(59, 130, 246, 0.1)',
                       tension: 0.4,
                       fill: true,
+                      pointBackgroundColor: '#3B82F6',
+                      pointBorderColor: '#ffffff',
+                      pointBorderWidth: 2,
+                      pointRadius: 6,
+                      pointHoverRadius: 8,
                     }]
                   }}
                   options={{
@@ -695,8 +842,31 @@ const StudentPortal = () => {
                         ticks: {
                           callback: function(value) {
                             return value + '%';
+                          },
+                          font: {
+                            size: 12,
+                            weight: '500',
                           }
+                        },
+                        grid: {
+                          color: 'rgba(0, 0, 0, 0.05)',
                         }
+                      },
+                      x: {
+                        ticks: {
+                          font: {
+                            size: 12,
+                            weight: '500',
+                          }
+                        },
+                        grid: {
+                          color: 'rgba(0, 0, 0, 0.05)',
+                        }
+                      }
+                    },
+                    elements: {
+                      point: {
+                        hoverBorderWidth: 3,
                       }
                     }
                   }}
@@ -704,100 +874,258 @@ const StudentPortal = () => {
               </div>
             </div>
 
-            <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20 card">
-              <h2 className="text-2xl font-heading font-bold text-gray-800 mb-6">Recent Notices</h2>
+            {/* Recent Activity */}
+            <div className="chart-container bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+              <div className="flex items-center space-x-3 mb-6">
+                <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl flex items-center justify-center">
+                  <span className="text-white text-lg">🔔</span>
+                </div>
+                <h2 className="text-2xl font-bold text-gray-800">Recent Notices</h2>
+              </div>
               <div className="space-y-4">
                 {notices
                   .filter(notice => notice.type === 'academic' || notice.type === 'student')
                   .slice(0, 3)
-                  .map(notice => (
-                    <div key={notice._id} className="bg-white/80 p-4 rounded-2xl border-b border-gray-200 backdrop-blur-sm">
+                  .map((notice, index) => (
+                    <div key={notice._id} className="bg-gradient-to-r from-white to-gray-50/50 p-6 rounded-2xl border border-gray-100/50 hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1" style={{ animationDelay: `${index * 100}ms` }}>
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
-                          <h4 className="font-heading font-semibold text-gray-800 mb-1">{notice.title}</h4>
-                          <p className="text-gray-600 font-sans text-sm">{notice.content}</p>
-                          <div className="flex gap-2 mt-3">
-                            <span className={`inline-block px-3 py-1 text-xs rounded-full font-sans ${
+                          <div className="flex items-center space-x-3 mb-3">
+                            <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                              <span className="text-blue-600 text-sm">📢</span>
+                            </div>
+                            <h4 className="font-bold text-gray-800 text-lg">{notice.title}</h4>
+                          </div>
+                          <p className="text-gray-600 text-sm leading-relaxed mb-4">{notice.content}</p>
+                          <div className="flex gap-2">
+                            <span className={`inline-flex items-center px-3 py-1 text-xs rounded-full font-semibold ${
                               notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
                               'bg-green-100 text-green-800'
                             }`}>
-                              {notice.type}
+                              {notice.type === 'academic' ? '🎓 Academic' : '👨‍🎓 Student'}
                             </span>
                             {notice.pinned && (
-                              <span className="inline-block px-3 py-1 text-xs rounded-full bg-red-100 text-red-800 font-sans">
+                              <span className="inline-flex items-center px-3 py-1 text-xs rounded-full bg-red-100 text-red-800 font-semibold">
                                 📌 Pinned
                               </span>
                             )}
                           </div>
                         </div>
-                        <span className="text-xs text-gray-500 font-sans ml-4">
-                          {new Date(notice.createdAt || Date.now()).toLocaleDateString()}
-                        </span>
+                        <div className="text-right ml-4">
+                          <span className="text-xs text-gray-500 font-medium">
+                            {new Date(notice.createdAt || Date.now()).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric'
+                            })}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   ))}
               </div>
             </div>
-
           </div>
         );
       case 'assignments':
         return (
           <div className="space-y-8">
-            <div className="flex justify-between items-center">
-              <h2 className="text-3xl font-heading font-bold text-gray-800">My Assignments</h2>
-              <button
-                onClick={fetchAssignments}
-                className="bg-gray-600 text-white px-6 py-3 rounded-2xl hover:bg-gray-700 transition-colors font-sans"
-              >
-                🔄 Refresh
-              </button>
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-orange-600 via-red-600 to-pink-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                      <span className="text-3xl">📝</span>
+                    </div>
+                    <div>
+                      <h2 className="text-4xl font-bold mb-2">My Assignments</h2>
+                      <p className="text-orange-100 text-lg">Track your academic progress and submissions</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={fetchAssignments}
+                    className="bg-white/20 backdrop-blur-sm text-white px-6 py-3 rounded-2xl hover:bg-white/30 transition-all duration-300 transform hover:scale-105 shadow-lg"
+                  >
+                    <span className="flex items-center space-x-2">
+                      <span>🔄</span>
+                      <span className="font-medium">Refresh</span>
+                    </span>
+                  </button>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The beautiful thing about learning is that no one can take it away from you."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">⏰</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Due Soon</h3>
+                    <p className="text-3xl font-bold text-red-500 mt-1">
+                      {myAssignments.filter(a => {
+                        const submission = getSubmissionStatus(a);
+                        return new Date(a.dueDate) > new Date() && !submission;
+                      }).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📤</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Submitted</h3>
+                    <p className="text-3xl font-bold text-yellow-500 mt-1">
+                      {myAssignments.filter(a => {
+                        const submission = getSubmissionStatus(a);
+                        return submission && submission.status === 'submitted';
+                      }).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">✅</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Graded</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">
+                      {myAssignments.filter(a => {
+                        const submission = getSubmissionStatus(a);
+                        return submission && submission.status === 'graded';
+                      }).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📊</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Average Grade</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {(() => {
+                        const graded = myAssignments.filter(a => {
+                          const submission = getSubmissionStatus(a);
+                          return submission && submission.status === 'graded';
+                        });
+                        if (graded.length === 0) return '0.0';
+                        const average = graded.reduce((sum, a) => {
+                          const sub = getSubmissionStatus(a);
+                          return sum + (sub ? parseInt(sub.grade) || 0 : 0);
+                        }, 0) / graded.length;
+                        return average.toFixed(1);
+                      })()}/100
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {myAssignments.length === 0 ? (
-              <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl">
-                <div className="text-5xl mb-4">📝</div>
-                <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">No Assignments Yet</h3>
-                <p className="text-gray-500 font-sans text-sm max-w-xs mx-auto">
-                  Your teachers haven't assigned any assignments yet.
+              <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                  <span className="text-4xl">📝</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Assignments Yet</h3>
+                <p className="text-gray-500 text-lg max-w-md mx-auto">
+                  Your teachers haven't assigned any assignments yet. Check back later!
                 </p>
+                <div className="mt-6 text-6xl">🎓</div>
               </div>
             ) : (
               <div className="space-y-8">
                 {/* Due Soon */}
-                <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20">
-                  <h3 className="text-xl font-heading font-bold text-red-600 mb-6">📅 Due Soon</h3>
+                <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                  <div className="flex items-center space-x-3 mb-6">
+                    <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-pink-500 rounded-xl flex items-center justify-center">
+                      <span className="text-white text-lg">⏰</span>
+                    </div>
+                    <h3 className="text-2xl font-bold text-gray-800">Due Soon</h3>
+                  </div>
                   {myAssignments.filter(a => {
                     const submission = getSubmissionStatus(a);
                     return new Date(a.dueDate) > new Date() && !submission;
                   }).length === 0 ? (
-                    <p className="text-gray-500 font-sans">No assignments due soon</p>
+                    <div className="text-center py-8">
+                      <div className="text-4xl mb-4">🎉</div>
+                      <p className="text-gray-500 text-lg">All caught up! No assignments due soon.</p>
+                    </div>
                   ) : (
                     <div className="space-y-4">
                       {myAssignments.filter(a => {
                         const submission = getSubmissionStatus(a);
                         return new Date(a.dueDate) > new Date() && !submission;
                       }).map(assignment => (
-                        <div key={assignment._id} className="bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-white/40 shadow-lg">
-                          <div className="flex justify-between items-start mb-4">
+                        <div key={assignment._id} className="bg-gradient-to-r from-white to-red-50/30 p-6 rounded-3xl border border-red-100/50 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+                          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
                             <div className="flex-1">
-                              <h4 className="font-heading font-semibold text-lg text-gray-800">{assignment.title}</h4>
-                              <p className="text-gray-600 font-sans text-sm mb-3">{assignment.description}</p>
-                              <div className="text-sm text-gray-500 font-sans space-y-1">
-                                <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
-                                <p><strong>Due:</strong> {new Date(assignment.dueDate).toLocaleDateString()}</p>
-                                <p><strong>Teacher:</strong> <span className="text-blue-600 font-semibold">{assignment.teacher?.name || 'N/A'}</span></p>
+                              <div className="flex items-center space-x-3 mb-3">
+                                <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-pink-500 rounded-xl flex items-center justify-center shadow-lg">
+                                  <span className="text-white text-lg">📝</span>
+                                </div>
+                                <div>
+                                  <h4 className="font-bold text-xl text-gray-800">{assignment.title}</h4>
+                                  <p className="text-gray-600 font-medium">{assignment.subject?.name || 'Unknown Subject'}</p>
+                                </div>
+                              </div>
+                              <p className="text-gray-700 text-sm leading-relaxed mb-4">{assignment.description}</p>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                <div className="flex items-center space-x-2">
+                                  <span className="text-blue-500">👨‍🏫</span>
+                                  <span className="text-gray-700 font-medium">{assignment.teacher?.name || 'Unknown Teacher'}</span>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <span className="text-red-500">📅</span>
+                                  <span className="text-gray-700 font-medium">
+                                    Due: {new Date(assignment.dueDate).toLocaleDateString('en-US', {
+                                      weekday: 'long',
+                                      year: 'numeric',
+                                      month: 'long',
+                                      day: 'numeric'
+                                    })}
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                            <button
-                              onClick={() => {
-                                setSubmissionModal({ isOpen: true, assignment });
-                                setSubmissionForm({ content: '', file: null });
-                              }}
-                              className="bg-red-500 text-white px-6 py-2 rounded-xl hover:bg-red-600 transition-all duration-300 transform hover:scale-105 shadow-lg"
-                            >
-                              Submit Assignment
-                            </button>
+                            <div className="flex flex-col items-end space-y-3">
+                              <div className="bg-gradient-to-r from-red-500 to-pink-500 text-white px-6 py-3 rounded-2xl font-bold text-sm shadow-lg">
+                                {(() => {
+                                  const daysLeft = Math.ceil((new Date(assignment.dueDate) - new Date()) / (1000 * 60 * 60 * 24));
+                                  return daysLeft > 0 ? `${daysLeft} days left` : 'Due today!';
+                                })()}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  setSubmissionModal({ isOpen: true, assignment });
+                                  setSubmissionForm({ content: '', file: null });
+                                }}
+                                className="bg-gradient-to-r from-red-500 to-pink-500 text-white px-6 py-3 rounded-2xl hover:from-red-600 hover:to-pink-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium"
+                              >
+                                Submit Assignment
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -806,13 +1134,21 @@ const StudentPortal = () => {
                 </div>
 
                 {/* Submitted */}
-                <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20">
-                  <h3 className="text-xl font-heading font-bold text-yellow-600 mb-6">📤 Submitted</h3>
+                <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                  <div className="flex items-center space-x-3 mb-6">
+                    <div className="w-10 h-10 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-xl flex items-center justify-center">
+                      <span className="text-white text-lg">📤</span>
+                    </div>
+                    <h3 className="text-2xl font-bold text-gray-800">Submitted</h3>
+                  </div>
                   {myAssignments.filter(a => {
                     const submission = getSubmissionStatus(a);
                     return submission && submission.status === 'submitted';
                   }).length === 0 ? (
-                    <p className="text-gray-500 font-sans">No submitted assignments</p>
+                    <div className="text-center py-8">
+                      <div className="text-4xl mb-4">📤</div>
+                      <p className="text-gray-500 text-lg">No assignments submitted yet.</p>
+                    </div>
                   ) : (
                     <div className="space-y-4">
                       {myAssignments.filter(a => {
@@ -821,20 +1157,35 @@ const StudentPortal = () => {
                       }).map(assignment => {
                         const submission = getSubmissionStatus(assignment);
                         return (
-                          <div key={assignment._id} className="bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-white/40 shadow-lg">
-                            <div className="flex justify-between items-start mb-4">
+                          <div key={assignment._id} className="bg-gradient-to-r from-white to-yellow-50/30 p-6 rounded-3xl border border-yellow-100/50 shadow-lg">
+                            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
                               <div className="flex-1">
-                                <h4 className="font-heading font-semibold text-lg text-gray-800">{assignment.title}</h4>
-                                <p className="text-gray-600 font-sans text-sm mb-3">{assignment.description}</p>
-                                <div className="text-sm text-gray-500 font-sans space-y-1">
-                                  <p><strong>Subject:</strong> {assignment.subject?.name || 'N/A'}</p>
-                                  <p><strong>Submitted:</strong> {new Date(submission.submittedAt).toLocaleDateString()}</p>
-                                  <p><strong>Teacher:</strong> <span className="text-blue-600 font-semibold">{assignment.teacher?.name || 'N/A'}</span></p>
+                                <div className="flex items-center space-x-3 mb-3">
+                                  <div className="w-10 h-10 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-xl flex items-center justify-center shadow-lg">
+                                    <span className="text-white text-lg">📝</span>
+                                  </div>
+                                  <div>
+                                    <h4 className="font-bold text-xl text-gray-800">{assignment.title}</h4>
+                                    <p className="text-gray-600 font-medium">{assignment.subject?.name || 'Unknown Subject'}</p>
+                                  </div>
+                                </div>
+                                <p className="text-gray-700 text-sm leading-relaxed mb-4">{assignment.description}</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-blue-500">👨‍🏫</span>
+                                    <span className="text-gray-700 font-medium">{assignment.teacher?.name || 'Unknown Teacher'}</span>
+                                  </div>
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-green-500">📅</span>
+                                    <span className="text-gray-700 font-medium">
+                                      Submitted: {new Date(submission.submittedAt).toLocaleDateString()}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
-                              <span className="bg-yellow-100 text-yellow-800 px-4 py-2 rounded-full text-sm font-sans shadow-md">
+                              <div className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white px-6 py-3 rounded-2xl font-bold text-sm shadow-lg">
                                 Pending Review
-                              </span>
+                              </div>
                             </div>
                           </div>
                         );
@@ -844,8 +1195,13 @@ const StudentPortal = () => {
                 </div>
 
                 {/* Graded */}
-                <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20">
-                  <h3 className="text-xl font-heading font-bold text-green-600 mb-6">✅ Graded</h3>
+                <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                  <div className="flex items-center space-x-3 mb-6">
+                    <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center">
+                      <span className="text-white text-lg">✅</span>
+                    </div>
+                    <h3 className="text-2xl font-bold text-gray-800">Graded Assignments</h3>
+                  </div>
                   {(() => {
                     // Group assignments by subject
                     const subjectStats = subjects.reduce((acc, subject) => {
@@ -867,30 +1223,69 @@ const StudentPortal = () => {
                     }, []);
 
                     return subjectStats.length === 0 ? (
-                      <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl">
-                        <div className="text-5xl mb-4">📊</div>
-                        <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">No Graded Assignments</h3>
-                        <p className="text-gray-500 font-sans text-sm max-w-xs mx-auto">
+                      <div className="text-center py-12 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                        <div className="w-20 h-20 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                          <span className="text-3xl">📊</span>
+                        </div>
+                        <h3 className="text-2xl font-bold text-gray-600 mb-3">No Graded Assignments</h3>
+                        <p className="text-gray-500 text-lg max-w-md mx-auto">
                           Your teachers haven't graded any assignments yet.
                         </p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {subjectStats.map(({ subject, totalAssignments, gradedCount }) => (
-                          <div key={subject._id} className="bg-white/60 backdrop-blur-sm p-6 rounded-2xl border border-white/40 shadow-lg card text-center">
-                            <h4 className="font-heading font-bold text-lg text-gray-800 mb-4">{subject.name}</h4>
-                            <div className="space-y-3">
-                              <div>
-                                <div className="text-3xl font-heading font-bold text-green-600">{gradedCount}</div>
-                                <div className="text-sm text-gray-600 font-sans">Grades Obtained</div>
-                              </div>
-                              <div>
-                                <div className="text-2xl font-heading font-bold text-blue-600">{totalAssignments}</div>
-                                <div className="text-sm text-gray-600 font-sans">Total Assignments</div>
+                      <div className="space-y-6">
+                        {/* Subject Summary Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                          {subjectStats.map(({ subject, totalAssignments, gradedCount }) => (
+                            <div key={subject._id} className="bg-gradient-to-br from-white to-green-50/30 p-6 rounded-3xl border border-green-100/50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                              <div className="text-center">
+                                <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-4">
+                                  <span className="text-white text-lg">📚</span>
+                                </div>
+                                <h4 className="font-bold text-lg text-gray-800 mb-4">{subject.name}</h4>
+                                <div className="space-y-3">
+                                  <div>
+                                    <div className="text-3xl font-bold text-green-600">{gradedCount}</div>
+                                    <div className="text-sm text-gray-600 font-medium">Grades Obtained</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-2xl font-bold text-blue-600">{totalAssignments}</div>
+                                    <div className="text-sm text-gray-600 font-medium">Total Assignments</div>
+                                  </div>
+                                </div>
                               </div>
                             </div>
+                          ))}
+                        </div>
+
+                        {/* Individual Graded Assignments */}
+                        <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl border border-white/20">
+                          <h4 className="text-xl font-bold text-gray-800 mb-6">Recent Grades</h4>
+                          <div className="space-y-4">
+                            {myAssignments.filter(a => {
+                              const submission = getSubmissionStatus(a);
+                              return submission && submission.status === 'graded';
+                            }).slice(0, 5).map(assignment => {
+                              const submission = getSubmissionStatus(assignment);
+                              return (
+                                <div key={assignment._id} className="bg-gradient-to-r from-white to-gray-50/50 p-4 rounded-2xl border border-gray-100/50">
+                                  <div className="flex justify-between items-center">
+                                    <div className="flex-1">
+                                      <h5 className="font-semibold text-gray-800">{assignment.title}</h5>
+                                      <p className="text-sm text-gray-600">{assignment.subject?.name} • {assignment.teacher?.name}</p>
+                                    </div>
+                                    <div className="text-right">
+                                      <div className="text-2xl font-bold text-green-600">{submission.grade}/100</div>
+                                      <div className="text-xs text-gray-500">
+                                        {new Date(submission.gradedAt).toLocaleDateString()}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
-                        ))}
+                        </div>
                       </div>
                     );
                   })()}
@@ -901,105 +1296,477 @@ const StudentPortal = () => {
         );
       case 'subjects':
         return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">My Subjects</h2>
-            <div className="flex h-full">
-              {/* Left Sidebar - Subject List */}
-              <div className="w-1/3 bg-white p-4 rounded-lg shadow mr-4">
-                <h3 className="font-bold text-lg mb-4">Subjects</h3>
-                <div className="space-y-2">
-                  {subjects.map(subject => (
-                    <button
-                      key={subject._id}
-                      onClick={() => setSelectedSubject(subject)}
-                      className={`w-full text-left p-3 rounded-lg transition duration-200 ${
-                        selectedSubject && selectedSubject._id === subject._id
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'hover:bg-gray-100'
-                      }`}
-                    >
-                      <div className="font-semibold">{subject.name}</div>
-                      <div className="text-sm text-gray-600">{subject.type}</div>
-                    </button>
-                  ))}
+          <div className="space-y-8">
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">📚</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">My Subjects</h2>
+                    <p className="text-purple-100 text-lg">Explore your academic curriculum</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The more that you read, the more things you will know. The more that you learn, the more places you'll go."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-violet-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📚</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Subjects</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">{subjects.length}</p>
+                  </div>
                 </div>
               </div>
 
-              {/* Right Panel - Subject Details */}
-              <div className="w-2/3 bg-white p-6 rounded-lg shadow">
-                {selectedSubject ? (
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🎓</span>
+                  </div>
                   <div>
-                    <h3 className="text-xl font-bold mb-4">{selectedSubject.name}</h3>
-                    <div className="space-y-4">
-                      <div>
-                        <span className="font-semibold">Type:</span> {selectedSubject.type}
+                    <h3 className="font-bold text-gray-800 text-lg">Core Subjects</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {subjects.filter(s => s.type === 'core').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🔧</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Optional Subjects</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">
+                      {subjects.filter(s => s.type === 'optional').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">❓</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Questions Asked</h3>
+                    <p className="text-3xl font-bold text-orange-500 mt-1">
+                      {questions.filter(q => q.student === user._id).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {subjects.length === 0 ? (
+              <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                  <span className="text-4xl">📚</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Subjects Assigned</h3>
+                <p className="text-gray-500 text-lg max-w-md mx-auto">
+                  Your subjects haven't been assigned yet. Please contact your administrator.
+                </p>
+                <div className="mt-6 text-6xl">🎓</div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* Subject List */}
+                <div className="lg:col-span-1">
+                  <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-2xl border border-white/20">
+                    <div className="flex items-center space-x-3 mb-6">
+                      <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-violet-500 rounded-xl flex items-center justify-center">
+                        <span className="text-white text-lg">📋</span>
                       </div>
-                      <div>
-                        <span className="font-semibold">Applicable Classes:</span>{' '}
-                        {selectedSubject.applicableClassLevels.join(', ')}
+                      <h3 className="text-xl font-bold text-gray-800">Subject List</h3>
+                    </div>
+                    <div className="space-y-3">
+                      {subjects.map(subject => (
+                        <button
+                          key={subject._id}
+                          onClick={() => setSelectedSubject(subject)}
+                          className={`w-full text-left p-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] ${
+                            selectedSubject && selectedSubject._id === subject._id
+                              ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white shadow-xl shadow-purple-500/25'
+                              : 'bg-gray-50 hover:bg-white hover:shadow-lg text-gray-700'
+                          }`}
+                        >
+                          <div className="flex items-center space-x-3">
+                            <div className={`w-3 h-3 rounded-full ${
+                              selectedSubject && selectedSubject._id === subject._id
+                                ? 'bg-white'
+                                : subject.type === 'core' ? 'bg-blue-500' : 'bg-green-500'
+                            }`}></div>
+                            <div className="flex-1">
+                              <div className={`font-bold text-sm ${
+                                selectedSubject && selectedSubject._id === subject._id ? 'text-white' : 'text-gray-800'
+                              }`}>
+                                {subject.name}
+                              </div>
+                              <div className={`text-xs mt-1 ${
+                                selectedSubject && selectedSubject._id === subject._id
+                                  ? 'text-purple-100'
+                                  : subject.type === 'core' ? 'text-blue-600' : 'text-green-600'
+                              }`}>
+                                {subject.type === 'core' ? '🎓 Core Subject' : '🔧 Optional Subject'}
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Subject Details */}
+                <div className="lg:col-span-2">
+                  {selectedSubject ? (
+                    <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                      <div className="flex items-center space-x-4 mb-6">
+                        <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-violet-500 rounded-2xl flex items-center justify-center shadow-lg">
+                          <span className="text-white text-2xl">📖</span>
+                        </div>
+                        <div>
+                          <h3 className="text-3xl font-bold text-gray-800">{selectedSubject.name}</h3>
+                          <p className="text-purple-600 font-medium text-lg">
+                            {selectedSubject.type === 'core' ? 'Core Subject' : 'Optional Subject'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="mt-6">
-                        <div className="flex space-x-3">
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-2xl border border-blue-100">
+                          <div className="flex items-center space-x-3 mb-3">
+                            <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center">
+                              <span className="text-white text-sm">🏫</span>
+                            </div>
+                            <h4 className="font-bold text-gray-800">Class Levels</h4>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {selectedSubject.applicableClassLevels.map(level => (
+                              <span key={level} className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
+                                {level}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-2xl border border-green-100">
+                          <div className="flex items-center space-x-3 mb-3">
+                            <div className="w-8 h-8 bg-gradient-to-br from-green-500 to-emerald-500 rounded-lg flex items-center justify-center">
+                              <span className="text-white text-sm">📊</span>
+                            </div>
+                            <h4 className="font-bold text-gray-800">Subject Type</h4>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <span className={`px-3 py-1 rounded-full text-sm font-bold ${
+                              selectedSubject.type === 'core'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-green-100 text-green-800'
+                            }`}>
+                              {selectedSubject.type === 'core' ? '🎓 Core' : '🔧 Optional'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Subject Actions */}
+                      <div className="bg-gradient-to-r from-purple-50 to-indigo-50 p-6 rounded-2xl border border-purple-100">
+                        <h4 className="font-bold text-gray-800 mb-4 flex items-center">
+                          <span className="text-xl mr-2">🎯</span>
+                          Actions
+                        </h4>
+                        <div className="flex flex-wrap gap-3">
                           <button
                             onClick={() => setQuestionModal({ isOpen: true, subject: selectedSubject })}
-                            className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition duration-200"
+                            className="bg-gradient-to-r from-purple-500 to-violet-500 text-white px-6 py-3 rounded-2xl hover:from-purple-600 hover:to-violet-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium flex items-center space-x-2"
                           >
-                            ❓ Ask Question
+                            <span>❓</span>
+                            <span>Ask Question</span>
+                          </button>
+                          <button
+                            onClick={() => setActiveSection('assignments')}
+                            className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white px-6 py-3 rounded-2xl hover:from-blue-600 hover:to-indigo-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium flex items-center space-x-2"
+                          >
+                            <span>📝</span>
+                            <span>View Assignments</span>
+                          </button>
+                          <button
+                            onClick={() => setActiveSection('resources')}
+                            className="bg-gradient-to-r from-green-500 to-emerald-500 text-white px-6 py-3 rounded-2xl hover:from-green-600 hover:to-emerald-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium flex items-center space-x-2"
+                          >
+                            <span>📚</span>
+                            <span>Study Resources</span>
                           </button>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="text-center text-gray-500">
-                    <p>Select a subject from the sidebar to view details</p>
-                  </div>
-                )}
+                  ) : (
+                    <div className="bg-white/90 backdrop-blur-xl p-12 rounded-3xl shadow-2xl border border-white/20 text-center">
+                      <div className="w-20 h-20 bg-gradient-to-br from-purple-400 to-indigo-400 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                        <span className="text-3xl">👆</span>
+                      </div>
+                      <h3 className="text-2xl font-bold text-gray-600 mb-3">Select a Subject</h3>
+                      <p className="text-gray-500 text-lg max-w-md mx-auto">
+                        Choose a subject from the list on the left to view detailed information and available actions.
+                      </p>
+                      <div className="mt-6 text-4xl">📚</div>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         );
       case 'routine':
         return (
           <div className="space-y-8">
-            <h2 className="text-3xl font-heading font-bold text-gray-800">📅 Class Routine</h2>
-            <div className="mb-8">
-              <div className="flex space-x-3 overflow-x-auto pb-2">
-                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-blue-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">📅</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">Class Routine</h2>
+                    <p className="text-indigo-100 text-lg">Stay organized with your weekly schedule</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The key is not to prioritize what's on your schedule, but to schedule your priorities."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Day Selector */}
+            <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-2xl border border-white/20">
+              <h3 className="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                <span className="text-2xl mr-3">📅</span>
+                Select Day
+              </h3>
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+                {[
+                  { day: 'Monday', short: 'Mon', emoji: '🌅' },
+                  { day: 'Tuesday', short: 'Tue', emoji: '🌞' },
+                  { day: 'Wednesday', short: 'Wed', emoji: '☀️' },
+                  { day: 'Thursday', short: 'Thu', emoji: '🌤️' },
+                  { day: 'Friday', short: 'Fri', emoji: '🎉' },
+                  { day: 'Saturday', short: 'Sat', emoji: '🏖️' },
+                  { day: 'Sunday', short: 'Sun', emoji: '😴' }
+                ].map(({ day, short, emoji }) => (
                   <button
                     key={day}
                     onClick={() => setSelectedDay(day)}
-                    className={`px-6 py-3 rounded-xl whitespace-nowrap transition-all duration-300 transform hover:scale-105 font-sans ${
-                      selectedDay === day ? 'bg-blue-500 text-white shadow-lg' : 'bg-white/80 backdrop-blur-sm border border-white/30 hover:bg-white/90 shadow-md'
+                    className={`p-4 rounded-2xl transition-all duration-300 transform hover:scale-105 ${
+                      selectedDay === day
+                        ? 'bg-gradient-to-br from-blue-500 to-purple-600 text-white shadow-xl shadow-blue-500/25'
+                        : 'bg-gray-50 hover:bg-white hover:shadow-lg text-gray-700'
                     }`}
                   >
-                    {day}
+                    <div className="text-center">
+                      <div className="text-2xl mb-2">{emoji}</div>
+                      <div className={`font-bold text-sm ${selectedDay === day ? 'text-white' : 'text-gray-800'}`}>
+                        {short}
+                      </div>
+                      <div className={`text-xs mt-1 ${selectedDay === day ? 'text-blue-100' : 'text-gray-500'}`}>
+                        {day}
+                      </div>
+                    </div>
                   </button>
                 ))}
               </div>
             </div>
+
+            {/* Schedule Display */}
             {routines.filter(r => r.dayOfWeek === selectedDay).length === 0 ? (
-              <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl">
-                <div className="text-4xl mb-4">📅</div>
-                <p className="text-gray-500 font-sans text-lg">No classes scheduled for {selectedDay}</p>
+              <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                  <span className="text-4xl">📅</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Classes Today</h3>
+                <p className="text-gray-500 text-lg max-w-md mx-auto">
+                  Enjoy your {selectedDay.toLowerCase()}! No classes are scheduled for today.
+                </p>
+                <div className="mt-6 text-6xl">🎉</div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {routines
-                  .filter(r => r.dayOfWeek === selectedDay)
-                  .sort((a, b) => a.startTime.localeCompare(b.startTime))
-                  .map(routine => (
-                    <div key={routine._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 card">
-                      <div className="text-center">
-                        <h3 className="font-heading font-bold text-lg text-gray-800 mb-3">{routine.subject?.name || 'Unknown Subject'}</h3>
-                        <p className="text-gray-600 font-sans mb-2">Teacher: <span className="text-blue-600 font-semibold">{routine.teacher?.name || 'Unknown Teacher'}</span></p>
-                        <p className="text-gray-600 font-sans mb-4">Room: {routine.room}</p>
-                        <div className="bg-gradient-to-r from-green-100 to-blue-100 p-3 rounded-xl">
-                          <p className="font-heading font-bold text-lg text-green-700">{routine.startTime} - {routine.endTime}</p>
-                        </div>
+              <div className="space-y-6">
+                {/* Day Summary */}
+                <div className="bg-gradient-to-r from-green-500 to-emerald-600 p-6 rounded-3xl shadow-2xl text-white">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-4">
+                      <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                        <span className="text-2xl">📚</span>
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold">{selectedDay} Schedule</h3>
+                        <p className="text-green-100">
+                          {routines.filter(r => r.dayOfWeek === selectedDay).length} classes today
+                        </p>
                       </div>
                     </div>
-                  ))}
+                    <div className="text-right">
+                      <div className="text-2xl font-bold">
+                        {(() => {
+                          const dayRoutines = routines.filter(r => r.dayOfWeek === selectedDay);
+                          const startTime = dayRoutines.sort((a, b) => a.startTime.localeCompare(b.startTime))[0]?.startTime;
+                          const endTime = dayRoutines.sort((a, b) => b.endTime.localeCompare(a.endTime))[0]?.endTime;
+                          return startTime && endTime ? `${startTime} - ${endTime}` : 'All day';
+                        })()}
+                      </div>
+                      <div className="text-sm text-green-100">Schedule duration</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Timeline View */}
+                <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                  <h3 className="text-2xl font-bold text-gray-800 mb-8 flex items-center">
+                    <span className="text-2xl mr-3">⏰</span>
+                    Today's Timeline
+                  </h3>
+
+                  <div className="relative">
+                    {/* Timeline line */}
+                    <div className="absolute left-8 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-500 to-purple-500"></div>
+
+                    <div className="space-y-6">
+                      {routines
+                        .filter(r => r.dayOfWeek === selectedDay)
+                        .sort((a, b) => a.startTime.localeCompare(b.startTime))
+                        .map((routine) => (
+                          <div key={routine._id} className="relative flex items-start space-x-6">
+                            {/* Time indicator */}
+                            <div className="flex-shrink-0 w-16 text-right">
+                              <div className="bg-gradient-to-br from-blue-500 to-purple-600 text-white px-3 py-2 rounded-xl text-sm font-bold shadow-lg">
+                                {routine.startTime}
+                              </div>
+                            </div>
+
+                            {/* Timeline dot */}
+                            <div className="flex-shrink-0 w-4 h-4 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full border-4 border-white shadow-lg relative z-10"></div>
+
+                            {/* Class card */}
+                            <div className="flex-1 bg-gradient-to-r from-white to-gray-50/50 p-6 rounded-3xl border border-white/50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1">
+                                  <div className="flex items-center space-x-3 mb-3">
+                                    <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-500 rounded-xl flex items-center justify-center shadow-lg">
+                                      <span className="text-white text-lg">📚</span>
+                                    </div>
+                                    <div>
+                                      <h4 className="text-xl font-bold text-gray-800">
+                                        {routine.subject?.name || 'Unknown Subject'}
+                                      </h4>
+                                      <p className="text-gray-600 font-medium">
+                                        {routine.startTime} - {routine.endTime}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                    <div className="flex items-center space-x-2">
+                                      <span className="text-blue-500">👨‍🏫</span>
+                                      <span className="text-gray-700 font-medium">
+                                        {routine.teacher?.name || 'Unknown Teacher'}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                      <span className="text-green-500">🏫</span>
+                                      <span className="text-gray-700 font-medium">
+                                        Room {routine.room}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Duration badge */}
+                                <div className="bg-gradient-to-r from-green-500 to-emerald-500 text-white px-4 py-2 rounded-2xl text-sm font-bold shadow-lg">
+                                  {(() => {
+                                    const [startHour, startMin] = routine.startTime.split(':').map(Number);
+                                    const [endHour, endMin] = routine.endTime.split(':').map(Number);
+                                    const duration = (endHour * 60 + endMin) - (startHour * 60 + startMin);
+                                    const hours = Math.floor(duration / 60);
+                                    const minutes = duration % 60;
+                                    return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+                                  })()}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Stats */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 text-center">
+                    <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-4">
+                      <span className="text-white text-xl">📚</span>
+                    </div>
+                    <h4 className="font-bold text-gray-800 text-lg mb-2">Total Classes</h4>
+                    <p className="text-3xl font-bold text-blue-500">
+                      {routines.filter(r => r.dayOfWeek === selectedDay).length}
+                    </p>
+                  </div>
+
+                  <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 text-center">
+                    <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-4">
+                      <span className="text-white text-xl">⏰</span>
+                    </div>
+                    <h4 className="font-bold text-gray-800 text-lg mb-2">Study Hours</h4>
+                    <p className="text-3xl font-bold text-green-500">
+                      {(() => {
+                        const dayRoutines = routines.filter(r => r.dayOfWeek === selectedDay);
+                        const totalMinutes = dayRoutines.reduce((total, routine) => {
+                          const [startHour, startMin] = routine.startTime.split(':').map(Number);
+                          const [endHour, endMin] = routine.endTime.split(':').map(Number);
+                          const duration = (endHour * 60 + endMin) - (startHour * 60 + startMin);
+                          return total + duration;
+                        }, 0);
+                        const hours = Math.floor(totalMinutes / 60);
+                        const minutes = totalMinutes % 60;
+                        return hours > 0 ? `${hours}.${Math.round(minutes/6)}h` : `${minutes}m`;
+                      })()}
+                    </p>
+                  </div>
+
+                  <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 text-center">
+                    <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-4">
+                      <span className="text-white text-xl">🏫</span>
+                    </div>
+                    <h4 className="font-bold text-gray-800 text-lg mb-2">Unique Rooms</h4>
+                    <p className="text-3xl font-bold text-purple-500">
+                      {new Set(routines.filter(r => r.dayOfWeek === selectedDay).map(r => r.room)).size}
+                    </p>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -1007,19 +1774,128 @@ const StudentPortal = () => {
       case 'exams':
         return (
           <div className="space-y-8">
-            <h2 className="text-3xl font-heading font-bold text-gray-800">📝 Exam Schedules</h2>
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-rose-600 via-pink-600 to-purple-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">📝</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">Exam Schedules</h2>
+                    <p className="text-rose-100 text-lg">Stay prepared and track your upcoming examinations</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The beautiful thing about learning is that no one can take it away from you."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📅</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Exams</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {(() => {
+                        const studentClass = user?.class;
+                        return examSchedules.filter(exam => exam.class?.level === studentClass || exam.class?.level === mapClassLevel(studentClass)).length;
+                      })()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">⏰</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Upcoming</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">
+                      {(() => {
+                        const studentClass = user?.class;
+                        return examSchedules.filter(exam =>
+                          (exam.class?.level === studentClass || exam.class?.level === mapClassLevel(studentClass)) &&
+                          new Date(exam.date) >= new Date()
+                        ).length;
+                      })()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🏃‍♂️</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">This Week</h3>
+                    <p className="text-3xl font-bold text-orange-500 mt-1">
+                      {(() => {
+                        const studentClass = user?.class;
+                        const weekFromNow = new Date();
+                        weekFromNow.setDate(weekFromNow.getDate() + 7);
+                        return examSchedules.filter(exam =>
+                          (exam.class?.level === studentClass || exam.class?.level === mapClassLevel(studentClass)) &&
+                          new Date(exam.date) >= new Date() &&
+                          new Date(exam.date) <= weekFromNow
+                        ).length;
+                      })()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">✅</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Completed</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">
+                      {(() => {
+                        const studentClass = user?.class;
+                        return examSchedules.filter(exam =>
+                          (exam.class?.level === studentClass || exam.class?.level === mapClassLevel(studentClass)) &&
+                          exam.status === 'completed'
+                        ).length;
+                      })()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Filters */}
-            <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20">
-              <h3 className="text-xl font-heading font-bold text-gray-800 mb-4">Filters</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+              <div className="flex items-center space-x-3 mb-6">
+                <div className="w-10 h-10 bg-gradient-to-br from-rose-500 to-pink-500 rounded-xl flex items-center justify-center">
+                  <span className="text-white text-lg">🔍</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-800">Filter Exams</h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* Subject Filter */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Subject</label>
+                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 rounded-2xl border border-blue-100">
+                  <label className="block text-sm font-bold text-blue-800 mb-3">📚 Subject</label>
                   <select
                     value={examSubjectFilter || ''}
                     onChange={(e) => setExamSubjectFilter(e.target.value || null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 bg-white/80 border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 font-medium"
                   >
                     <option value="">All Subjects</option>
                     {subjects.map(subject => (
@@ -1029,34 +1905,34 @@ const StudentPortal = () => {
                 </div>
 
                 {/* Type Filter */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Type</label>
+                <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-4 rounded-2xl border border-green-100">
+                  <label className="block text-sm font-bold text-green-800 mb-3">🏷️ Exam Type</label>
                   <select
                     value={examTypeFilter || ''}
                     onChange={(e) => setExamTypeFilter(e.target.value || null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 bg-white/80 border border-green-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-gray-700 font-medium"
                   >
                     <option value="">All Types</option>
-                    <option value="quiz">Quiz</option>
-                    <option value="midterm">Midterm</option>
-                    <option value="final">Final</option>
-                    <option value="assignment">Assignment</option>
+                    <option value="quiz">📝 Quiz</option>
+                    <option value="midterm">📊 Midterm</option>
+                    <option value="final">🎯 Final</option>
+                    <option value="assignment">📋 Assignment</option>
                   </select>
                 </div>
 
                 {/* Status Filter */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Status</label>
+                <div className="bg-gradient-to-br from-purple-50 to-pink-50 p-4 rounded-2xl border border-purple-100">
+                  <label className="block text-sm font-bold text-purple-800 mb-3">📊 Status</label>
                   <select
                     value={examStatusFilter || ''}
                     onChange={(e) => setExamStatusFilter(e.target.value || null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 bg-white/80 border border-purple-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-700 font-medium"
                   >
                     <option value="">All Statuses</option>
-                    <option value="scheduled">Scheduled</option>
-                    <option value="ongoing">Ongoing</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
+                    <option value="scheduled">📅 Scheduled</option>
+                    <option value="ongoing">🏃‍♂️ Ongoing</option>
+                    <option value="completed">✅ Completed</option>
+                    <option value="cancelled">❌ Cancelled</option>
                   </select>
                 </div>
               </div>
@@ -1079,14 +1955,23 @@ const StudentPortal = () => {
 
               if (studentExams.length === 0) {
                 return (
-                  <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl">
-                    <div className="text-4xl mb-4">📝</div>
-                    <p className="text-gray-500 font-sans text-lg">
+                  <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                    <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                      <span className="text-4xl">📝</span>
+                    </div>
+                    <h3 className="text-2xl font-bold text-gray-600 mb-3">
                       {examSubjectFilter || examTypeFilter || examStatusFilter
-                        ? 'No exams match your filters'
-                        : 'No exams scheduled for your class'
+                        ? 'No Exams Match Your Filters'
+                        : 'No Exams Scheduled Yet'
+                      }
+                    </h3>
+                    <p className="text-gray-500 text-lg max-w-md mx-auto">
+                      {examSubjectFilter || examTypeFilter || examStatusFilter
+                        ? 'Try adjusting your filters to see more exams'
+                        : 'Your teachers haven\'t scheduled any exams for your class yet'
                       }
                     </p>
+                    <div className="mt-6 text-6xl">🎓</div>
                   </div>
                 );
               }
@@ -1094,26 +1979,80 @@ const StudentPortal = () => {
               return (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {studentExams.map(exam => (
-                    <div key={exam._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 card">
-                      <div className="text-center">
-                        <h3 className="font-heading font-bold text-lg text-gray-800 mb-3">{exam.subject?.name || 'Unknown Subject'}</h3>
-                        <p className="text-gray-600 font-sans mb-2">Type: <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                    <div key={exam._id} className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                      <div className="text-center mb-4">
+                        <div className="w-16 h-16 bg-gradient-to-br from-rose-500 to-pink-500 rounded-3xl flex items-center justify-center shadow-lg mx-auto mb-4">
+                          <span className="text-white text-2xl">
+                            {exam.examType === 'final' ? '🎯' :
+                             exam.examType === 'midterm' ? '📊' :
+                             exam.examType === 'quiz' ? '📝' : '📋'}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-xl text-gray-800 mb-2">{exam.subject?.name || 'Unknown Subject'}</h3>
+                        <div className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-bold ${
                           exam.examType === 'final' ? 'bg-red-100 text-red-800' :
                           exam.examType === 'midterm' ? 'bg-blue-100 text-blue-800' :
                           exam.examType === 'quiz' ? 'bg-green-100 text-green-800' :
                           'bg-yellow-100 text-yellow-800'
-                        }`}>{exam.examType}</span></p>
-                        <p className="text-gray-600 font-sans mb-2">Date: {new Date(exam.date).toLocaleDateString()}</p>
-                        <p className="text-gray-600 font-sans mb-2">Time: {exam.startTime} - {exam.endTime}</p>
-                        <p className="text-gray-600 font-sans mb-2">Room: {exam.room}</p>
-                        <p className="text-gray-600 font-sans mb-4">Proctor: {exam.proctor?.name || 'Unknown'}</p>
-                        <div className={`px-3 py-2 rounded-xl text-sm font-semibold ${
+                        }`}>
+                          {exam.examType === 'final' ? '🏆 Final Exam' :
+                           exam.examType === 'midterm' ? '📈 Midterm' :
+                           exam.examType === 'quiz' ? '📝 Quiz' : '📋 Assignment'}
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl">
+                          <div className="flex items-center space-x-2">
+                            <span className="text-blue-500">📅</span>
+                            <span className="text-sm font-medium text-blue-800">Date</span>
+                          </div>
+                          <span className="font-bold text-blue-600">
+                            {new Date(exam.date).toLocaleDateString('en-US', {
+                              weekday: 'short',
+                              month: 'short',
+                              day: 'numeric'
+                            })}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between p-3 bg-gradient-to-r from-green-50 to-emerald-50 rounded-2xl">
+                          <div className="flex items-center space-x-2">
+                            <span className="text-green-500">⏰</span>
+                            <span className="text-sm font-medium text-green-800">Time</span>
+                          </div>
+                          <span className="font-bold text-green-600">
+                            {exam.startTime} - {exam.endTime}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between p-3 bg-gradient-to-r from-purple-50 to-pink-50 rounded-2xl">
+                          <div className="flex items-center space-x-2">
+                            <span className="text-purple-500">🏫</span>
+                            <span className="text-sm font-medium text-purple-800">Room</span>
+                          </div>
+                          <span className="font-bold text-purple-600">{exam.room}</span>
+                        </div>
+
+                        <div className="flex items-center justify-between p-3 bg-gradient-to-r from-orange-50 to-yellow-50 rounded-2xl">
+                          <div className="flex items-center space-x-2">
+                            <span className="text-orange-500">👨‍🏫</span>
+                            <span className="text-sm font-medium text-orange-800">Proctor</span>
+                          </div>
+                          <span className="font-bold text-orange-600">{exam.proctor?.name || 'TBA'}</span>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 pt-4 border-t border-gray-100">
+                        <div className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-bold w-full justify-center ${
                           exam.status === 'scheduled' ? 'bg-gray-100 text-gray-800' :
                           exam.status === 'ongoing' ? 'bg-blue-100 text-blue-800' :
                           exam.status === 'completed' ? 'bg-green-100 text-green-800' :
                           'bg-red-100 text-red-800'
                         }`}>
-                          {exam.status}
+                          {exam.status === 'scheduled' ? '📅 Scheduled' :
+                           exam.status === 'ongoing' ? '🏃‍♂️ Ongoing' :
+                           exam.status === 'completed' ? '✅ Completed' : '❌ Cancelled'}
                         </div>
                       </div>
                     </div>
@@ -1125,44 +2064,313 @@ const StudentPortal = () => {
         );
       case 'messages':
         return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">Messages</h2>
-            <div className="bg-white p-6 rounded-lg shadow">
-              <p className="text-gray-600">Messages functionality will be implemented here.</p>
-              <div className="mt-4 space-y-2">
-                <div className="p-3 bg-gray-50 rounded">
-                  <p className="font-semibold">Teacher: Assignment deadline extended</p>
-                  <p className="text-sm text-gray-600">2 hours ago</p>
+          <div className="space-y-8">
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">💬</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">Messages & Notices</h2>
+                    <p className="text-violet-100 text-lg">Stay updated with important announcements and communications</p>
+                  </div>
                 </div>
-                <div className="p-3 bg-gray-50 rounded">
-                  <p className="font-semibold">Admin: School holiday notice</p>
-                  <p className="text-sm text-gray-600">1 day ago</p>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "Communication is the solvent of all problems and is the foundation for personal development."
+                  </p>
                 </div>
               </div>
             </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-violet-500 to-purple-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📢</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Notices</h3>
+                    <p className="text-3xl font-bold text-violet-500 mt-1">{notices.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🎓</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Academic</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {notices.filter(n => n.type === 'academic').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">👨‍🎓</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Student</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">
+                      {notices.filter(n => n.type === 'student').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📌</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Pinned</h3>
+                    <p className="text-3xl font-bold text-red-500 mt-1">
+                      {notices.filter(n => n.pinned).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {notices.length === 0 ? (
+              <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                <div className="w-24 h-24 bg-gradient-to-br from-violet-400 to-purple-400 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                  <span className="text-4xl">💬</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Messages Yet</h3>
+                <p className="text-gray-500 text-lg max-w-md mx-auto">
+                  Important announcements and notices from your teachers and administrators will appear here.
+                </p>
+                <div className="mt-6 text-6xl">📢</div>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Pinned Notices */}
+                {notices.filter(notice => notice.pinned).length > 0 && (
+                  <div className="bg-gradient-to-r from-red-500 to-pink-600 p-6 rounded-3xl shadow-2xl text-white">
+                    <div className="flex items-center space-x-3 mb-4">
+                      <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                        <span className="text-xl">📌</span>
+                      </div>
+                      <h3 className="text-xl font-bold">📌 Pinned Important Notices</h3>
+                    </div>
+                    <div className="space-y-3">
+                      {notices.filter(notice => notice.pinned).map(notice => (
+                        <div key={notice._id} className="bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/20">
+                          <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                              <h4 className="font-bold text-white text-lg mb-2">{notice.title}</h4>
+                              <p className="text-red-100 text-sm leading-relaxed">{notice.content}</p>
+                            </div>
+                            <span className="text-xs text-red-200 font-medium ml-4">
+                              {new Date(notice.createdAt || Date.now()).toLocaleDateString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric'
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* All Notices */}
+                <div className="space-y-4">
+                  {notices.map((notice, index) => (
+                    <div key={notice._id} className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1" style={{ animationDelay: `${index * 100}ms` }}>
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3 mb-3">
+                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg ${
+                              notice.type === 'academic' ? 'bg-gradient-to-br from-blue-500 to-indigo-500' : 'bg-gradient-to-br from-green-500 to-emerald-500'
+                            }`}>
+                              <span className="text-white text-xl">
+                                {notice.type === 'academic' ? '🎓' : '👨‍🎓'}
+                              </span>
+                            </div>
+                            <div>
+                              <h4 className="font-bold text-xl text-gray-800 mb-1">{notice.title}</h4>
+                              <div className="flex items-center space-x-2">
+                                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                  notice.type === 'academic' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                                }`}>
+                                  {notice.type === 'academic' ? '🎓 Academic' : '👨‍🎓 Student'}
+                                </span>
+                                {notice.pinned && (
+                                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800">
+                                    📌 Pinned
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <p className="text-gray-700 text-sm leading-relaxed mb-4">{notice.content}</p>
+                          <div className="flex items-center space-x-2 text-sm text-gray-500">
+                            <span className="text-purple-500">📅</span>
+                            <span className="font-medium">
+                              {new Date(notice.createdAt || Date.now()).toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         );
       case 'resources':
         return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">📚 Study Resources</h2>
+          <div className="space-y-8">
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-cyan-600 via-teal-600 to-green-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">📚</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">Study Resources</h2>
+                    <p className="text-cyan-100 text-lg">Access learning materials and study aids from your teachers</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The more that you read, the more things you will know."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📚</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Resources</h3>
+                    <p className="text-3xl font-bold text-cyan-500 mt-1">{resources.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🔗</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Links & Videos</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {resources.filter(r => r.type === 'link' || r.type === 'video').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📄</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Documents</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">
+                      {resources.filter(r => r.type === 'document' || r.type === 'file').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">👨‍🏫</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Teachers</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">
+                      {new Set(resources.map(r => r.teacher?._id)).size}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Subject Selection */}
-            <div className="bg-white p-4 rounded-lg shadow mb-6">
-              <h3 className="text-lg font-semibold mb-4">Select a Subject</h3>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+              <div className="flex items-center space-x-3 mb-6">
+                <div className="w-10 h-10 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-xl flex items-center justify-center">
+                  <span className="text-white text-lg">📖</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-800">Choose a Subject</h3>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {subjects.map(subject => (
                   <button
                     key={subject._id}
                     onClick={() => setSelectedSubject(subject)}
-                    className={`p-3 rounded-lg border-2 transition duration-200 ${
+                    className={`p-4 rounded-2xl transition-all duration-300 transform hover:scale-105 ${
                       selectedSubject && selectedSubject._id === subject._id
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50'
+                        ? 'bg-gradient-to-br from-cyan-500 to-teal-600 text-white shadow-xl shadow-cyan-500/25'
+                        : 'bg-gray-50 hover:bg-white hover:shadow-lg text-gray-700 border border-gray-200'
                     }`}
                   >
-                    <div className="font-medium text-sm">{subject.name}</div>
-                    <div className="text-xs text-gray-500 mt-1">{subject.type}</div>
+                    <div className="text-center">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg mx-auto mb-3 ${
+                        selectedSubject && selectedSubject._id === subject._id
+                          ? 'bg-white/20'
+                          : subject.type === 'core' ? 'bg-blue-100' : 'bg-green-100'
+                      }`}>
+                        <span className={`text-lg ${
+                          selectedSubject && selectedSubject._id === subject._id
+                            ? 'text-white'
+                            : subject.type === 'core' ? 'text-blue-600' : 'text-green-600'
+                        }`}>
+                          {subject.type === 'core' ? '🎓' : '🔧'}
+                        </span>
+                      </div>
+                      <div className={`font-bold text-sm mb-1 ${
+                        selectedSubject && selectedSubject._id === subject._id ? 'text-white' : 'text-gray-800'
+                      }`}>
+                        {subject.name}
+                      </div>
+                      <div className={`text-xs ${
+                        selectedSubject && selectedSubject._id === subject._id
+                          ? 'text-cyan-100'
+                          : subject.type === 'core' ? 'text-blue-600' : 'text-green-600'
+                      }`}>
+                        {subject.type === 'core' ? 'Core Subject' : 'Optional'}
+                      </div>
+                    </div>
                   </button>
                 ))}
               </div>
@@ -1170,51 +2378,94 @@ const StudentPortal = () => {
 
             {selectedSubject ? (
               <div>
-                <div className="bg-blue-50 p-4 rounded-lg mb-6">
-                  <h3 className="text-lg font-semibold text-blue-800">
-                    Resources for {selectedSubject.name}
-                  </h3>
-                  <p className="text-blue-600">
-                    Study materials uploaded by your teacher
-                  </p>
+                {/* Subject Header */}
+                <div className="bg-gradient-to-r from-cyan-50 to-teal-50 p-6 rounded-3xl border border-cyan-100 mb-6">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-16 h-16 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-3xl flex items-center justify-center shadow-lg">
+                      <span className="text-white text-2xl">📚</span>
+                    </div>
+                    <div>
+                      <h3 className="text-2xl font-bold text-gray-800">{selectedSubject.name} Resources</h3>
+                      <p className="text-cyan-600 font-medium">
+                        Study materials and learning resources from your teachers
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 {resources.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {resources.map(resource => (
-                      <div key={resource._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition duration-200">
-                        <div className="flex justify-between items-start mb-4">
+                      <div key={resource._id} className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                        <div className="flex items-start space-x-4 mb-4">
+                          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg ${
+                            resource.type === 'link' || resource.type === 'video'
+                              ? 'bg-gradient-to-br from-blue-500 to-indigo-500'
+                              : 'bg-gradient-to-br from-green-500 to-emerald-500'
+                          }`}>
+                            <span className="text-white text-xl">
+                              {resource.type === 'link' ? '🔗' :
+                               resource.type === 'video' ? '🎥' :
+                               resource.type === 'document' ? '📄' : '📁'}
+                            </span>
+                          </div>
                           <div className="flex-1">
-                            <h4 className="text-lg font-bold text-gray-800 mb-2">{resource.title}</h4>
+                            <h4 className="text-xl font-bold text-gray-800 mb-2">{resource.title}</h4>
                             {resource.description && (
-                              <p className="text-gray-600 text-sm mb-2">{resource.description}</p>
+                              <p className="text-gray-600 text-sm leading-relaxed mb-3">{resource.description}</p>
                             )}
-                            <div className="text-sm text-gray-500 space-y-1">
-                              <p><strong>Type:</strong> {resource.type}</p>
-                              <p><strong>Teacher:</strong> {resource.teacher.name}</p>
-                              <p><strong>Uploaded:</strong> {new Date(resource.createdAt).toLocaleDateString()}</p>
+                            <div className="space-y-2 text-sm">
+                              <div className="flex items-center space-x-2">
+                                <span className="text-blue-500">👨‍🏫</span>
+                                <span className="text-gray-700 font-medium">{resource.teacher?.name || 'Unknown Teacher'}</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <span className="text-green-500">📅</span>
+                                <span className="text-gray-700 font-medium">
+                                  {new Date(resource.createdAt).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric'
+                                  })}
+                                </span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <span className="text-purple-500">🏷️</span>
+                                <span className={`px-2 py-1 rounded-full text-xs font-bold ${
+                                  resource.type === 'link' ? 'bg-blue-100 text-blue-800' :
+                                  resource.type === 'video' ? 'bg-red-100 text-red-800' :
+                                  resource.type === 'document' ? 'bg-green-100 text-green-800' :
+                                  'bg-gray-100 text-gray-800'
+                                }`}>
+                                  {resource.type === 'link' ? '🔗 Link' :
+                                   resource.type === 'video' ? '🎥 Video' :
+                                   resource.type === 'document' ? '📄 Document' : '📁 File'}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex justify-center">
+                        <div className="pt-4 border-t border-gray-100">
                           {resource.type === 'link' || resource.type === 'video' ? (
                             <a
                               href={resource.linkUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                              className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white px-6 py-3 rounded-2xl hover:from-blue-600 hover:to-indigo-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium flex items-center justify-center space-x-2"
                             >
-                              🔗 Open Link
+                              <span>🔗</span>
+                              <span>Open {resource.type === 'video' ? 'Video' : 'Link'}</span>
                             </a>
                           ) : (
                             <a
                               href={`http://localhost:5000${resource.fileUrl}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                              className="w-full bg-gradient-to-r from-green-500 to-emerald-500 text-white px-6 py-3 rounded-2xl hover:from-green-600 hover:to-emerald-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium flex items-center justify-center space-x-2"
                             >
-                              📁 View File
+                              <span>📁</span>
+                              <span>View Document</span>
                             </a>
                           )}
                         </div>
@@ -1222,109 +2473,298 @@ const StudentPortal = () => {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                    <div className="text-5xl mb-4">📚</div>
-                    <h3 className="text-xl font-bold text-gray-600 mb-2">No Resources Yet</h3>
-                    <p className="text-gray-500 text-sm max-w-xs mx-auto">
-                      Your teacher hasn't uploaded any resources for this subject yet.
+                  <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                    <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                      <span className="text-4xl">📚</span>
+                    </div>
+                    <h3 className="text-2xl font-bold text-gray-600 mb-3">No Resources Available</h3>
+                    <p className="text-gray-500 text-lg max-w-md mx-auto">
+                      Your teacher hasn't uploaded any resources for {selectedSubject.name} yet.
                     </p>
+                    <div className="mt-6 text-6xl">🎓</div>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">📖</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">Select a Subject Above</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
-                  Choose a subject from the selection above to view available resources.
+              <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                <div className="w-24 h-24 bg-gradient-to-br from-cyan-400 to-teal-400 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                  <span className="text-4xl">👆</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">Select a Subject</h3>
+                <p className="text-gray-500 text-lg max-w-md mx-auto">
+                  Choose a subject from the selection above to view available learning resources and study materials.
                 </p>
+                <div className="mt-6 text-6xl">📖</div>
               </div>
             )}
           </div>
         );
       case 'questions':
         return (
-          <div>
-            <h2 className="text-2xl font-bold mb-6">My Questions & Answers</h2>
+          <div className="space-y-8">
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">❓</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">My Questions & Answers</h2>
+                    <p className="text-amber-100 text-lg">Connect with your teachers and get help with your studies</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The important thing is not to stop questioning. Curiosity has its own reason for existing."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">❓</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Questions</h3>
+                    <p className="text-3xl font-bold text-amber-500 mt-1">{questions.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">⏳</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Pending Answers</h3>
+                    <p className="text-3xl font-bold text-yellow-500 mt-1">
+                      {questions.filter(q => q.status === 'pending').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">✅</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Answered</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">
+                      {questions.filter(q => q.status === 'answered').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🔔</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">New Answers</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {questions.filter(q => !q.isReadByStudent && q.status === 'answered').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {questions.length === 0 ? (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">❓</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Questions Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
-                  Ask questions to your teachers from the Subjects section.
+              <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                <div className="w-24 h-24 bg-gradient-to-br from-amber-400 to-orange-400 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                  <span className="text-4xl">❓</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Questions Yet</h3>
+                <p className="text-gray-500 text-lg max-w-md mx-auto">
+                  Start asking questions to your teachers from the Subjects section to get help with your studies.
                 </p>
+                <div className="mt-6 text-6xl">🎓</div>
               </div>
             ) : (
-              <div className="space-y-4">
-                {questions.map(question => (
-                  <div key={question._id} className={`bg-white p-6 rounded-lg shadow ${!question.isReadByStudent && question.status === 'answered' ? 'border-l-4 border-green-500' : ''}`}>
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="flex-1">
-                        <div className="flex items-center space-x-2 mb-2">
-                          <h3 className="text-lg font-semibold">{question.subject?.name}</h3>
-                          <span className={`px-2 py-1 text-xs rounded ${
-                            question.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'
-                          }`}>
-                            {question.status === 'pending' ? 'Pending Answer' : 'Answered'}
-                          </span>
-                          {!question.isReadByStudent && question.status === 'answered' && (
-                            <span className="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">
-                              New Answer
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-gray-700 mb-3">{question.question}</p>
-                        <p className="text-sm text-gray-500">
-                          Asked to {question.teacher?.name} • {new Date(question.createdAt).toLocaleDateString()}
+              <div className="space-y-6">
+                {/* New Answers Alert */}
+                {questions.filter(q => !q.isReadByStudent && q.status === 'answered').length > 0 && (
+                  <div className="bg-gradient-to-r from-blue-500 to-indigo-600 p-6 rounded-3xl shadow-2xl text-white">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center">
+                        <span className="text-2xl">🔔</span>
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold">New Answers Available!</h3>
+                        <p className="text-blue-100">
+                          {questions.filter(q => !q.isReadByStudent && q.status === 'answered').length} of your questions have been answered by teachers.
                         </p>
                       </div>
-                      {!question.isReadByStudent && question.status === 'answered' && (
-                        <button
-                          onClick={() => markQuestionAsRead(question._id)}
-                          className="text-blue-600 hover:text-blue-800 text-sm"
-                        >
-                          Mark as Read
-                        </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Questions List */}
+                <div className="space-y-4">
+                  {questions.map(question => (
+                    <div key={question._id} className={`bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 ${
+                      !question.isReadByStudent && question.status === 'answered' ? 'ring-2 ring-blue-400 ring-opacity-50' : ''
+                    }`}>
+                      <div className="flex justify-between items-start mb-4">
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3 mb-3">
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-lg ${
+                              question.status === 'pending'
+                                ? 'bg-gradient-to-br from-yellow-500 to-orange-500'
+                                : 'bg-gradient-to-br from-green-500 to-emerald-500'
+                            }`}>
+                              <span className="text-white text-lg">
+                                {question.status === 'pending' ? '⏳' : '✅'}
+                              </span>
+                            </div>
+                            <div>
+                              <h3 className="text-xl font-bold text-gray-800">{question.subject?.name}</h3>
+                              <div className="flex items-center space-x-2 mt-1">
+                                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                  question.status === 'pending'
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : 'bg-green-100 text-green-800'
+                                }`}>
+                                  {question.status === 'pending' ? '⏳ Pending Answer' : '✅ Answered'}
+                                </span>
+                                {!question.isReadByStudent && question.status === 'answered' && (
+                                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
+                                    🔔 New Answer
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-2xl mb-4">
+                            <h4 className="font-semibold text-gray-800 mb-2">Your Question:</h4>
+                            <p className="text-gray-700 leading-relaxed">{question.question}</p>
+                          </div>
+
+                          <div className="flex items-center space-x-4 text-sm text-gray-500">
+                            <div className="flex items-center space-x-2">
+                              <span className="text-blue-500">👨‍🏫</span>
+                              <span className="font-medium">Asked to {question.teacher?.name}</span>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <span className="text-green-500">📅</span>
+                              <span className="font-medium">
+                                {new Date(question.createdAt).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {!question.isReadByStudent && question.status === 'answered' && (
+                          <button
+                            onClick={() => markQuestionAsRead(question._id)}
+                            className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white px-4 py-2 rounded-xl hover:from-blue-600 hover:to-indigo-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium text-sm"
+                          >
+                            Mark as Read
+                          </button>
+                        )}
+                      </div>
+
+                      {question.status === 'answered' && (
+                        <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-6 rounded-3xl border border-green-100">
+                          <div className="flex items-center space-x-3 mb-4">
+                            <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center shadow-lg">
+                              <span className="text-white text-lg">💬</span>
+                            </div>
+                            <div>
+                              <h4 className="text-lg font-bold text-green-800">Teacher's Answer</h4>
+                              <p className="text-green-600 text-sm font-medium">
+                                Answered on {new Date(question.answeredAt).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="bg-white/80 p-4 rounded-2xl border border-green-200">
+                            <p className="text-green-800 leading-relaxed">{question.answer}</p>
+                          </div>
+                        </div>
                       )}
                     </div>
-
-                    {question.status === 'answered' && (
-                      <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
-                        <div className="flex items-center space-x-2 mb-2">
-                          <span className="font-semibold text-green-800">Teacher's Answer:</span>
-                          <span className="text-sm text-green-600">
-                            {new Date(question.answeredAt).toLocaleDateString()}
-                          </span>
-                        </div>
-                        <p className="text-green-700">{question.answer}</p>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>
         );
       case 'grades':
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-3xl font-heading font-bold text-gray-800">My Grades</h2>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Subject</label>
-                <select
-                  value={selectedSubjectFilter?._id || ''}
-                  onChange={(e) => {
-                    const selectedId = e.target.value;
-                    setSelectedSubjectFilter(selectedId ? subjects.find(s => s._id === selectedId) : null);
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {subjects.map(subject => (
-                    <option key={subject._id} value={subject._id}>{subject.name}</option>
-                  ))}
-                </select>
+          <div className="space-y-8 relative">
+            {/* Floating Background Elements */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <div className="floating-bg-1 absolute -top-20 -right-20 w-64 h-64 bg-gradient-to-br from-emerald-400/20 to-teal-400/20 rounded-full blur-3xl"></div>
+              <div className="floating-bg-2 absolute -bottom-20 -left-20 w-64 h-64 bg-gradient-to-br from-green-400/20 to-cyan-400/20 rounded-full blur-3xl"></div>
+              <div className="floating-bg-3 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-gradient-to-br from-blue-400/10 to-emerald-400/10 rounded-full blur-3xl"></div>
+              <div className="floating-bg-4 absolute top-1/4 right-1/4 w-48 h-48 bg-gradient-to-br from-purple-400/15 to-pink-400/15 rounded-full blur-2xl"></div>
+              <div className="floating-bg-5 absolute bottom-1/4 left-1/4 w-56 h-56 bg-gradient-to-br from-indigo-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+            </div>
+
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-emerald-600 via-green-600 to-teal-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                      <span className="text-3xl">📈</span>
+                    </div>
+                    <div>
+                      <h2 className="text-4xl font-bold mb-2">My Grades</h2>
+                      <p className="text-emerald-100 text-lg">Track your academic performance and achievements</p>
+                    </div>
+                  </div>
+                  <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4">
+                    <label className="block text-sm font-medium text-white/90 mb-2">Filter by Subject</label>
+                    <select
+                      value={selectedSubjectFilter?._id || ''}
+                      onChange={(e) => {
+                        const selectedId = e.target.value;
+                        setSelectedSubjectFilter(selectedId ? subjects.find(s => s._id === selectedId) : null);
+                      }}
+                      className="px-4 py-2 bg-white/20 border border-white/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-white/50 text-white placeholder-white/70 backdrop-blur-sm"
+                    >
+                      <option value="" className="text-gray-800">All Subjects</option>
+                      {subjects.map(subject => (
+                        <option key={subject._id} value={subject._id} className="text-gray-800">{subject.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "Success is not final, failure is not fatal: It is the courage to continue that counts."
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -1400,17 +2840,20 @@ const StudentPortal = () => {
 
               if (gradedAssignments.length === 0) {
                 return (
-                  <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                    <div className="text-5xl mb-4">📊</div>
-                    <h3 className="text-xl font-bold text-gray-600 mb-2">
+                  <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                    <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                      <span className="text-4xl">📊</span>
+                    </div>
+                    <h3 className="text-2xl font-bold text-gray-600 mb-3">
                       {selectedSubjectFilter ? `No Grades for ${selectedSubjectFilter.name}` : 'No Grades Yet'}
                     </h3>
-                    <p className="text-gray-500 text-sm max-w-xs mx-auto">
+                    <p className="text-gray-500 text-lg max-w-md mx-auto">
                       {selectedSubjectFilter
                         ? `Your teachers haven't graded any assignments for ${selectedSubjectFilter.name} yet.`
                         : 'Your teachers haven\'t graded any of your assignments yet.'
                       }
                     </p>
+                    <div className="mt-6 text-6xl">🎓</div>
                   </div>
                 );
               }
@@ -1418,33 +2861,65 @@ const StudentPortal = () => {
               if (selectedSubjectFilter) {
                 // Show grades for selected subject without grouping
                 return (
-                  <div className="bg-white p-6 rounded-lg shadow">
-                    <h3 className="text-xl font-bold text-gray-800 mb-4">{selectedSubjectFilter.name}</h3>
-                    <div className="space-y-3">
+                  <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                    <div className="flex items-center space-x-3 mb-8">
+                      <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center">
+                        <span className="text-white text-lg">📚</span>
+                      </div>
+                      <h3 className="text-2xl font-bold text-gray-800">{selectedSubjectFilter.name}</h3>
+                    </div>
+                    <div className="space-y-6">
                       {gradedAssignments.map(assignment => {
                         const submission = getSubmissionStatus(assignment);
                         return (
-                          <div key={assignment._id} className="border rounded-lg p-4 bg-gray-50">
-                            <div className="flex justify-between items-start mb-3">
+                          <div key={assignment._id} className="bg-gradient-to-r from-white to-gray-50/50 p-6 rounded-3xl border border-white/50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                            <div className="flex justify-between items-start mb-4">
                               <div className="flex-1">
-                                <h4 className="font-semibold text-lg">{assignment.title}</h4>
-                                <p className="text-gray-600 text-sm mb-2">{assignment.description}</p>
-                                <div className="text-sm text-gray-500 space-y-1">
-                                  <p><strong>Teacher:</strong> {assignment.teacher?.name || 'N/A'}</p>
-                                  <p><strong>Submitted:</strong> {new Date(submission.submittedAt).toLocaleDateString()}</p>
-                                  <p><strong>Graded:</strong> {new Date(submission.gradedAt).toLocaleDateString()}</p>
+                                <div className="flex items-center space-x-3 mb-3">
+                                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center shadow-lg">
+                                    <span className="text-white text-lg">📝</span>
+                                  </div>
+                                  <div>
+                                    <h4 className="text-xl font-bold text-gray-800">{assignment.title}</h4>
+                                    <p className="text-gray-600 font-medium">{assignment.description}</p>
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-blue-500">👨‍🏫</span>
+                                    <span className="text-gray-700 font-medium">{assignment.teacher?.name || 'N/A'}</span>
+                                  </div>
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-green-500">📅</span>
+                                    <span className="text-gray-700 font-medium">
+                                      Submitted: {new Date(submission.submittedAt).toLocaleDateString()}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-purple-500">✅</span>
+                                    <span className="text-gray-700 font-medium">
+                                      Graded: {new Date(submission.gradedAt).toLocaleDateString()}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
                               <div className="text-right">
-                                <div className="text-3xl font-bold text-green-600">{submission.grade}/100</div>
-                                <div className="text-sm text-gray-500">Grade</div>
+                                <div className="bg-gradient-to-r from-green-500 to-emerald-500 text-white px-6 py-3 rounded-2xl font-bold text-2xl shadow-lg">
+                                  {submission.grade}/100
+                                </div>
+                                <div className="text-sm text-gray-500 mt-2 font-medium">Grade</div>
                               </div>
                             </div>
 
                             {submission.feedback && (
-                              <div className="bg-blue-50 p-3 rounded-lg border-l-4 border-blue-400">
-                                <h5 className="font-semibold text-blue-800 mb-1">Teacher's Feedback:</h5>
-                                <p className="text-blue-700">{submission.feedback}</p>
+                              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-2xl border border-blue-100">
+                                <div className="flex items-center space-x-3 mb-2">
+                                  <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center">
+                                    <span className="text-white text-sm">💬</span>
+                                  </div>
+                                  <h5 className="font-bold text-blue-800">Teacher's Feedback</h5>
+                                </div>
+                                <p className="text-blue-700 leading-relaxed">{submission.feedback}</p>
                               </div>
                             )}
                           </div>
@@ -1453,15 +2928,22 @@ const StudentPortal = () => {
                     </div>
 
                     {/* Subject Average */}
-                    <div className="mt-4 pt-4 border-t border-gray-200">
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700">Subject Average:</span>
-                        <span className="text-xl font-bold text-blue-600">
-                          {(gradedAssignments.reduce((sum, assignment) => {
-                            const submission = getSubmissionStatus(assignment);
-                            return sum + parseInt(submission.grade || 0);
-                          }, 0) / gradedAssignments.length).toFixed(1)}/100
-                        </span>
+                    <div className="mt-8 pt-6 border-t border-gray-200">
+                      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-3xl border border-blue-100">
+                        <div className="flex justify-between items-center">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center shadow-lg">
+                              <span className="text-white text-lg">📊</span>
+                            </div>
+                            <span className="text-xl font-bold text-blue-800">Subject Average</span>
+                          </div>
+                          <span className="text-3xl font-bold text-blue-600">
+                            {(gradedAssignments.reduce((sum, assignment) => {
+                              const submission = getSubmissionStatus(assignment);
+                              return sum + parseInt(submission.grade || 0);
+                            }, 0) / gradedAssignments.length).toFixed(1)}/100
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1469,7 +2951,7 @@ const StudentPortal = () => {
               } else {
                 // Group grades by subject when no filter
                 return (
-                  <div className="space-y-6">
+                  <div className="space-y-8">
                     {Object.entries(
                       gradedAssignments.reduce((acc, assignment) => {
                         const subjectName = assignment.subject?.name || 'Unknown Subject';
@@ -1480,33 +2962,65 @@ const StudentPortal = () => {
                         return acc;
                       }, {})
                     ).map(([subjectName, subjectAssignments]) => (
-                      <div key={subjectName} className="bg-white p-6 rounded-lg shadow">
-                        <h3 className="text-xl font-bold text-gray-800 mb-4">{subjectName}</h3>
-                        <div className="space-y-3">
+                      <div key={subjectName} className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                        <div className="flex items-center space-x-3 mb-8">
+                          <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center">
+                            <span className="text-white text-lg">📚</span>
+                          </div>
+                          <h3 className="text-2xl font-bold text-gray-800">{subjectName}</h3>
+                        </div>
+                        <div className="space-y-6">
                           {subjectAssignments.map(assignment => {
                             const submission = getSubmissionStatus(assignment);
                             return (
-                              <div key={assignment._id} className="border rounded-lg p-4 bg-gray-50">
-                                <div className="flex justify-between items-start mb-3">
+                              <div key={assignment._id} className="bg-gradient-to-r from-white to-gray-50/50 p-6 rounded-3xl border border-white/50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                                <div className="flex justify-between items-start mb-4">
                                   <div className="flex-1">
-                                    <h4 className="font-semibold text-lg">{assignment.title}</h4>
-                                    <p className="text-gray-600 text-sm mb-2">{assignment.description}</p>
-                                    <div className="text-sm text-gray-500 space-y-1">
-                                      <p><strong>Teacher:</strong> {assignment.teacher?.name || 'N/A'}</p>
-                                      <p><strong>Submitted:</strong> {new Date(submission.submittedAt).toLocaleDateString()}</p>
-                                      <p><strong>Graded:</strong> {new Date(submission.gradedAt).toLocaleDateString()}</p>
+                                    <div className="flex items-center space-x-3 mb-3">
+                                      <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center shadow-lg">
+                                        <span className="text-white text-lg">📝</span>
+                                      </div>
+                                      <div>
+                                        <h4 className="text-xl font-bold text-gray-800">{assignment.title}</h4>
+                                        <p className="text-gray-600 font-medium">{assignment.description}</p>
+                                      </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                      <div className="flex items-center space-x-2">
+                                        <span className="text-blue-500">👨‍🏫</span>
+                                        <span className="text-gray-700 font-medium">{assignment.teacher?.name || 'N/A'}</span>
+                                      </div>
+                                      <div className="flex items-center space-x-2">
+                                        <span className="text-green-500">📅</span>
+                                        <span className="text-gray-700 font-medium">
+                                          Submitted: {new Date(submission.submittedAt).toLocaleDateString()}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center space-x-2">
+                                        <span className="text-purple-500">✅</span>
+                                        <span className="text-gray-700 font-medium">
+                                          Graded: {new Date(submission.gradedAt).toLocaleDateString()}
+                                        </span>
+                                      </div>
                                     </div>
                                   </div>
                                   <div className="text-right">
-                                    <div className="text-3xl font-bold text-green-600">{submission.grade}/100</div>
-                                    <div className="text-sm text-gray-500">Grade</div>
+                                    <div className="bg-gradient-to-r from-green-500 to-emerald-500 text-white px-6 py-3 rounded-2xl font-bold text-2xl shadow-lg">
+                                      {submission.grade}/100
+                                    </div>
+                                    <div className="text-sm text-gray-500 mt-2 font-medium">Grade</div>
                                   </div>
                                 </div>
 
                                 {submission.feedback && (
-                                  <div className="bg-blue-50 p-3 rounded-lg border-l-4 border-blue-400">
-                                    <h5 className="font-semibold text-blue-800 mb-1">Teacher's Feedback:</h5>
-                                    <p className="text-blue-700">{submission.feedback}</p>
+                                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-2xl border border-blue-100">
+                                    <div className="flex items-center space-x-3 mb-2">
+                                      <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center">
+                                        <span className="text-white text-sm">💬</span>
+                                      </div>
+                                      <h5 className="font-bold text-blue-800">Teacher's Feedback</h5>
+                                    </div>
+                                    <p className="text-blue-700 leading-relaxed">{submission.feedback}</p>
                                   </div>
                                 )}
                               </div>
@@ -1515,15 +3029,22 @@ const StudentPortal = () => {
                         </div>
 
                         {/* Subject Average */}
-                        <div className="mt-4 pt-4 border-t border-gray-200">
-                          <div className="flex justify-between items-center">
-                            <span className="font-semibold text-gray-700">Subject Average:</span>
-                            <span className="text-xl font-bold text-blue-600">
-                              {(subjectAssignments.reduce((sum, assignment) => {
-                                const submission = getSubmissionStatus(assignment);
-                                return sum + parseInt(submission.grade || 0);
-                              }, 0) / subjectAssignments.length).toFixed(1)}/100
-                            </span>
+                        <div className="mt-8 pt-6 border-t border-gray-200">
+                          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-3xl border border-blue-100">
+                            <div className="flex justify-between items-center">
+                              <div className="flex items-center space-x-3">
+                                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center shadow-lg">
+                                  <span className="text-white text-lg">📊</span>
+                                </div>
+                                <span className="text-xl font-bold text-blue-800">Subject Average</span>
+                              </div>
+                              <span className="text-3xl font-bold text-blue-600">
+                                {(subjectAssignments.reduce((sum, assignment) => {
+                                  const submission = getSubmissionStatus(assignment);
+                                  return sum + parseInt(submission.grade || 0);
+                                }, 0) / subjectAssignments.length).toFixed(1)}/100
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1537,8 +3058,90 @@ const StudentPortal = () => {
       case 'attendance':
         return (
           <div className="space-y-8">
-            <h2 className="text-3xl font-heading font-bold text-gray-800">My Attendance</h2>
-            <StudentAttendanceView />
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">📊</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">My Attendance</h2>
+                    <p className="text-teal-100 text-lg">Track your attendance record and stay on top of your classes</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "Success is the sum of small efforts, repeated day in and day out."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Attendance Overview */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📈</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Overall %</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">95%</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📅</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">This Month</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">92%</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">⚠️</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Absent Days</h3>
+                    <p className="text-3xl font-bold text-orange-500 mt-1">3</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🎯</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Streak</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">12</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Detailed Attendance View */}
+            <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+              <div className="flex items-center space-x-3 mb-6">
+                <div className="w-10 h-10 bg-gradient-to-br from-teal-500 to-cyan-500 rounded-xl flex items-center justify-center">
+                  <span className="text-white text-lg">📊</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-800">Detailed Attendance Record</h3>
+              </div>
+              <StudentAttendanceView />
+            </div>
           </div>
         );
       case 'settings':
@@ -1549,154 +3152,125 @@ const StudentPortal = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 flex" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23e0f2fe" fill-opacity="0.1"%3E%3Ccircle cx="30" cy="30" r="4"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")' }}>
-      {/* Left Column - 25% */}
-      <div className="w-1/4 bg-white shadow-lg min-h-screen">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden">
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="floating-bg-1 absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
+        <div className="floating-bg-2 absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-pink-400/20 rounded-full blur-3xl"></div>
+        <div className="floating-bg-3 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+      </div>
+
+      {/* Sidebar */}
+      <div className="w-80 bg-white/95 backdrop-blur-xl shadow-2xl min-h-screen border-r border-white/20 relative z-10 lg:block hidden">
         {/* Profile Section */}
-        <div className="p-6 border-b border-gray-200">
+        <div className="p-8 border-b border-gray-100/50">
           <div className="text-center">
-            <div className="w-20 h-20 rounded-full bg-green-500 flex items-center justify-center mx-auto mb-4 overflow-hidden">
-              {profileImage ? (
-                <img src={profileImage} alt="Profile" className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-2xl text-white">👨‍🎓</span>
-              )}
+            <div className="relative inline-block mb-6">
+              <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-xl overflow-hidden ring-4 ring-white/50">
+                {profileImage ? (
+                  <img src={profileImage} alt="Profile" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-3xl text-white">👨‍🎓</span>
+                )}
+              </div>
+              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 rounded-full border-2 border-white shadow-lg"></div>
             </div>
-            <h3 className="font-bold text-lg">{user.name}</h3>
-            <p className="text-gray-600">Student</p>
-            <p className="text-sm text-gray-500">Class: {user.class || 'Not assigned'} | Roll: {user.rollNumber || 'Not assigned'}</p>
+            <h3 className="font-bold text-xl text-gray-800 mb-1">{user.name}</h3>
+            <p className="text-blue-600 font-medium mb-2">Student</p>
+            <div className="bg-gray-50/80 rounded-xl p-3">
+              <p className="text-sm text-gray-600">
+                <span className="font-semibold text-gray-800">Class:</span> {user.class || 'Not assigned'}
+              </p>
+              <p className="text-sm text-gray-600">
+                <span className="font-semibold text-gray-800">Roll:</span> {user.rollNumber || 'Not assigned'}
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Navigation Menu */}
-        <div className="p-4">
-          <nav className="space-y-3">
-            <button
-              onClick={() => setActiveSection('dashboard')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'dashboard' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📊 Dashboard
-            </button>
-            <button
-              onClick={() => setActiveSection('assignments')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'assignments' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📝 Assignments
-            </button>
-            <button
-              onClick={() => setActiveSection('subjects')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'subjects' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📚 Subjects
-            </button>
-            <button
-              onClick={() => setActiveSection('routine')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'routine' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📅 Routine
-            </button>
-            <button
-              onClick={() => setActiveSection('messages')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'messages' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              💬 Messages
-            </button>
-            <button
-              onClick={() => setActiveSection('resources')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'resources' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📚 Resources
-            </button>
-            <button
-              onClick={() => setActiveSection('attendance')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'attendance'
-                  ? 'bg-green-100 text-green-700 shadow-lg'
-                  : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📊 Attendance
-            </button>
-            <button
-              onClick={() => setActiveSection('questions')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'questions' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              ❓ My Questions
-            </button>
-            <button
-              onClick={() => setActiveSection('grades')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'grades' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📊 My Grades
-            </button>
-            <button
-              onClick={() => setActiveSection('exams')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'exams' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📝 Exam Schedules
-            </button>
-            <button
-              onClick={() => setActiveSection('settings')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'settings' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              ⚙️ Settings
-            </button>
-            <button
-              onClick={handleLogout}
-              className="menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 hover:bg-red-100 text-red-600 hover:shadow-md"
-            >
-              🚪 Logout
-            </button>
+        <div className="p-6">
+          <nav className="space-y-2">
+            {[
+              { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+              { id: 'assignments', label: 'Assignments', icon: '📝' },
+              { id: 'subjects', label: 'Subjects', icon: '📚' },
+              { id: 'routine', label: 'Routine', icon: '📅' },
+              { id: 'attendance', label: 'Attendance', icon: '📊' },
+              { id: 'grades', label: 'Grades', icon: '📈' },
+              { id: 'exams', label: 'Exams', icon: '📝' },
+              { id: 'resources', label: 'Resources', icon: '📚' },
+              { id: 'questions', label: 'Questions', icon: '❓' },
+              { id: 'messages', label: 'Messages', icon: '💬' },
+              { id: 'settings', label: 'Settings', icon: '⚙️' }
+            ].map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveSection(item.id)}
+                className={`menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
+                  activeSection === item.id
+                    ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-xl shadow-blue-500/25'
+                    : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
+                }`}
+              >
+                <div className="flex items-center space-x-3">
+                  <span className={`text-lg transition-transform duration-300 ${
+                    activeSection === item.id ? 'scale-110' : 'group-hover:scale-110'
+                  }`}>
+                    {item.icon}
+                  </span>
+                  <span className="font-medium">{item.label}</span>
+                </div>
+              </button>
+            ))}
+            <div className="pt-4 border-t border-gray-100/50">
+              <button
+                onClick={handleLogout}
+                className="menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] hover:bg-red-50 hover:shadow-lg text-red-600 font-medium"
+              >
+                <div className="flex items-center space-x-3">
+                  <span className="text-lg">🚪</span>
+                  <span>Logout</span>
+                </div>
+              </button>
+            </div>
           </nav>
         </div>
       </div>
 
-      {/* Right Column - 75% */}
-      <div className="w-3/4">
-        {/* Top Section */}
-        <div className="p-6 flex justify-between items-center">
-          <div className="flex items-center">
-            <img
-              src="/src/assets/school-logo.png"
-              alt="School Logo"
-              className="max-h-16 mr-4"
-            />
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col relative z-10 lg:ml-0">
+        {/* Mobile Header */}
+        <header className="lg:hidden bg-white/95 backdrop-blur-xl border-b border-white/20 px-6 py-4 shadow-sm">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+                <img
+                  src="/src/assets/school-logo.png"
+                  alt="School Logo"
+                  className="w-6 h-6 object-contain"
+                />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-gray-800">Student Portal</h1>
+                <p className="text-xs text-gray-600">Hi, {user.name}!</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-gray-600">Today</p>
+              <p className="font-semibold text-gray-800 text-sm">
+                {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              </p>
+            </div>
           </div>
-          <div className="text-right">
-            <p className="text-sm text-gray-600">Today's Date</p>
-            <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            })}</p>
-          </div>
-        </div>
+        </header>
 
-        {/* Content Section */}
-        <div className="p-6">
-          {renderContent()}
-        </div>
+        {/* Content Area */}
+        <main className="flex-1 p-4 lg:p-8 overflow-y-auto">
+          <div className="max-w-7xl mx-auto">
+            {renderContent()}
+          </div>
+        </main>
       </div>
 
       {/* Notification Modal */}

@@ -2,6 +2,7 @@ const express = require('express');
 const { auth, requireRole } = require('../middleware/auth');
 const Student = require('../models/Student');
 const User = require('../models/User');
+const Class = require('../models/Class');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -248,6 +249,19 @@ router.post('/', auth, requireRole('Super Admin'), upload.single('profilePhoto')
 
     await student.save();
 
+    // Add student to the corresponding class
+    const classDoc = await Class.findOne({
+      level: studentClass,
+      section: section || 'A'
+    });
+
+    if (classDoc) {
+      if (!classDoc.students.includes(user._id)) {
+        classDoc.students.push(user._id);
+        await classDoc.save();
+      }
+    }
+
     const populatedStudent = await Student.findById(student._id)
       .populate('user', 'name email')
       .populate('subjects.subject');
@@ -324,11 +338,40 @@ router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto
       };
     }
 
+    // Handle class/section changes
+    const oldClass = student.class;
+    const oldSection = student.section;
+    const newClass = studentClass || student.class;
+    const newSection = section || student.section;
+
+    // If class or section changed, update class documents
+    if (oldClass !== newClass || oldSection !== newSection) {
+      // Remove from old class
+      const oldClassDoc = await Class.findOne({
+        level: oldClass,
+        section: oldSection
+      });
+      if (oldClassDoc) {
+        oldClassDoc.students = oldClassDoc.students.filter(id => id.toString() !== student.user.toString());
+        await oldClassDoc.save();
+      }
+
+      // Add to new class
+      const newClassDoc = await Class.findOne({
+        level: newClass,
+        section: newSection
+      });
+      if (newClassDoc && !newClassDoc.students.includes(student.user)) {
+        newClassDoc.students.push(student.user);
+        await newClassDoc.save();
+      }
+    }
+
     // Update fields
     student.name = name || student.name;
     student.email = email || student.email;
-    student.class = studentClass || student.class;
-    student.section = section || student.section;
+    student.class = newClass;
+    student.section = newSection;
     student.rollNumber = rollNumber || student.rollNumber;
     student.dateOfBirth = dateOfBirth ? new Date(dateOfBirth) : student.dateOfBirth;
     student.gender = gender || student.gender;
@@ -339,9 +382,11 @@ router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto
     student.subjects = subjects ? subjects.map(s => ({ subject: s.subject, paper: s.paper })) : student.subjects;
 
     await student.save();
-    await student.populate('user', 'name email').populate('subjects.subject');
+    const populatedStudent = await Student.findById(student._id)
+      .populate('user', 'name email')
+      .populate('subjects.subject');
 
-    res.json(student);
+    res.json(populatedStudent);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -362,6 +407,16 @@ router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
       if (fs.existsSync(photoPath)) {
         fs.unlinkSync(photoPath);
       }
+    }
+
+    // Remove student from class
+    const classDoc = await Class.findOne({
+      level: student.class,
+      section: student.section
+    });
+    if (classDoc) {
+      classDoc.students = classDoc.students.filter(id => id.toString() !== student.user.toString());
+      await classDoc.save();
     }
 
     // Delete student profile

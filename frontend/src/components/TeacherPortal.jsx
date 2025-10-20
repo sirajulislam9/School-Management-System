@@ -66,6 +66,7 @@ const TeacherPortal = () => {
   const [questions, setQuestions] = useState([]);
   const [answerModal, setAnswerModal] = useState({ isOpen: false, question: null });
   const [answerForm, setAnswerForm] = useState('');
+  const [totalStudents, setTotalStudents] = useState(0);
 
   // Question filters
   const [selectedClassFilter, setSelectedClassFilter] = useState('');
@@ -217,12 +218,36 @@ const TeacherPortal = () => {
         // Filter classes based on teacher's assigned class levels
         const filteredClasses = classesRes.data.filter(cls => teacherClassLevels.includes(cls.level));
 
+        // Calculate total students for teacher (from Student model, not class.students)
+        const totalStudents = await classes.reduce(async (sumPromise, cls) => {
+          const sum = await sumPromise;
+          const hasTeacherAssignment = cls.teacherAssignments?.some(ta =>
+            String(ta.teacher._id) === String(user._id || user.id)
+          );
+          if (hasTeacherAssignment) {
+            // Count actual students from Student model for this class
+            try {
+              const response = await axios.get(`http://localhost:5000/api/students?class=${cls.level}&section=${cls.section}`, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+              });
+              return sum + response.data.length;
+            } catch (error) {
+              console.error('Error fetching students for class:', cls.level, error);
+              return sum;
+            }
+          }
+          return sum;
+        }, Promise.resolve(0));
+
         setClasses(filteredClasses);
         setAssignments(assignmentsRes.data);
         setNotices(noticesRes.data);
         setHolidays(holidaysRes.data);
         setScheduleRoutines(scheduleRoutinesRes.data || []);
         setUpcomingRoutines(upcomingRoutinesRes.data || []);
+
+        // Store total students count for dashboard
+        setTotalStudents(totalStudents);
 
         // Cache only less critical data
         const dataToCache = {
@@ -767,13 +792,7 @@ const TeacherPortal = () => {
        <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center teacher-card">
          <h3 className="text-xl font-heading font-semibold text-gray-800 mb-4">Total Students</h3>
          <p className="text-4xl font-heading font-bold text-purple-600">
-           {classes.reduce((sum, cls) => {
-             // Only count students from classes where teacher has assignments
-             const hasTeacherAssignment = cls.teacherAssignments?.some(ta =>
-               String(ta.teacher._id) === String(user._id || user.id)
-             );
-             return hasTeacherAssignment ? sum + (cls.students?.length || 0) : sum;
-           }, 0)}
+           {totalStudents}
          </p>
        </div>
      </div>
@@ -1236,65 +1255,354 @@ const TeacherPortal = () => {
   );
 
   const renderClassSection = () => {
-    // Get assigned subjects for this teacher
+    // Get assigned subjects and classes for this teacher
     const assignedSubjects = [];
+    const classStats = {};
+
     classes.forEach(cls => {
       cls.teacherAssignments?.forEach(ta => {
         if (String(ta.teacher._id) === String(user._id || user.id)) {
           assignedSubjects.push({
             subject: ta.subject,
-            class: cls
+            class: cls,
+            assignment: ta
           });
+
+          // Calculate class statistics
+          const classKey = `${cls.level}-${cls.section}`;
+          if (!classStats[classKey]) {
+            classStats[classKey] = {
+              class: cls,
+              subjects: [],
+              studentCount: cls.students?.length || 0,
+              assignments: assignments.filter(a => a.class?._id === cls._id).length
+            };
+          }
+          classStats[classKey].subjects.push(ta.subject);
         }
       });
     });
 
+    const classStatsArray = Object.values(classStats);
+
     return (
       <div className="space-y-8">
-        <div className="flex justify-between items-center">
-          <h2 className="text-3xl font-heading font-bold text-gray-800">Class Section</h2>
+        {/* Header with Quick Stats */}
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+          <div>
+            <h2 className="text-3xl font-heading font-bold text-gray-800 mb-2">My Classes</h2>
+            <p className="text-gray-600 font-sans">
+              Managing {classStatsArray.length} classes with {assignedSubjects.length} subject assignments
+            </p>
+          </div>
+
+          {/* Quick Stats Cards */}
+          <div className="flex gap-4">
+            <div className="bg-gradient-to-r from-blue-500 to-blue-600 text-white p-4 rounded-2xl shadow-lg">
+              <div className="text-2xl font-bold">{classStatsArray.length}</div>
+              <div className="text-sm opacity-90">Classes</div>
+            </div>
+            <div className="bg-gradient-to-r from-green-500 to-green-600 text-white p-4 rounded-2xl shadow-lg">
+              <div className="text-2xl font-bold">{assignedSubjects.length}</div>
+              <div className="text-sm opacity-90">Subjects</div>
+            </div>
+            <div className="bg-gradient-to-r from-purple-500 to-purple-600 text-white p-4 rounded-2xl shadow-lg">
+              <div className="text-2xl font-bold">
+                {totalStudents}
+              </div>
+              <div className="text-sm opacity-90">Students</div>
+            </div>
+          </div>
         </div>
 
-        {/* Assigned Subjects */}
-        <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
-          <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">Subjects (Optional - for reference only)</h3>
-          {assignedSubjects.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {assignedSubjects.map((item, index) => (
-                <div key={index} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
-                  <h4 className="font-semibold text-lg text-blue-600 font-heading">{item.subject.name}</h4>
-                  <p className="text-gray-600 font-sans">Class: {item.class.level}</p>
+        {/* Class Overview Cards */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+          {classStatsArray.map((classStat, index) => (
+            <motion.div
+              key={`${classStat.class.level}-${classStat.class.section}`}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.1 }}
+              className="bg-white/90 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-300 teacher-card group"
+            >
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <h3 className="text-xl font-heading font-bold text-gray-800 mb-1">
+                    Class {classStat.class.level}
+                  </h3>
+                  <p className="text-gray-600 font-sans text-sm">Section {classStat.class.section}</p>
                 </div>
+                <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-2xl flex items-center justify-center text-white font-bold">
+                  {classStat.class.level}
+                </div>
+              </div>
+
+              <div className="space-y-3 mb-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">Students</span>
+                  <span className="font-semibold text-blue-600">{classStat.studentCount}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">My Subjects</span>
+                  <span className="font-semibold text-green-600">{classStat.subjects.length}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">Assignments</span>
+                  <span className="font-semibold text-purple-600">{classStat.assignments}</span>
+                </div>
+              </div>
+
+              {/* Subject Pills */}
+              <div className="mb-4">
+                <p className="text-sm text-gray-600 mb-2">Teaching:</p>
+                <div className="flex flex-wrap gap-2">
+                  {classStat.subjects.slice(0, 3).map((subject, idx) => (
+                    <span
+                      key={idx}
+                      className="px-3 py-1 bg-blue-100 text-blue-800 text-xs rounded-full font-medium"
+                    >
+                      {subject.name}
+                    </span>
+                  ))}
+                  {classStat.subjects.length > 3 && (
+                    <span className="px-3 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
+                      +{classStat.subjects.length - 3} more
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Quick Actions */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setActiveSection('assignments')}
+                  className="flex-1 bg-blue-500 hover:bg-blue-600 text-white text-sm py-2 px-3 rounded-xl transition-colors"
+                >
+                  📝 Assignments
+                </button>
+                <button
+                  onClick={() => setActiveSection('attendance')}
+                  className="flex-1 bg-green-500 hover:bg-green-600 text-white text-sm py-2 px-3 rounded-xl transition-colors"
+                >
+                  📊 Attendance
+                </button>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Subject Details Grid */}
+        <div className="bg-white/90 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-2xl font-heading font-bold text-gray-800">Subject Assignments</h3>
+            <div className="text-sm text-gray-600">
+              {assignedSubjects.length} active assignments
+            </div>
+          </div>
+
+          {assignedSubjects.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {assignedSubjects.map((item, index) => (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: index * 0.05 }}
+                  className="bg-gradient-to-br from-white to-blue-50 p-6 rounded-2xl shadow-lg border border-blue-100 hover:shadow-xl transition-all duration-300 group"
+                >
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex-1">
+                      <h4 className="font-bold text-lg text-blue-700 font-heading mb-1">
+                        {item.subject.name}
+                      </h4>
+                      <p className="text-gray-600 font-sans text-sm">
+                        Class {item.class.level} - Section {item.class.section}
+                      </p>
+                    </div>
+                    <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-sm">
+                      {item.subject.name.charAt(0)}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 mb-4">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-600">Students:</span>
+                      <span className="font-semibold text-blue-600">
+                        {totalStudents}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-600">Assignments:</span>
+                      <span className="font-semibold text-green-600">
+                        {assignments.filter(a =>
+                          a.subject === item.subject._id &&
+                          a.class === item.class._id
+                        ).length}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        setActiveSection('assignments');
+                        // Could add filtering logic here
+                      }}
+                      className="flex-1 bg-blue-500 hover:bg-blue-600 text-white text-sm py-2 px-3 rounded-lg transition-colors"
+                    >
+                      📝 Create
+                    </button>
+                    <button
+                      onClick={() => setActiveSection('resources')}
+                      className="flex-1 bg-green-500 hover:bg-green-600 text-white text-sm py-2 px-3 rounded-lg transition-colors"
+                    >
+                      📚 Resources
+                    </button>
+                  </div>
+                </motion.div>
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 font-sans">No subjects assigned yet</p>
+            <div className="text-center py-12">
+              <div className="text-6xl mb-4">📚</div>
+              <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">
+                No Subject Assignments
+              </h3>
+              <p className="text-gray-500 text-sm max-w-md mx-auto">
+                You haven't been assigned to teach any subjects yet. Contact your administrator for class assignments.
+              </p>
+            </div>
           )}
         </div>
 
-        {/* Upcoming Classes */}
-        <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 teacher-card">
-          <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">Next Day's Classes</h3>
+        {/* Upcoming Classes Timeline */}
+        <div className="bg-white/90 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-2xl font-heading font-bold text-gray-800">Tomorrow's Schedule</h3>
+            <button
+              onClick={() => setActiveSection('schedule')}
+              className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+            >
+              View Full Schedule →
+            </button>
+          </div>
+
           {upcomingRoutines.length > 0 ? (
-            <div className="grid grid-cols-3 gap-6">
-              {upcomingRoutines.map(routine => (
-                 <div key={routine._id} className="bg-white/60 backdrop-blur-sm p-4 rounded-2xl shadow-lg border border-white/20 teacher-card">
-                   <div className="flex items-start space-x-4">
-                     <span className="text-xl">📚</span>
-                     <div className="flex-1">
-                       <p className="font-semibold text-gray-800">Subject: {routine.subject?.name || 'N/A'}</p>
-                       <p className="text-gray-600">Period: {routine.period} ({routine.startTime} - {routine.endTime})</p>
-                       <p className="text-sm text-gray-500">Class: {routine.classLevel}</p>
-                       <p className="text-sm text-gray-500">Room: {routine.room}</p>
-                     </div>
-                   </div>
-                 </div>
-               ))}
+            <div className="relative">
+              {/* Timeline line */}
+              <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-400 to-purple-400"></div>
+
+              <div className="space-y-4">
+                {upcomingRoutines.slice(0, 5).map((routine, index) => (
+                  <motion.div
+                    key={routine._id}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    className="relative flex items-start space-x-6"
+                  >
+                    {/* Timeline dot */}
+                    <div className="relative z-10 flex-shrink-0">
+                      <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center shadow-lg">
+                        <span className="text-white text-sm font-bold">
+                          {routine.period || index + 1}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Class content */}
+                    <div className="flex-1 bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-2xl border border-blue-100 hover:shadow-lg transition-all duration-300">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h4 className="font-bold text-gray-800 mb-1">
+                            {routine.subject?.name || 'Unknown Subject'}
+                          </h4>
+                          <p className="text-gray-600 text-sm mb-2">
+                            Class {routine.classLevel} • Room {routine.room}
+                          </p>
+                          <div className="flex items-center space-x-4 text-sm text-gray-500">
+                            <span>🕐 {routine.startTime} - {routine.endTime}</span>
+                            <span>👥 {routine.classLevel ? `Class ${routine.classLevel}` : 'TBD'}</span>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setActiveSection('attendance')}
+                            className="bg-green-500 hover:bg-green-600 text-white text-xs py-1 px-3 rounded-lg transition-colors"
+                          >
+                            Mark Attendance
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+
+              {upcomingRoutines.length > 5 && (
+                <div className="text-center mt-6">
+                  <button
+                    onClick={() => setActiveSection('schedule')}
+                    className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-6 py-3 rounded-2xl hover:shadow-lg transition-all duration-300"
+                  >
+                    View All {upcomingRoutines.length} Classes
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
-            <p className="text-gray-500">No classes scheduled for tomorrow</p>
+            <div className="text-center py-12">
+              <div className="text-6xl mb-4">📅</div>
+              <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">
+                No Classes Tomorrow
+              </h3>
+              <p className="text-gray-500 text-sm max-w-md mx-auto">
+                Enjoy your day off! Check back later for your upcoming schedule.
+              </p>
+            </div>
           )}
+        </div>
 
+        {/* Quick Actions Panel */}
+        <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-8 rounded-3xl shadow-2xl text-white">
+          <h3 className="text-2xl font-heading font-bold mb-6">Quick Actions</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <button
+              onClick={() => setActiveSection('assignments')}
+              className="bg-white/20 hover:bg-white/30 p-4 rounded-2xl transition-all duration-300 text-left group"
+            >
+              <div className="text-2xl mb-2">📝</div>
+              <div className="font-semibold">Create Assignment</div>
+              <div className="text-sm opacity-80">Assign homework & tasks</div>
+            </button>
+
+            <button
+              onClick={() => setActiveSection('attendance')}
+              className="bg-white/20 hover:bg-white/30 p-4 rounded-2xl transition-all duration-300 text-left group"
+            >
+              <div className="text-2xl mb-2">📊</div>
+              <div className="font-semibold">Mark Attendance</div>
+              <div className="text-sm opacity-80">Track student presence</div>
+            </button>
+
+            <button
+              onClick={() => setActiveSection('resources')}
+              className="bg-white/20 hover:bg-white/30 p-4 rounded-2xl transition-all duration-300 text-left group"
+            >
+              <div className="text-2xl mb-2">📚</div>
+              <div className="font-semibold">Share Resources</div>
+              <div className="text-sm opacity-80">Upload study materials</div>
+            </button>
+
+            <button
+              onClick={() => setActiveSection('questions')}
+              className="bg-white/20 hover:bg-white/30 p-4 rounded-2xl transition-all duration-300 text-left group"
+            >
+              <div className="text-2xl mb-2">❓</div>
+              <div className="font-semibold">Answer Questions</div>
+              <div className="text-sm opacity-80">Help your students</div>
+            </button>
+          </div>
         </div>
       </div>
     );

@@ -5,7 +5,7 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    class: '1',
+    class: 'reception',
     section: 'A',
     rollNumber: '',
     dateOfBirth: '',
@@ -45,6 +45,27 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
     const result = classMap[classValue] || classValue;
     console.log('DEBUG: getSubjectLevel result:', result);
     return result;
+  };
+
+  // Map class values to backend enum format
+  const getBackendClassValue = (classValue) => {
+    const classMap = {
+      'reception': 'Reception',
+      'year1': 'Year 1',
+      'year2': 'Year 2',
+      'year3': 'Year 3',
+      'year4': 'Year 4',
+      'year5': 'Year 5',
+      'year6': 'Year 6',
+      'year7': 'Year 7',
+      'year8': 'Year 8',
+      'year9': 'Year 9',
+      'year10': 'Year 10',
+      'year11': 'Year 11',
+      'year12': 'Year 12',
+      'year13': 'Year 13'
+    };
+    return classMap[classValue] || classValue;
   };
 
   const fetchSubjects = async (classLevel) => {
@@ -197,6 +218,9 @@ const EditStudentModal = ({ isOpen, onClose, student, onStudentUpdated }) => {
       Object.keys(formData).forEach(key => {
         if (key === 'isActive') {
           submitData.append(key, formData[key].toString());
+        } else if (key === 'class') {
+          // Convert frontend class value to backend enum format
+          submitData.append(key, getBackendClassValue(formData[key]));
         } else {
           submitData.append(key, formData[key]);
         }

@@ -5,6 +5,7 @@ const Holiday = require('../models/Holiday');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Parent = require('../models/Parent');
+const Class = require('../models/Class');
 const { auth } = require('../middleware/auth');
 
 const router = express.Router();
@@ -168,10 +169,10 @@ router.get('/report/:studentId', auth, async (req, res) => {
   }
 });
 
-// Generate monthly reports - Admin only
+// Generate monthly reports - Admin and Teachers
 router.post('/generate-reports', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Only admins can generate reports' });
+  if (!['admin', 'Teacher'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Only admins and teachers can generate reports' });
   }
 
   const { month, year } = req.body;
@@ -179,16 +180,44 @@ router.post('/generate-reports', auth, async (req, res) => {
   const targetYear = year ? parseInt(year) : new Date().getFullYear();
 
   try {
-    // Get all students
-    const students = await Student.find().populate('user', 'name');
+    let students;
+
+    if (req.user.role === 'Teacher') {
+      // For teachers, only generate reports for their assigned classes and subjects
+      const teacherClasses = await Class.find({
+        'teacherAssignments.teacher': req.user.id
+      }).populate('students', 'user name rollNumber');
+
+      // Get unique students from teacher's classes
+      const studentIds = new Set();
+      teacherClasses.forEach(cls => {
+        cls.students?.forEach(student => studentIds.add(student._id.toString()));
+      });
+
+      students = await Student.find({
+        _id: { $in: Array.from(studentIds) }
+      }).populate('user', 'name');
+    } else {
+      // For admins, get all students
+      students = await Student.find().populate('user', 'name');
+    }
 
     for (const student of students) {
       // Get all subjects for this student's class
-      const Class = require('../models/Class');
-      const studentClass = await Class.findById(student.class).populate('subjects');
+      const studentClass = await Class.findById(student.class).populate('teacherAssignments.subject');
       if (!studentClass) continue;
 
-      for (const subject of studentClass.subjects) {
+      // Filter subjects based on teacher role
+      let subjectsToProcess = studentClass.teacherAssignments.map(ta => ta.subject);
+
+      if (req.user.role === 'Teacher') {
+        // For teachers, only process subjects they teach
+        subjectsToProcess = studentClass.teacherAssignments
+          .filter(ta => ta.teacher.toString() === req.user.id.toString())
+          .map(ta => ta.subject);
+      }
+
+      for (const subject of subjectsToProcess) {
         // Count attendance for this student and subject
         const startDate = new Date(targetYear, targetMonth, 1);
         const endDate = new Date(targetYear, targetMonth + 1, 1);
@@ -259,28 +288,34 @@ router.get('/teacher/classes', auth, async (req, res) => {
   }
 
   try {
-    const Teacher = require('../models/Teacher');
-    const teacher = await Teacher.findOne({ user: req.user.id }).populate('classes');
-    if (!teacher) {
-      return res.status(404).json({ error: 'Teacher not found' });
+    // Get teacher's assigned classes and subjects from Class model
+    const classes = await Class.find({
+      'teacherAssignments.teacher': req.user.id
+    }).populate('teacherAssignments.teacher', 'name')
+      .populate('teacherAssignments.subject', 'name');
+
+    if (!classes || classes.length === 0) {
+      return res.json([]); // Return empty array if no classes assigned
     }
 
     const { date } = req.query;
     const queryDate = date ? new Date(date) : new Date();
 
+    // Get attendance for classes where teacher is assigned
     const attendance = await Attendance.find({
-      class: { $in: teacher.classes.map(c => c._id) },
+      class: { $in: classes.map(c => c._id) },
       date: {
         $gte: new Date(queryDate.getFullYear(), queryDate.getMonth(), queryDate.getDate()),
         $lt: new Date(queryDate.getFullYear(), queryDate.getMonth(), queryDate.getDate() + 1)
       }
     })
-    .populate('class', 'name')
-    .populate('subject', 'name')
-    .populate('records.student', 'name');
+    .populate('class', 'name level section')
+    .populate('subject_id', 'name')
+    .populate('records.student', 'name rollNumber');
 
     res.json(attendance);
   } catch (err) {
+    console.error('Error fetching teacher attendance:', err);
     res.status(500).json({ error: err.message });
   }
 });

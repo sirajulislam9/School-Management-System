@@ -76,6 +76,7 @@ const StudentPortal = () => {
     return classLevel;
   }, []);
 
+
   // Get student data from user object (now available from token)
   const getStudentData = useCallback(() => {
     if (user && user.role.toLowerCase() === 'student') {
@@ -139,7 +140,7 @@ const StudentPortal = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await axios.get(`http://localhost:5000/api/resources/student/${classLevel}/${subjectId}`, {
+      const response = await axios.get(`http://localhost:5000/api/resources/student/${encodeURIComponent(classLevel)}/${subjectId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setResources(response.data);
@@ -1342,7 +1343,7 @@ const StudentPortal = () => {
                   <div>
                     <h3 className="font-bold text-gray-800 text-lg">Core Subjects</h3>
                     <p className="text-3xl font-bold text-blue-500 mt-1">
-                      {subjects.filter(s => s.type === 'core').length}
+                      {subjects.filter(s => s.type === 'main').length}
                     </p>
                   </div>
                 </div>
@@ -1414,7 +1415,7 @@ const StudentPortal = () => {
                             <div className={`w-3 h-3 rounded-full ${
                               selectedSubject && selectedSubject._id === subject._id
                                 ? 'bg-white'
-                                : subject.type === 'core' ? 'bg-blue-500' : 'bg-green-500'
+                                : subject.type === 'main' ? 'bg-blue-500' : 'bg-green-500'
                             }`}></div>
                             <div className="flex-1">
                               <div className={`font-bold text-sm ${
@@ -1425,9 +1426,9 @@ const StudentPortal = () => {
                               <div className={`text-xs mt-1 ${
                                 selectedSubject && selectedSubject._id === subject._id
                                   ? 'text-purple-100'
-                                  : subject.type === 'core' ? 'text-blue-600' : 'text-green-600'
+                                  : subject.type === 'main' ? 'text-blue-600' : 'text-green-600'
                               }`}>
-                                {subject.type === 'core' ? '🎓 Core Subject' : '🔧 Optional Subject'}
+                                {subject.type === 'main' ? '🎓 Core Subject' : '🔧 Optional Subject'}
                               </div>
                             </div>
                           </div>
@@ -1448,7 +1449,7 @@ const StudentPortal = () => {
                         <div>
                           <h3 className="text-3xl font-bold text-gray-800">{selectedSubject.name}</h3>
                           <p className="text-purple-600 font-medium text-lg">
-                            {selectedSubject.type === 'core' ? 'Core Subject' : 'Optional Subject'}
+                            {selectedSubject.type === 'main' ? 'Core Subject' : 'Optional Subject'}
                           </p>
                         </div>
                       </div>
@@ -1479,11 +1480,11 @@ const StudentPortal = () => {
                           </div>
                           <div className="flex items-center space-x-2">
                             <span className={`px-3 py-1 rounded-full text-sm font-bold ${
-                              selectedSubject.type === 'core'
+                              selectedSubject.type === 'main'
                                 ? 'bg-blue-100 text-blue-800'
                                 : 'bg-green-100 text-green-800'
                             }`}>
-                              {selectedSubject.type === 'core' ? '🎓 Core' : '🔧 Optional'}
+                              {selectedSubject.type === 'main' ? '🎓 Core' : '🔧 Optional'}
                             </span>
                           </div>
                         </div>
@@ -2165,7 +2166,7 @@ const StudentPortal = () => {
                       <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
                         <span className="text-xl">📌</span>
                       </div>
-                      <h3 className="text-xl font-bold">📌 Pinned Important Notices</h3>
+                      <h3 className="text-xl font-bold">Pinned Important Notices</h3>
                     </div>
                     <div className="space-y-3">
                       {notices.filter(notice => notice.pinned).map(notice => (
@@ -2348,14 +2349,14 @@ const StudentPortal = () => {
                       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg mx-auto mb-3 ${
                         selectedSubject && selectedSubject._id === subject._id
                           ? 'bg-white/20'
-                          : subject.type === 'core' ? 'bg-blue-100' : 'bg-green-100'
+                          : subject.type === 'main' ? 'bg-blue-100' : 'bg-green-100'
                       }`}>
                         <span className={`text-lg ${
                           selectedSubject && selectedSubject._id === subject._id
                             ? 'text-white'
-                            : subject.type === 'core' ? 'text-blue-600' : 'text-green-600'
+                            : subject.type === 'main' ? 'text-blue-600' : 'text-green-600'
                         }`}>
-                          {subject.type === 'core' ? '🎓' : '🔧'}
+                          {subject.type === 'main' ? '🎓' : '🔧'}
                         </span>
                       </div>
                       <div className={`font-bold text-sm mb-1 ${
@@ -2366,9 +2367,9 @@ const StudentPortal = () => {
                       <div className={`text-xs ${
                         selectedSubject && selectedSubject._id === subject._id
                           ? 'text-cyan-100'
-                          : subject.type === 'core' ? 'text-blue-600' : 'text-green-600'
+                          : subject.type === 'main' ? 'text-blue-600' : 'text-green-600'
                       }`}>
-                        {subject.type === 'core' ? 'Core Subject' : 'Optional'}
+                        {subject.type === 'main' ? '🎓 Core Subject' : '🔧 Optional Subject'}
                       </div>
                     </div>
                   </button>
@@ -2755,7 +2756,9 @@ const StudentPortal = () => {
                     >
                       <option value="" className="text-gray-800">All Subjects</option>
                       {subjects.map(subject => (
-                        <option key={subject._id} value={subject._id} className="text-gray-800">{subject.name}</option>
+                        <option key={subject._id} value={subject._id} className="text-gray-800">
+                          {subject.name} ({subject.type === 'main' ? 'Core' : 'Optional'})
+                        </option>
                       ))}
                     </select>
                   </div>

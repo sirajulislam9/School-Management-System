@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const SubjectSchema = new mongoose.Schema({
   name: { type: String, required: true },
-  type: { type: String, enum: ['main', 'optional'], required: true }, // Optional, for Year 12/13 only
+  type: { type: String, enum: ['core', 'optional'], required: true }, // Optional, for Year 12/13 only
   applicableClassLevels: [{
     type: String,
     required: true,

@@ -20,6 +20,9 @@ const AttendanceManagement = () => {
   const [message, setMessage] = useState('');
   const [qrCode, setQrCode] = useState('');
   const [biometricMode, setBiometricMode] = useState(false);
+  const [originalAttendanceRecords, setOriginalAttendanceRecords] = useState({});
+  const [hasChanges, setHasChanges] = useState(false);
+  const [lastModified, setLastModified] = useState(null);
 
   // Fetch teacher's classes and subjects
   useEffect(() => {
@@ -165,6 +168,9 @@ const AttendanceManagement = () => {
             records[record.student] = record.status;
           });
           setAttendanceRecords(records);
+          setOriginalAttendanceRecords({...records});
+          setLastModified(existingRecord.updatedAt || existingRecord.createdAt);
+          setHasChanges(false);
           setMessage('Attendance already marked for this date. You can edit within 24 hours.');
         } else {
           // Reset to default (all present)
@@ -173,6 +179,9 @@ const AttendanceManagement = () => {
             records[student._id] = 'present';
           });
           setAttendanceRecords(records);
+          setOriginalAttendanceRecords({...records});
+          setLastModified(null);
+          setHasChanges(false);
           setMessage('');
         }
       } catch (error) {
@@ -192,10 +201,20 @@ const AttendanceManagement = () => {
   }, [selectedClass, selectedSubject, selectedDate, students]);
 
   const handleAttendanceChange = (studentId, status) => {
-    setAttendanceRecords(prev => ({
-      ...prev,
-      [studentId]: status
-    }));
+    setAttendanceRecords(prev => {
+      const newRecords = {
+        ...prev,
+        [studentId]: status
+      };
+
+      // Check if there are changes compared to original
+      const hasAnyChanges = Object.keys(newRecords).some(studentId =>
+        newRecords[studentId] !== originalAttendanceRecords[studentId]
+      );
+      setHasChanges(hasAnyChanges);
+
+      return newRecords;
+    });
   };
 
   const handleSaveAttendance = async () => {
@@ -223,6 +242,9 @@ const AttendanceManagement = () => {
       });
 
       setMessage('Attendance saved successfully!');
+      setOriginalAttendanceRecords({...attendanceRecords});
+      setLastModified(new Date());
+      setHasChanges(false);
     } catch (error) {
       console.error('Error saving attendance:', error);
       setMessage(error.response?.data?.error || 'Failed to save attendance');
@@ -399,6 +421,16 @@ const AttendanceManagement = () => {
             message.includes('successfully') ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'
           }`}>
             {message}
+            {lastModified && (
+              <div className="mt-2 text-sm">
+                Last modified: {new Date(lastModified).toLocaleString()}
+                {hasChanges && (
+                  <span className="ml-2 text-orange-600 font-medium">
+                    • Unsaved changes detected
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -406,15 +438,26 @@ const AttendanceManagement = () => {
         {selectedClass && selectedSubject && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold text-gray-800">
-                Students ({students.length})
-              </h3>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-800">
+                  Students ({students.length})
+                </h3>
+                {hasChanges && (
+                  <p className="text-sm text-orange-600 mt-1">
+                    ⚠️ You have unsaved changes
+                  </p>
+                )}
+              </div>
               <button
                 onClick={handleSaveAttendance}
                 disabled={saving || students.length === 0}
-                className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`px-6 py-2 rounded-md disabled:opacity-50 disabled:cursor-not-allowed ${
+                  hasChanges
+                    ? 'bg-orange-600 text-white hover:bg-orange-700'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
               >
-                {saving ? 'Saving...' : 'Save Attendance'}
+                {saving ? 'Saving...' : hasChanges ? 'Save Changes' : 'Save Attendance'}
               </button>
             </div>
 
@@ -424,43 +467,64 @@ const AttendanceManagement = () => {
                 <p className="text-gray-600 mt-2">Loading students...</p>
               </div>
             ) : students.length > 0 ? (
-              <div className="space-y-2">
-                {students.map(student => (
-                  <div key={student._id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center space-x-4">
-                      <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white font-semibold">
-                        {student.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="font-medium text-gray-800">{student.name}</p>
-                        <p className="text-sm text-gray-600">Roll: {student.rollNumber}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-2">
-                      <button
-                        onClick={() => handleAttendanceChange(student._id, 'present')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium ${
-                          attendanceRecords[student._id] === 'present'
-                            ? 'bg-green-600 text-white'
-                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                        }`}
-                      >
-                        Present
-                      </button>
-                      <button
-                        onClick={() => handleAttendanceChange(student._id, 'absent')}
-                        className={`px-4 py-2 rounded-md text-sm font-medium ${
-                          attendanceRecords[student._id] === 'absent'
-                            ? 'bg-red-600 text-white'
-                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                        }`}
-                      >
-                        Absent
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div className="overflow-x-auto">
+                <table className="min-w-full table-auto border-collapse border border-gray-300">
+                  <thead>
+                    <tr className="bg-gray-100">
+                      <th className="border border-gray-300 px-4 py-3 text-left text-sm font-semibold text-gray-700">
+                        Student ID
+                      </th>
+                      <th className="border border-gray-300 px-4 py-3 text-left text-sm font-semibold text-gray-700">
+                        Roll Number
+                      </th>
+                      <th className="border border-gray-300 px-4 py-3 text-left text-sm font-semibold text-gray-700">
+                        Student Name
+                      </th>
+                      <th className="border border-gray-300 px-4 py-3 text-center text-sm font-semibold text-gray-700">
+                        Attendance Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.map(student => (
+                      <tr key={student._id} className="hover:bg-gray-50">
+                        <td className="border border-gray-300 px-4 py-3 text-sm text-gray-900">
+                          {student._id}
+                        </td>
+                        <td className="border border-gray-300 px-4 py-3 text-sm text-gray-900">
+                          {student.rollNumber || 'N/A'}
+                        </td>
+                        <td className="border border-gray-300 px-4 py-3 text-sm text-gray-900">
+                          {student.name}
+                        </td>
+                        <td className="border border-gray-300 px-4 py-3 text-center">
+                          <div className="flex justify-center space-x-2">
+                            <button
+                              onClick={() => handleAttendanceChange(student._id, 'present')}
+                              className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                                attendanceRecords[student._id] === 'present'
+                                  ? 'bg-green-600 text-white'
+                                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                              }`}
+                            >
+                              Present
+                            </button>
+                            <button
+                              onClick={() => handleAttendanceChange(student._id, 'absent')}
+                              className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                                attendanceRecords[student._id] === 'absent'
+                                  ? 'bg-red-600 text-white'
+                                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                              }`}
+                            >
+                              Absent
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             ) : (
               <div className="text-center py-8 text-gray-500">

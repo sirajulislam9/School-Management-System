@@ -16,18 +16,18 @@ router.get('/', auth, async (req, res) => {
           .populate('subjects', 'name type papers')
           .populate('teacherAssignments.teacher', 'name')
           .populate('teacherAssignments.subject', 'name');
-      } else if (req.user.role === 'teacher') {
+      } else if (req.user.role === 'Teacher') {
         classes = await Class.find({
           $or: [
             { teachers: req.user.id },
             { 'teacherAssignments.teacher': req.user.id }
           ]
         })
-          .populate('students', 'name')
-          .populate('subjects', 'name type papers')
-          .populate('teachers', 'name')
-          .populate('teacherAssignments.teacher', 'name')
-          .populate('teacherAssignments.subject', 'name');
+        .populate('students', 'name')
+        .populate('subjects', 'name type papers')
+        .populate('teachers', 'name')
+        .populate('teacherAssignments.teacher', 'name')
+        .populate('teacherAssignments.subject', 'name');
       } else {
         // For students, find classes by their class level (since students aren't directly in students array)
         const Student = require('../models/Student');
@@ -47,7 +47,7 @@ router.get('/', auth, async (req, res) => {
       // Fallback to basic query without populate
       if (req.user.role === 'Super Admin') {
         classes = await Class.find({});
-      } else if (req.user.role === 'teacher') {
+      } else if (req.user.role === 'Teacher') {
         classes = await Class.find({ teacher: req.user.id });
       } else {
         classes = await Class.find({ students: req.user.id });
@@ -60,7 +60,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 router.post('/', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Teacher') return res.status(403).json({ error: 'Not authorized' });
   const { name, level, subjects } = req.body;
   try {
     // Get applicable subjects for this class level
@@ -95,7 +95,7 @@ router.put('/:id', auth, async (req, res) => {
     }
 
     // Check authorization: admin can update any class, teacher can only update their own
-    if (req.user.role === 'teacher' && !cls.teachers.some(t => t.toString() === req.user.id)) {
+    if (req.user.role === 'Teacher' && !cls.teachers.some(t => t.toString() === req.user.id)) {
       return res.status(403).json({ error: 'Not authorized to update this class' });
     }
 
@@ -121,7 +121,7 @@ router.put('/:id', auth, async (req, res) => {
 });
 
 router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Teacher') return res.status(403).json({ error: 'Not authorized' });
   try {
     const cls = await Class.findById(req.params.id);
     if (!cls || cls.teacher.toString() !== req.user.id) {

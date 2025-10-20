@@ -15,7 +15,7 @@ const AdminLogin = () => {
       console.log('Logged in user:', loggedInUser);
 
       // Check if the logged-in user is an admin using the returned data
-      if (loggedInUser?.role === 'Super Admin') {
+      if (['Super Admin', 'Admin', 'Librarian', 'Driver', 'Accountant'].includes(loggedInUser?.role)) {
         navigate('/admin');
       } else {
         console.log('Access denied, role:', loggedInUser?.role);
@@ -37,7 +37,7 @@ const AdminLogin = () => {
             <span className="text-3xl text-white">👑</span>
           </div>
           <h1 className="text-3xl font-bold text-gray-800 mb-2">Admin Portal</h1>
-          <p className="text-gray-600">Administrator Login</p>
+          <p className="text-gray-600">Administrator, Librarian, Driver & Accountant Login</p>
         </div>
 
         {/* Login Form */}
@@ -45,14 +45,14 @@ const AdminLogin = () => {
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Admin Email
+                Admin Email or User ID
               </label>
               <input
-                type="email"
+                type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition duration-200"
-                placeholder="admin@school.com"
+                placeholder="admin@school.com or user ID"
                 required
               />
             </div>
@@ -96,7 +96,9 @@ const AdminLogin = () => {
               <li>• Manage school notices and announcements</li>
               <li>• Publish news and updates</li>
               <li>• Monitor system statistics</li>
-              <li>• Administer user accounts</li>
+              <li>• Administer user accounts and roles</li>
+              <li>• Manage fee collection and payments</li>
+              <li>• Access to all system settings</li>
             </ul>
           </div>
         </div>

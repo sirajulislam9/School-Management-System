@@ -42,7 +42,7 @@ const router = express.Router();
 
 // GET /assignments - Get all assignments, filter by status if provided
 router.get('/', auth, async (req, res) => {
-  if (req.user.role !== 'teacher' && req.user.role !== 'student') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Teacher' && req.user.role !== 'Student' && req.user.role !== 'Parent') return res.status(403).json({ error: 'Not authorized' });
 
   try {
     const query = {};
@@ -50,7 +50,7 @@ router.get('/', auth, async (req, res) => {
       query.status = req.query.status;
     }
     // Filter by teacher for teachers
-    if (req.user.role === 'teacher') {
+    if (req.user.role === 'Teacher') {
       query.teacher = req.user.id;
     }
     try {
@@ -73,7 +73,7 @@ router.get('/', auth, async (req, res) => {
 
 // POST /assignments - Create a new assignment
 router.post('/', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Teacher') return res.status(403).json({ error: 'Not authorized' });
   const { title, description, subject, class: classId, dueDate, scheduledReleaseDate } = req.body;
   try {
     const status = scheduledReleaseDate && new Date(scheduledReleaseDate) > new Date() ? 'draft' : 'published';
@@ -118,7 +118,7 @@ router.post('/', auth, async (req, res) => {
 
 // PUT /assignments/:id - Update an assignment
 router.put('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Teacher') return res.status(403).json({ error: 'Not authorized' });
   const { title, description, subject, class: classId, dueDate, scheduledReleaseDate, status } = req.body;
   try {
     const assignment = await Assignment.findById(req.params.id);
@@ -142,7 +142,7 @@ router.put('/:id', auth, async (req, res) => {
 
 // DELETE /assignments/:id - Delete an assignment
 router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Teacher') return res.status(403).json({ error: 'Not authorized' });
   try {
     const assignment = await Assignment.findById(req.params.id);
     if (!assignment) return res.status(404).json({ error: 'Assignment not found' });
@@ -157,7 +157,7 @@ router.delete('/:id', auth, async (req, res) => {
 
 // POST /assignments/:id/submit - Submit assignment (students only)
 router.post('/:id/submit', auth, upload.single('file'), async (req, res) => {
-  if (req.user.role !== 'student') return res.status(403).json({ error: 'Only students can submit assignments' });
+  if (req.user.role !== 'Student') return res.status(403).json({ error: 'Only students can submit assignments' });
 
   try {
     const assignment = await Assignment.findById(req.params.id);
@@ -210,7 +210,7 @@ router.post('/:id/submit', auth, upload.single('file'), async (req, res) => {
 
 // PUT /assignments/:id/submissions/:submissionId/grade - Grade submission (teachers only)
 router.put('/:id/submissions/:submissionId/grade', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Only teachers can grade assignments' });
+  if (req.user.role !== 'Teacher') return res.status(403).json({ error: 'Only teachers can grade assignments' });
 
   try {
     const assignment = await Assignment.findById(req.params.id);

@@ -622,26 +622,28 @@ const FeeManagement = () => {
                     </select>
                   )}
                   <div className="flex space-x-1">
-                    <button
-                      onClick={() => {
-                        setEditingFee(fee);
-                        setFeeForm({
-                          student: fee.student._id,
-                          class: fee.class._id,
-                          feeItems: fee.feeItems || [{ feeType: 'tuition', amount: '' }],
-                          dueDate: fee.dueDate ? fee.dueDate.split('T')[0] : '',
-                          payableDate: fee.payableDate ? fee.payableDate.split('T')[0] : '',
-                          memoNumber: fee.memoNumber || '',
-                          description: fee.description || '',
-                          academicYear: fee.academicYear || new Date().getFullYear().toString(),
-                          semester: fee.semester || 'fall'
-                        });
-                        setShowEditFeeModal(true);
-                      }}
-                      className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600"
-                    >
-                      Edit
-                    </button>
+                    {fee.status !== 'paid' && (
+                      <button
+                        onClick={() => {
+                          setEditingFee(fee);
+                          setFeeForm({
+                            student: fee.student._id,
+                            class: fee.class._id,
+                            feeItems: fee.feeItems || [{ feeType: 'tuition', amount: '' }],
+                            dueDate: fee.dueDate ? fee.dueDate.split('T')[0] : '',
+                            payableDate: fee.payableDate ? fee.payableDate.split('T')[0] : '',
+                            memoNumber: fee.memoNumber || '',
+                            description: fee.description || '',
+                            academicYear: fee.academicYear || new Date().getFullYear().toString(),
+                            semester: fee.semester || 'fall'
+                          });
+                          setShowEditFeeModal(true);
+                        }}
+                        className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600"
+                      >
+                        Edit
+                      </button>
+                    )}
                     {!(fee.status === 'overdue' || fee.status === 'paid') && (
                       <button
                         onClick={() => {
@@ -1334,7 +1336,7 @@ const FeeManagement = () => {
                 <p className="text-center"><strong>Student ID:</strong> {selectedInvoice.student?.studentId || 'N/A'}</p>
                 <div className="flex justify-between">
                   <p><strong>Class:</strong> {selectedInvoice.class.name}</p>
-                  <p><strong>Roll:</strong> {selectedInvoice.student?.rollNumber || 'N/A'}</p>
+                  <p><strong>Roll:</strong> {selectedInvoice.student?.rollNumber || selectedInvoice.student?.studentId || 'N/A'}</p>
                 </div>
               </div>
 

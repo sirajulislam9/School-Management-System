@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const User = require('./models/User');
 const Teacher = require('./models/Teacher');
+const Role = require('./models/Role');
 require('dotenv').config();
 
 const sampleTeachers = [
@@ -104,11 +105,16 @@ async function createSampleTeachers() {
 
       // Create user account
       const hashedPassword = await require('bcryptjs').hash(teacherData.password, 10);
+      const role = await Role.findOne({ name: 'Teacher' });
+      if (!role) {
+        console.log('Teacher role not found, skipping...');
+        continue;
+      }
       const user = new User({
         name: teacherData.name,
         email: teacherData.email,
         password: hashedPassword,
-        role: 'teacher'
+        role: role._id
       });
 
       await user.save();

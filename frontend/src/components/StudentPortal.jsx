@@ -5,12 +5,19 @@ import { AuthContext } from '../context/AuthContextValue';
 import Settings from './Settings';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Bar, Line, Pie } from 'react-chartjs-2';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend } from 'chart.js';
+import { ResponsiveBar } from '@nivo/bar';
+import { ResponsiveLine } from '@nivo/line';
+import { ResponsivePie } from '@nivo/pie';
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend);
 
 gsap.registerPlugin(ScrollTrigger);
 
 import StudentAttendanceView from './StudentAttendanceView';
 const StudentPortal = () => {
-  const { user, logout, profileImage } = useContext(AuthContext);
+  const { user, logout, profileImage, authChecked } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [classes, setClasses] = useState([]);
@@ -36,40 +43,65 @@ const StudentPortal = () => {
   const [questionModal, setQuestionModal] = useState({ isOpen: false, subject: null });
   const [questionForm, setQuestionForm] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState(null);
+  const [examSchedules, setExamSchedules] = useState([]);
+  const [examSubjectFilter, setExamSubjectFilter] = useState(null);
+  const [examTypeFilter, setExamTypeFilter] = useState(null);
+  const [examStatusFilter, setExamStatusFilter] = useState(null);
 
   const handleLogout = () => {
     logout();
-    navigate('/');
+    navigate('/student-login', { replace: true });
   };
 
-  // Map class levels from student format to subject format
+  // Map class levels from student format to subject format (consistent with AddClassModal)
   const mapClassLevel = useCallback((classLevel) => {
-    const mapping = {
-      '1': 'I',
-      '2': 'II',
-      '3': 'III',
-      '4': 'IV',
-      '5': 'V',
-      '6': 'VI',
-      '7': 'VII',
-      '8': 'VIII',
-      '9': 'IX',
-      '10': 'X',
-      'SSC': 'SSC',
-      'HSC': 'HSC'
-    };
-    return mapping[classLevel] || classLevel;
+    // Use the same class levels as defined in AddClassModal.jsx
+    const classLevels = [
+      'Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6',
+      'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'
+    ];
+
+    // If the classLevel is already in the correct format, return it
+    if (classLevels.includes(classLevel)) {
+      return classLevel;
+    }
+
+    // Handle numeric class levels (convert to Year format)
+    const numericLevel = parseInt(classLevel);
+    if (!isNaN(numericLevel) && numericLevel >= 1 && numericLevel <= 13) {
+      return `Year ${numericLevel}`;
+    }
+
+    // Return as-is if no mapping found
+    return classLevel;
   }, []);
 
   // Get student data from user object (now available from token)
   const getStudentData = useCallback(() => {
-    if (user && user.role === 'student' && user.studentId) {
+    if (user && user.role.toLowerCase() === 'student') {
       return {
         studentId: user.studentId,
         class: user.class,
         rollNumber: user.rollNumber,
         name: user.name
       };
+    }
+    return null;
+  }, [user]);
+
+  // Fetch student data from database if needed
+  const fetchStudentData = useCallback(async () => {
+    if (user && user.role.toLowerCase() === 'student' && user.studentId) {
+      try {
+        const token = localStorage.getItem('token');
+        const response = await axios.get(`http://localhost:5000/api/students/student/${user.studentId}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        return response.data;
+      } catch (err) {
+        console.error('Failed to fetch student data:', err);
+        return null;
+      }
     }
     return null;
   }, [user]);
@@ -302,6 +334,11 @@ const StudentPortal = () => {
   // const todaysClasses = classes.slice(0, 3); // In real app, would filter by actual schedule
 
   useEffect(() => {
+    // Wait for auth check to complete before proceeding
+    if (!authChecked) {
+      return;
+    }
+
     const fetchData = async () => {
       const token = localStorage.getItem('token');
 
@@ -309,6 +346,8 @@ const StudentPortal = () => {
       if (!user || !token) {
         setError('Please log in to access your portal');
         setLoading(false);
+        // Redirect to student login immediately
+        navigate('/student-login', { replace: true });
         return;
       }
 
@@ -327,21 +366,45 @@ const StudentPortal = () => {
         setQuestions(questionsRes.data);
 
         // Get student data and subjects
-        if (user && user.role === 'student') {
+        if (user && user.role.toLowerCase() === 'student') {
           const student = getStudentData();
-          if (student) {
+          if (student && student.class) {
             await fetchSubjects(student.class);
             // Fetch routines for student's class level
             await fetchRoutines(mapClassLevel(student.class));
+            // Fetch exam schedules for student's class level
+            try {
+              const examResponse = await axios.get(`http://localhost:5000/api/exam-schedules/student/class/${encodeURIComponent(student.class)}`, { headers });
+              setExamSchedules(examResponse.data);
+            } catch (examErr) {
+              console.error('Failed to fetch exam schedules:', examErr);
+              setExamSchedules([]);
+            }
+          } else if (user.studentId) {
+            // Fallback: fetch student data from database
+            const dbStudent = await fetchStudentData();
+            if (dbStudent && dbStudent.class) {
+              await fetchSubjects(dbStudent.class);
+              await fetchRoutines(mapClassLevel(dbStudent.class));
+              try {
+                const examResponse = await axios.get(`http://localhost:5000/api/exam-schedules/student/class/${encodeURIComponent(dbStudent.class)}`, { headers });
+                setExamSchedules(examResponse.data);
+              } catch (examErr) {
+                console.error('Failed to fetch exam schedules:', examErr);
+                setExamSchedules([]);
+              }
+            }
           }
         }
       } catch (err) {
         console.error(err);
         if (err.response?.status === 401) {
-          setError('Session expired. Please log in again.');
-          // Optionally clear token and redirect to login
+          setError('Session expired. Redirecting to login...');
+          // Clear token and redirect to login
           localStorage.removeItem('token');
           logout();
+          // Navigate to student login page with replace to prevent back navigation
+          navigate('/student-login', { replace: true });
         } else {
           setError('Failed to load data');
         }
@@ -350,41 +413,56 @@ const StudentPortal = () => {
       }
     };
     fetchData();
-  }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel, logout]);
+  }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel, logout, authChecked]);
 
-  // GSAP animations
+  // GSAP animations - only run when user is authenticated and content is loaded
   useEffect(() => {
-    gsap.from('.card', {
-      opacity: 0,
-      y: 50,
-      duration: 0.8,
-      stagger: 0.2,
-      ease: 'power2.out'
-    });
+    if (user && !loading && !error) {
+      // Ensure menu items are visible before animation
+      gsap.set('.menu-item', { opacity: 1, x: 0 });
 
-    gsap.from('.menu-item', {
-      opacity: 0,
-      x: -30,
-      duration: 0.6,
-      stagger: 0.1,
-      delay: 0.3,
-      ease: 'power2.out'
-    });
-  }, []);
+      gsap.from('.card', {
+        opacity: 0,
+        y: 50,
+        duration: 0.8,
+        stagger: 0.2,
+        ease: 'power2.out'
+      });
+
+      gsap.from('.menu-item', {
+        opacity: 0,
+        x: -30,
+        duration: 0.6,
+        stagger: 0.1,
+        delay: 0.3,
+        ease: 'power2.out',
+        onComplete: () => {
+          // Ensure final state is set
+          gsap.set('.menu-item', { opacity: 1, x: 0 });
+        }
+      });
+    }
+  }, [user, loading, error]);
 
   // Fetch resources when subject is selected
   useEffect(() => {
     const loadResources = async () => {
-      if (selectedSubject && user && user.role === 'student') {
+      if (selectedSubject && user && user.role.toLowerCase() === 'student') {
         const student = getStudentData();
-        if (student) {
+        if (student && student.class) {
           await fetchResources(mapClassLevel(student.class), selectedSubject._id);
+        } else if (user.studentId) {
+          // Fallback: fetch student data from database
+          const dbStudent = await fetchStudentData();
+          if (dbStudent && dbStudent.class) {
+            await fetchResources(mapClassLevel(dbStudent.class), selectedSubject._id);
+          }
         }
       }
     };
 
     loadResources();
-  }, [selectedSubject, user, fetchResources, getStudentData, mapClassLevel]);
+  }, [selectedSubject, user, fetchResources, getStudentData, mapClassLevel, fetchStudentData]);
 
   // Set default subject filter
   useEffect(() => {
@@ -404,7 +482,15 @@ const StudentPortal = () => {
 
   const randomQuote = motivationalQuotes[Math.floor(Math.random() * motivationalQuotes.length)];
 
-  if (!user || user.role !== 'student') return <div className="text-center mt-10">Access denied</div>;
+  // Wait for auth check to complete
+  if (!authChecked) {
+    return <div className="text-center mt-10">Checking authentication...</div>;
+  }
+
+  if (!user || user.role.toLowerCase() !== 'student') {
+    console.log('Access denied - user:', user);
+    return <div className="text-center mt-10">Access denied. Please log in as a student.</div>;
+  }
 
   if (loading) return <div className="text-center mt-10">Loading...</div>;
   if (error) return <div className="text-center mt-10 text-red-500">{error}</div>;
@@ -446,6 +532,175 @@ const StudentPortal = () => {
               <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 text-center card">
                 <h3 className="font-heading font-semibold text-gray-800 mb-2">Attendance %</h3>
                 <p className="text-3xl font-heading font-bold text-purple-600">95%</p>
+              </div>
+            </div>
+
+            {/* Charts Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Grade Distribution Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 card">
+                <h3 className="text-xl font-heading font-bold text-gray-800 mb-4">Grade Distribution</h3>
+                <div className="h-64">
+                  <ResponsiveBar
+                    data={(() => {
+                      const gradeRanges = { 'A (90-100)': 0, 'B (80-89)': 0, 'C (70-79)': 0, 'D (60-69)': 0, 'F (0-59)': 0 };
+                      myAssignments.forEach(assignment => {
+                        const submission = getSubmissionStatus(assignment);
+                        if (submission && submission.status === 'graded') {
+                          const grade = parseInt(submission.grade);
+                          if (grade >= 90) gradeRanges['A (90-100)']++;
+                          else if (grade >= 80) gradeRanges['B (80-89)']++;
+                          else if (grade >= 70) gradeRanges['C (70-79)']++;
+                          else if (grade >= 60) gradeRanges['D (60-69)']++;
+                          else gradeRanges['F (0-59)']++;
+                        }
+                      });
+                      return Object.entries(gradeRanges).map(([grade, count]) => ({ grade, count }));
+                    })()}
+                    keys={['count']}
+                    indexBy="grade"
+                    margin={{ top: 20, right: 20, bottom: 50, left: 60 }}
+                    padding={0.3}
+                    colors={['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6']}
+                    axisBottom={{
+                      tickSize: 5,
+                      tickPadding: 5,
+                      tickRotation: 0,
+                    }}
+                    axisLeft={{
+                      tickSize: 5,
+                      tickPadding: 5,
+                      tickRotation: 0,
+                    }}
+                    enableLabel={false}
+                    theme={{
+                      axis: {
+                        ticks: {
+                          text: {
+                            fill: '#6B7280',
+                            fontSize: 12,
+                          },
+                        },
+                      },
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Upcoming Exams Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 card">
+                <h3 className="text-xl font-heading font-bold text-gray-800 mb-4">Upcoming Exams</h3>
+                <div className="h-64">
+                  <ResponsivePie
+                    data={(() => {
+                      const examTypes = {};
+                      const studentClass = user?.class;
+                      examSchedules
+                        .filter(exam => (exam.class?.level === studentClass || exam.class?.level === mapClassLevel(studentClass)) && new Date(exam.date) >= new Date())
+                        .slice(0, 5)
+                        .forEach(exam => {
+                          const type = exam.examType || 'Other';
+                          examTypes[type] = (examTypes[type] || 0) + 1;
+                        });
+                      return Object.entries(examTypes).map(([type, count], index) => ({
+                        id: type,
+                        label: type,
+                        value: count,
+                        color: ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6'][index % 5]
+                      }));
+                    })()}
+                    margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+                    innerRadius={0.5}
+                    padAngle={0.7}
+                    cornerRadius={3}
+                    activeOuterRadiusOffset={8}
+                    colors={{ datum: 'data.color' }}
+                    borderWidth={1}
+                    borderColor={{ from: 'color', modifiers: [['darker', 0.2]] }}
+                    enableArcLinkLabels={false}
+                    arcLinkLabelsSkipAngle={10}
+                    arcLinkLabelsTextColor="#333333"
+                    arcLinkLabelsThickness={2}
+                    arcLinkLabelsColor={{ from: 'color' }}
+                    arcLabelsSkipAngle={10}
+                    arcLabelsTextColor={{ from: 'color', modifiers: [['darker', 2]] }}
+                    theme={{
+                      labels: {
+                        text: {
+                          fontSize: 12,
+                          fill: '#374151',
+                        },
+                      },
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Performance Trend Chart */}
+            <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/20 card">
+              <h3 className="text-xl font-heading font-bold text-gray-800 mb-6">Performance Trend</h3>
+              <div className="h-80">
+                <Line
+                  data={{
+                    labels: (() => {
+                      const last7Days = [];
+                      for (let i = 6; i >= 0; i--) {
+                        const date = new Date();
+                        date.setDate(date.getDate() - i);
+                        last7Days.push(date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+                      }
+                      return last7Days;
+                    })(),
+                    datasets: [{
+                      label: 'Average Grade',
+                      data: (() => {
+                        const last7Days = [];
+                        for (let i = 6; i >= 0; i--) {
+                          const date = new Date();
+                          date.setDate(date.getDate() - i);
+                          const dayAssignments = myAssignments.filter(a => {
+                            const submission = getSubmissionStatus(a);
+                            return submission && submission.status === 'graded' &&
+                                   new Date(submission.gradedAt).toDateString() === date.toDateString();
+                          });
+                          const avg = dayAssignments.length > 0
+                            ? dayAssignments.reduce((sum, a) => {
+                                const sub = getSubmissionStatus(a);
+                                return sum + (sub ? parseInt(sub.grade) || 0 : 0);
+                              }, 0) / dayAssignments.length
+                            : null;
+                          last7Days.push(avg);
+                        }
+                        return last7Days;
+                      })(),
+                      borderColor: '#3B82F6',
+                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                      tension: 0.4,
+                      fill: true,
+                    }]
+                  }}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        display: false,
+                      },
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: {
+                          callback: function(value) {
+                            return value + '%';
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
               </div>
             </div>
 
@@ -680,18 +935,10 @@ const StudentPortal = () => {
                         <span className="font-semibold">Type:</span> {selectedSubject.type}
                       </div>
                       <div>
-                        <span className="font-semibold">Papers:</span> {selectedSubject.papers || 'N/A'}
-                      </div>
-                      <div>
                         <span className="font-semibold">Applicable Classes:</span>{' '}
                         {selectedSubject.applicableClassLevels.join(', ')}
                       </div>
                       <div className="mt-6">
-                        <h4 className="font-semibold mb-2">Subject Content</h4>
-                        <p className="text-gray-600 mb-4">
-                          Content and materials for {selectedSubject.name} will be displayed here.
-                          This includes notes, assignments, and other learning resources.
-                        </p>
                         <div className="flex space-x-3">
                           <button
                             onClick={() => setQuestionModal({ isOpen: true, subject: selectedSubject })}
@@ -755,6 +1002,125 @@ const StudentPortal = () => {
                   ))}
               </div>
             )}
+          </div>
+        );
+      case 'exams':
+        return (
+          <div className="space-y-8">
+            <h2 className="text-3xl font-heading font-bold text-gray-800">📝 Exam Schedules</h2>
+
+            {/* Filters */}
+            <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20">
+              <h3 className="text-xl font-heading font-bold text-gray-800 mb-4">Filters</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Subject Filter */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Subject</label>
+                  <select
+                    value={examSubjectFilter || ''}
+                    onChange={(e) => setExamSubjectFilter(e.target.value || null)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">All Subjects</option>
+                    {subjects.map(subject => (
+                      <option key={subject._id} value={subject._id}>{subject.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Type Filter */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Type</label>
+                  <select
+                    value={examTypeFilter || ''}
+                    onChange={(e) => setExamTypeFilter(e.target.value || null)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">All Types</option>
+                    <option value="quiz">Quiz</option>
+                    <option value="midterm">Midterm</option>
+                    <option value="final">Final</option>
+                    <option value="assignment">Assignment</option>
+                  </select>
+                </div>
+
+                {/* Status Filter */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Status</label>
+                  <select
+                    value={examStatusFilter || ''}
+                    onChange={(e) => setExamStatusFilter(e.target.value || null)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="ongoing">Ongoing</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {(() => {
+              const studentClass = user?.class;
+              let studentExams = examSchedules.filter(exam => exam.class?.level === studentClass || exam.class?.level === mapClassLevel(studentClass));
+
+              // Apply filters
+              if (examSubjectFilter) {
+                studentExams = studentExams.filter(exam => exam.subject?._id === examSubjectFilter);
+              }
+              if (examTypeFilter) {
+                studentExams = studentExams.filter(exam => exam.examType === examTypeFilter);
+              }
+              if (examStatusFilter) {
+                studentExams = studentExams.filter(exam => exam.status === examStatusFilter);
+              }
+
+              if (studentExams.length === 0) {
+                return (
+                  <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border border-white/20 shadow-2xl">
+                    <div className="text-4xl mb-4">📝</div>
+                    <p className="text-gray-500 font-sans text-lg">
+                      {examSubjectFilter || examTypeFilter || examStatusFilter
+                        ? 'No exams match your filters'
+                        : 'No exams scheduled for your class'
+                      }
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {studentExams.map(exam => (
+                    <div key={exam._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-xl border border-white/30 card">
+                      <div className="text-center">
+                        <h3 className="font-heading font-bold text-lg text-gray-800 mb-3">{exam.subject?.name || 'Unknown Subject'}</h3>
+                        <p className="text-gray-600 font-sans mb-2">Type: <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                          exam.examType === 'final' ? 'bg-red-100 text-red-800' :
+                          exam.examType === 'midterm' ? 'bg-blue-100 text-blue-800' :
+                          exam.examType === 'quiz' ? 'bg-green-100 text-green-800' :
+                          'bg-yellow-100 text-yellow-800'
+                        }`}>{exam.examType}</span></p>
+                        <p className="text-gray-600 font-sans mb-2">Date: {new Date(exam.date).toLocaleDateString()}</p>
+                        <p className="text-gray-600 font-sans mb-2">Time: {exam.startTime} - {exam.endTime}</p>
+                        <p className="text-gray-600 font-sans mb-2">Room: {exam.room}</p>
+                        <p className="text-gray-600 font-sans mb-4">Proctor: {exam.proctor?.name || 'Unknown'}</p>
+                        <div className={`px-3 py-2 rounded-xl text-sm font-semibold ${
+                          exam.status === 'scheduled' ? 'bg-gray-100 text-gray-800' :
+                          exam.status === 'ongoing' ? 'bg-blue-100 text-blue-800' :
+                          exam.status === 'completed' ? 'bg-green-100 text-green-800' :
+                          'bg-red-100 text-red-800'
+                        }`}>
+                          {exam.status}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         );
       case 'messages':
@@ -1198,7 +1564,7 @@ const StudentPortal = () => {
             </div>
             <h3 className="font-bold text-lg">{user.name}</h3>
             <p className="text-gray-600">Student</p>
-            <p className="text-sm text-gray-500">Class: {user.class} | Roll: {user.rollNumber}</p>
+            <p className="text-sm text-gray-500">Class: {user.class || 'Not assigned'} | Roll: {user.rollNumber || 'Not assigned'}</p>
           </div>
         </div>
 
@@ -1278,6 +1644,14 @@ const StudentPortal = () => {
               }`}
             >
               📊 My Grades
+            </button>
+            <button
+              onClick={() => setActiveSection('exams')}
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                activeSection === 'exams' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
+              }`}
+            >
+              📝 Exam Schedules
             </button>
             <button
               onClick={() => setActiveSection('settings')}

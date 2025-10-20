@@ -55,6 +55,65 @@ router.get('/class/:classId', auth, async (req, res) => {
   }
 });
 
+// Get exam schedules for students by class level (allows students to see their class exams)
+router.get('/student/class/:classLevel', auth, async (req, res) => {
+  try {
+    // Allow students and teachers to access this endpoint
+    const userRole = req.user.role?.toLowerCase();
+    if (userRole !== 'student' && userRole !== 'teacher' && userRole !== 'super admin' && userRole !== 'admin') {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+
+    // For students, only allow access to their own class level
+    if (userRole === 'student') {
+      const Student = require('../models/Student');
+      const student = await Student.findOne({ user: req.user.id });
+      if (!student) {
+        return res.status(403).json({ error: 'Student record not found' });
+      }
+
+      // Map both student class and URL parameter to consistent format for comparison
+      const mapClassLevel = (classLevel) => {
+        const classLevels = [
+          'Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6',
+          'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'
+        ];
+
+        if (classLevels.includes(classLevel)) {
+          return classLevel;
+        }
+
+        return classLevel;
+      };
+
+      const studentClassMapped = mapClassLevel(student.class);
+      const paramClassMapped = mapClassLevel(req.params.classLevel);
+
+      if (studentClassMapped !== paramClassMapped) {
+        return res.status(403).json({ error: 'Not authorized to view exams for this class' });
+      }
+    }
+
+    // Find class by level
+    const Class = require('../models/Class');
+    const classDoc = await Class.findOne({ level: req.params.classLevel });
+
+    if (!classDoc) {
+      return res.json([]); // Return empty array if class not found
+    }
+
+    const examSchedules = await ExamSchedule.find({ class: classDoc._id })
+      .populate('subject', 'name type papers')
+      .populate('class', 'name level section')
+      .populate('proctor', 'name')
+      .sort({ date: 1, startTime: 1 });
+
+    res.json(examSchedules);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Get exam schedules for a specific teacher (proctor)
 router.get('/proctor/:teacherId', auth, async (req, res) => {
   try {

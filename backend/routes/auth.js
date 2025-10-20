@@ -106,7 +106,7 @@ router.post('/login', async (req, res) => {
     let responseData = { user: { _id: user._id, name: user.name, role: roleName } };
     let tokenPayload = { id: user._id, role: roleName, name: user.name };
 
-    if (roleName === 'student') {
+    if (roleName.toLowerCase() === 'student') {
       const Student = require('../models/Student');
       const student = await Student.findOne({ user: user._id });
       if (student) {
@@ -117,14 +117,14 @@ router.post('/login', async (req, res) => {
         tokenPayload.class = student.class;
         tokenPayload.rollNumber = student.rollNumber;
       }
-    } else if (roleName === 'teacher') {
+    } else if (roleName.toLowerCase() === 'teacher') {
       const Teacher = require('../models/Teacher');
       const teacher = await Teacher.findOne({ user: user._id });
       if (teacher) {
         responseData.user.teacherId = teacher.teacherId;
         tokenPayload.teacherId = teacher.teacherId;
       }
-    } else if (roleName === 'parent') {
+    } else if (roleName.toLowerCase() === 'parent') {
       const Parent = require('../models/Parent');
       const parent = await Parent.findOne({ user: user._id });
       if (parent) {
@@ -290,6 +290,66 @@ router.get('/users', auth, requireHierarchy(60), async (req, res) => {
   }
 });
 
+// Get all admin users (for role management)
+router.get('/users/admins', auth, requireHierarchy(80), async (req, res) => {
+  try {
+    const adminRoles = await Role.find({
+      name: { $in: ['Super Admin', 'Admin', 'Librarian', 'Driver', 'Accountant'] }
+    });
+
+    const adminRoleIds = adminRoles.map(role => role._id);
+
+    const admins = await User.find({
+      role: { $in: adminRoleIds }
+    })
+      .select('-password')
+      .populate('role');
+
+    res.json(admins);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Create admin user (Super Admin only)
+router.post('/users/admins', auth, requireHierarchy(100), async (req, res) => {
+  try {
+    const { name, email, password, role, phone, address } = req.body;
+
+    // Check if role exists
+    const roleDoc = await Role.findById(role);
+    if (!roleDoc) {
+      return res.status(400).json({ error: 'Role not found' });
+    }
+
+    // Check if email already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ error: 'Email already exists' });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create user
+    const user = new User({
+      name,
+      email,
+      password: hashedPassword,
+      role: role,
+      phone,
+      address
+    });
+
+    await user.save();
+
+    const populatedUser = await User.findById(user._id).populate('role');
+    res.status(201).json(populatedUser);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 module.exports = router;
     if (bio !== undefined) updateData.bio = bio;
     if (profileImage !== undefined) updateData.profileImage = profileImage;
@@ -305,6 +365,30 @@ module.exports = router;
     }
 
     res.json(user);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get all permissions (for role management)
+router.get('/permissions', auth, requireHierarchy(80), async (req, res) => {
+  try {
+    const Permission = require('../models/Permission');
+    const permissions = await Permission.find();
+    res.json(permissions);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Create permission (Super Admin only)
+router.post('/permissions', auth, requireHierarchy(100), async (req, res) => {
+  try {
+    const Permission = require('../models/Permission');
+    const { name, description, resource, action } = req.body;
+    const permission = new Permission({ name, description, resource, action });
+    await permission.save();
+    res.status(201).json(permission);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

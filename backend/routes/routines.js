@@ -174,7 +174,7 @@ router.get('/standard-schedule', auth, async (req, res) => {
 // POST /routines/check-conflicts - Check for scheduling conflicts
 router.post('/check-conflicts', auth, async (req, res) => {
   // Allow teachers and admins to check conflicts
-  if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'teacher')) {
+  if (!req.user || (req.user.role !== 'Admin' && req.user.role !== 'Super Admin' && req.user.role !== 'Teacher')) {
     return res.status(403).json({ error: 'Not authorized' });
   }
 
@@ -225,7 +225,7 @@ router.post('/check-conflicts', auth, async (req, res) => {
 
 // POST /routines - Create a new routine
 router.post('/', auth, async (req, res) => {
-  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room } = req.body;
 
   console.log('[DEBUG] Creating routine with request body:', req.body);
@@ -305,13 +305,13 @@ router.post('/', auth, async (req, res) => {
 
 // PUT /routines/:id - Update a routine
 router.put('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, isActive } = req.body;
 
   try {
     const routine = await Routine.findById(req.params.id);
     if (!routine) return res.status(404).json({ error: 'Routine not found' });
-    if (req.user.role === 'teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
+    if (req.user.role === 'Teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
 
     // Check for conflicts if any scheduling details changed
     if (classValue || section || dayOfWeek || period || startTime || endTime || teacher || room) {
@@ -367,11 +367,11 @@ router.put('/:id', auth, async (req, res) => {
 
 // DELETE /routines/:id - Delete a routine
 router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
   try {
     const routine = await Routine.findById(req.params.id);
     if (!routine) return res.status(404).json({ error: 'Routine not found' });
-    if (req.user.role === 'teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
+    if (req.user.role === 'Teacher' && routine.teacher.toString() !== req.user._id.toString()) return res.status(403).json({ error: 'Not authorized' });
 
     await Routine.findByIdAndDelete(req.params.id);
     res.json({ message: 'Routine deleted successfully' });

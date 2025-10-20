@@ -44,7 +44,7 @@ const ClassesManagement = () => {
     }
   };
 
-  if (!user || user.role !== 'teacher') return <div className="text-center mt-10">Access denied</div>;
+  if (!user || user.role !== 'Teacher') return <div className="text-center mt-10">Access denied</div>;
 
   if (loading) return <div className="text-center mt-10">Loading classes...</div>;
   if (error) return <div className="text-center mt-10 text-red-500">{error}</div>;

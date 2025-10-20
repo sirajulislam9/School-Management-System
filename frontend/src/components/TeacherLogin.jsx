@@ -12,9 +12,17 @@ const TeacherLogin = () => {
     e.preventDefault();
     try {
       const loggedInUser = await login({ teacherId, password });
-      if (loggedInUser.role === 'teacher') {
-        navigate('/teacher');
+      console.log('Teacher login successful, user:', loggedInUser);
+      if (loggedInUser && loggedInUser.role) {
+        // Check for both 'teacher' and 'Teacher' (case insensitive)
+        if (loggedInUser.role.toLowerCase() === 'teacher') {
+          navigate('/teacher');
+        } else {
+          console.log('User is not a teacher, role:', loggedInUser.role);
+          navigate('/');
+        }
       } else {
+        console.log('No user data returned from login');
         navigate('/');
       }
     } catch (err) {
@@ -30,7 +38,7 @@ const TeacherLogin = () => {
 
         <input
           type="text"
-          placeholder="Teacher ID (e.g., JUFM-A-B-C-D)"
+          placeholder="Teacher ID or Email"
           value={teacherId}
           onChange={(e) => setTeacherId(e.target.value)}
           className="block w-full mb-2 p-2 border border-gray-300 rounded"

@@ -12,9 +12,17 @@ const StudentLogin = () => {
     e.preventDefault();
     try {
       const loggedInUser = await login({ studentId, password });
-      if (loggedInUser.role === 'student') {
-        navigate('/student');
+      console.log('Student login successful, user:', loggedInUser);
+      if (loggedInUser && loggedInUser.role) {
+        // Check for both 'student' and 'Student' (case insensitive)
+        if (loggedInUser.role.toLowerCase() === 'student') {
+          navigate('/student');
+        } else {
+          console.log('User is not a student, role:', loggedInUser.role);
+          navigate('/');
+        }
       } else {
+        console.log('No user data returned from login');
         navigate('/');
       }
     } catch (err) {
@@ -30,7 +38,7 @@ const StudentLogin = () => {
 
         <input
           type="text"
-          placeholder="Student ID (e.g., C1-001)"
+          placeholder="Student ID or Email"
           value={studentId}
           onChange={(e) => setStudentId(e.target.value)}
           className="block w-full mb-2 p-2 border border-gray-300 rounded"

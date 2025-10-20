@@ -7,26 +7,13 @@ const router = express.Router();
 
 // Map class levels from student format to subject format
 const mapClassLevel = (classLevel) => {
-  const mapping = {
-    '1': 'I',
-    '2': 'II',
-    '3': 'III',
-    '4': 'IV',
-    '5': 'V',
-    '6': 'VI',
-    '7': 'VII',
-    '8': 'VIII',
-    '9': 'IX',
-    '10': 'X',
-    'SSC': 'SSC',
-    'HSC': 'HSC'
-  };
-  return mapping[classLevel] || classLevel;
+  // No mapping needed for new class level system
+  return classLevel;
 };
 
 // POST /questions - Ask a question (students only)
 router.post('/', auth, async (req, res) => {
-  if (req.user.role !== 'student') return res.status(403).json({ error: 'Only students can ask questions' });
+  if (req.user.role !== 'student' && req.user.role !== 'Student') return res.status(403).json({ error: 'Only students can ask questions' });
 
   const { subject, question } = req.body;
 
@@ -72,18 +59,35 @@ router.get('/', auth, async (req, res) => {
   try {
     let questions;
 
-    if (req.user.role === 'student') {
+    if (req.user.role === 'student' || req.user.role === 'Student') {
       // Students see their own questions
       questions = await Question.find({ student: req.user.id })
         .populate('teacher', 'name')
         .populate('subject', 'name')
         .sort({ createdAt: -1 });
-    } else if (req.user.role === 'teacher') {
+    } else if (req.user.role === 'Teacher') {
       // Teachers see questions asked to them
       questions = await Question.find({ teacher: req.user.id })
         .populate('student', 'name')
         .populate('subject', 'name')
+        .populate({
+          path: 'student',
+          populate: {
+            path: 'user',
+            model: 'User',
+            select: 'class'
+          }
+        })
         .sort({ createdAt: -1 });
+
+      // Add class information to each question from student's user record
+      questions = questions.map(question => {
+        const questionObj = question.toObject();
+        if (question.student && question.student.user && question.student.user.class) {
+          questionObj.class = { level: question.student.user.class };
+        }
+        return questionObj;
+      });
     } else {
       return res.status(403).json({ error: 'Not authorized' });
     }
@@ -96,7 +100,7 @@ router.get('/', auth, async (req, res) => {
 
 // PUT /questions/:id/answer - Answer a question (teachers only)
 router.put('/:id/answer', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') return res.status(403).json({ error: 'Only teachers can answer questions' });
+  if (req.user.role !== 'Teacher') return res.status(403).json({ error: 'Only teachers can answer questions' });
 
   const { answer } = req.body;
 
@@ -124,7 +128,7 @@ router.put('/:id/answer', auth, async (req, res) => {
 
 // PUT /questions/:id/read - Mark question as read by student
 router.put('/:id/read', auth, async (req, res) => {
-  if (req.user.role !== 'student') return res.status(403).json({ error: 'Only students can mark questions as read' });
+  if (req.user.role !== 'student' && req.user.role !== 'Student') return res.status(403).json({ error: 'Only students can mark questions as read' });
 
   try {
     const question = await Question.findById(req.params.id);

@@ -24,7 +24,7 @@ export const AuthProvider = ({ children }) => {
           };
 
           // Add role-specific data from token
-          if (payload.role === 'student' && payload.studentId) {
+          if ((payload.role === 'student' || payload.role === 'Student') && payload.studentId) {
             userData.studentId = payload.studentId;
             userData.class = payload.class;
             userData.rollNumber = payload.rollNumber;
@@ -55,7 +55,31 @@ export const AuthProvider = ({ children }) => {
   const login = async (loginData) => {
     try {
       console.log('AuthContext: Attempting login with data:', { ...loginData, password: '[HIDDEN]' });
-      const res = await axios.post('http://localhost:5000/api/auth/login', loginData);
+
+      // Prepare login data - if email is provided, use it, otherwise try to find user by ID
+      let loginPayload = { ...loginData };
+
+      // For student login, if studentId looks like an email, treat it as email
+      if (loginData.studentId && loginData.studentId.includes('@')) {
+        loginPayload = { email: loginData.studentId, password: loginData.password };
+      }
+
+      // For teacher login, if teacherId looks like an email, treat it as email
+      if (loginData.teacherId && loginData.teacherId.includes('@')) {
+        loginPayload = { email: loginData.teacherId, password: loginData.password };
+      }
+
+      // For parent login, if parentId looks like an email, treat it as email
+      if (loginData.parentId && loginData.parentId.includes('@')) {
+        loginPayload = { email: loginData.parentId, password: loginData.password };
+      }
+
+      // For admin login, if email looks like an email, use it, otherwise try to find by email
+      if (loginData.email && loginData.email.includes('@')) {
+        loginPayload = { email: loginData.email, password: loginData.password };
+      }
+
+      const res = await axios.post('http://localhost:5000/api/auth/login', loginPayload);
       console.log('AuthContext: Login response received:', res.status, res.data);
       setToken(res.data.token);
       setUser(res.data.user);

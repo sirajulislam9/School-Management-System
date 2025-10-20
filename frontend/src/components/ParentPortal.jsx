@@ -132,13 +132,13 @@ const ParentPortal = () => {
     }
 
     // If user is loaded and not a parent, redirect
-    if (user && user.role !== 'parent') {
+    if (user && user.role !== 'Parent') {
       navigate('/parent/login');
       return;
     }
 
     // If user is loaded and is a parent, fetch data
-    if (user && user.role === 'parent') {
+    if (user && user.role === 'Parent') {
       fetchChildren();
       fetchNewsNotices();
     }
@@ -192,7 +192,7 @@ const ParentPortal = () => {
     return assignment.submissions?.find(sub => sub.student._id === selectedChild.user._id);
   };
 
-  if (!user || user.role !== 'parent') {
+  if (!user || user.role !== 'Parent') {
     return (
       <div className="text-center mt-10 p-8">
         <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md mx-auto">

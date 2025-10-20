@@ -49,7 +49,7 @@ const upload = multer({
 // GET /resources - Get all resources (admin only)
 router.get('/', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
+    if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -67,7 +67,7 @@ router.get('/', auth, async (req, res) => {
 // GET /resources/teacher - Get resources for current teacher
 router.get('/teacher', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'teacher') {
+    if (req.user.role !== 'Teacher') {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -84,7 +84,7 @@ router.get('/teacher', auth, async (req, res) => {
 // GET /resources/student/:classLevel/:subjectId - Get resources for student by class and subject
 router.get('/student/:classLevel/:subjectId', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'student') {
+    if (req.user.role !== 'Student') {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -108,7 +108,7 @@ router.get('/student/:classLevel/:subjectId', auth, async (req, res) => {
 // POST /resources - Create a new resource
 router.post('/', auth, upload.single('file'), async (req, res) => {
   try {
-    if (req.user.role !== 'teacher') {
+    if (req.user.role !== 'Teacher') {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -177,7 +177,7 @@ router.post('/', auth, upload.single('file'), async (req, res) => {
 // PUT /resources/:id - Update a resource
 router.put('/:id', auth, upload.single('file'), async (req, res) => {
   try {
-    if (req.user.role !== 'teacher') {
+    if (req.user.role !== 'Teacher') {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -230,7 +230,7 @@ router.put('/:id', auth, upload.single('file'), async (req, res) => {
 // DELETE /resources/:id - Delete a resource
 router.delete('/:id', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+    if (req.user.role !== 'Teacher' && req.user.role !== 'Admin' && req.user.role !== 'Super Admin') {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -239,7 +239,7 @@ router.delete('/:id', auth, async (req, res) => {
       return res.status(404).json({ error: 'Resource not found' });
     }
 
-    if (req.user.role === 'teacher' && resource.teacher.toString() !== req.user.id.toString()) {
+    if (req.user.role === 'Teacher' && resource.teacher.toString() !== req.user.id.toString()) {
       return res.status(403).json({ error: 'Not authorized to delete this resource' });
     }
 

@@ -5,8 +5,41 @@ import { AuthContext } from '../context/AuthContextValue';
 import Settings from './Settings';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Bar, Line, Pie } from 'react-chartjs-2';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  LineElement,
+  PointElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { ResponsiveBar } from '@nivo/bar';
+import { ResponsiveLine } from '@nivo/line';
+import { ResponsivePie } from '@nivo/pie';
+import Slider from 'react-slick';
+import { motion } from 'framer-motion';
+import 'slick-carousel/slick/slick.css';
+import 'slick-carousel/slick/slick-theme.css';
 
 gsap.registerPlugin(ScrollTrigger);
+
+// Register Chart.js components
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  LineElement,
+  PointElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend
+);
 
 import AttendanceManagement from './AttendanceManagement';
 const TeacherPortal = () => {
@@ -23,7 +56,7 @@ const TeacherPortal = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedDayRoutines, setSelectedDayRoutines] = useState([]);
   const [selectedHoliday, setSelectedHoliday] = useState(null);
-  const [selectedDayDate, setSelectedDayDate] = useState(null);
+  const [selectedDayDate, setSelectedDayDate] = useState(new Date());
   const [scheduleDate, setScheduleDate] = useState(new Date());
   const [scheduleRoutines, setScheduleRoutines] = useState([]);
   const [upcomingRoutines, setUpcomingRoutines] = useState([]);
@@ -33,6 +66,10 @@ const TeacherPortal = () => {
   const [questions, setQuestions] = useState([]);
   const [answerModal, setAnswerModal] = useState({ isOpen: false, question: null });
   const [answerForm, setAnswerForm] = useState('');
+
+  // Question filters
+  const [selectedClassFilter, setSelectedClassFilter] = useState('');
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('');
   const [resourceForm, setResourceForm] = useState({
     title: '',
     description: '',
@@ -59,6 +96,11 @@ const TeacherPortal = () => {
   });
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [showSubmissionsModal, setShowSubmissionsModal] = useState(false);
+
+  // Chart data states
+  const [assignmentChartData, setAssignmentChartData] = useState(null);
+  const [attendanceChartData, setAttendanceChartData] = useState(null);
+  const [studentPerformanceData, setStudentPerformanceData] = useState(null);
 
   const fetchAssignments = async () => {
     try {
@@ -108,6 +150,24 @@ const TeacherPortal = () => {
         }
         setScheduleDate(schedDate);
         setSelectedDate(schedDate); // Auto-select today's date for attendance
+        setSelectedDayDate(today); // Auto-select today's date for calendar
+
+        // Auto-fetch today's routines for immediate display
+        const todayStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+        try {
+          const response = await axios.get(
+            `http://localhost:5000/api/routines/by-teacher/${user._id || user.id}/date/${todayStr}`,
+            {
+              headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+              }
+            }
+          );
+          setSelectedDayRoutines(response.data);
+        } catch (error) {
+          console.error('Error fetching today\'s routines:', error);
+          setSelectedDayRoutines([]);
+        }
         const scheduleDateStr = schedDate.getFullYear() + '-' + String(schedDate.getMonth() + 1).padStart(2, '0') + '-' + String(schedDate.getDate()).padStart(2, '0');
 
         // Get tomorrow's date for upcoming routines
@@ -358,8 +418,50 @@ const TeacherPortal = () => {
     if (user && classes.length > 0) {
       fetchResources();
       fetchQuestions();
+      calculateChartData();
     }
-  }, [user, classes]);
+  }, [user, classes, assignments]);
+
+  // Calculate chart data
+  const calculateChartData = () => {
+    // Assignment status chart data
+    const assignmentStatusCounts = assignments.reduce((acc, assignment) => {
+      acc[assignment.status] = (acc[assignment.status] || 0) + 1;
+      return acc;
+    }, {});
+
+    setAssignmentChartData({
+      labels: Object.keys(assignmentStatusCounts),
+      datasets: [{
+        label: 'Assignments',
+        data: Object.values(assignmentStatusCounts),
+        backgroundColor: ['#3B82F6', '#10B981', '#F59E0B'],
+        borderColor: ['#2563EB', '#059669', '#D97706'],
+        borderWidth: 1,
+      }],
+    });
+
+    // Student performance data (mock data for now - would need actual grades)
+    const performanceData = [
+      { subject: 'Math', average: 85 },
+      { subject: 'English', average: 78 },
+      { subject: 'Science', average: 92 },
+      { subject: 'History', average: 88 },
+    ];
+
+    setStudentPerformanceData(performanceData);
+
+    // Attendance data (mock data - would need actual attendance records)
+    const attendanceData = [
+      { month: 'Jan', present: 95, absent: 5 },
+      { month: 'Feb', present: 92, absent: 8 },
+      { month: 'Mar', present: 98, absent: 2 },
+      { month: 'Apr', present: 96, absent: 4 },
+      { month: 'May', present: 94, absent: 6 },
+    ];
+
+    setAttendanceChartData(attendanceData);
+  };
 
   // Fetch questions for this teacher
   const fetchQuestions = async () => {
@@ -599,7 +701,7 @@ const TeacherPortal = () => {
   };
 
   // Access control
-  if (!user || user.role !== 'teacher') {
+  if (!user || user.role !== 'Teacher') {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <div className="text-center">
@@ -665,9 +767,219 @@ const TeacherPortal = () => {
        <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center teacher-card">
          <h3 className="text-xl font-heading font-semibold text-gray-800 mb-4">Total Students</h3>
          <p className="text-4xl font-heading font-bold text-purple-600">
-           {classes.reduce((sum, cls) => sum + (cls.students?.length || 0), 0)}
+           {classes.reduce((sum, cls) => {
+             // Only count students from classes where teacher has assignments
+             const hasTeacherAssignment = cls.teacherAssignments?.some(ta =>
+               String(ta.teacher._id) === String(user._id || user.id)
+             );
+             return hasTeacherAssignment ? sum + (cls.students?.length || 0) : sum;
+           }, 0)}
          </p>
        </div>
+     </div>
+
+     {/* Interactive Charts */}
+     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+       {/* Assignment Status Chart */}
+       <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+         <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Assignment Status Overview</h3>
+         {assignmentChartData ? (
+           <div className="h-96 w-full">
+             <Pie
+               data={assignmentChartData}
+               options={{
+                 responsive: true,
+                 maintainAspectRatio: false,
+                 plugins: {
+                   legend: {
+                     position: 'bottom',
+                   },
+                   tooltip: {
+                     callbacks: {
+                       label: function(context) {
+                         return `${context.label}: ${context.parsed} assignments`;
+                       }
+                     }
+                   }
+                 }
+               }}
+             />
+           </div>
+         ) : (
+           <div className="h-96 flex items-center justify-center">
+             <p className="text-gray-500">Loading chart data...</p>
+           </div>
+         )}
+       </div>
+
+       {/* Student Performance Chart */}
+       <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+         <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Average Performance by Subject</h3>
+         {studentPerformanceData ? (
+           <div className="h-96 w-full">
+             <ResponsiveBar
+               data={studentPerformanceData.map(item => ({
+                 subject: item.subject,
+                 average: item.average
+               }))}
+               keys={['average']}
+               indexBy="subject"
+               margin={{ top: 20, right: 80, bottom: 60, left: 60 }}
+               padding={0.3}
+               valueScale={{ type: 'linear', min: 0, max: 100 }}
+               indexScale={{ type: 'band', round: true }}
+               colors={{ scheme: 'paired' }}
+               borderColor={{
+                 from: 'color',
+                 modifiers: [['darker', 1.6]]
+               }}
+               axisTop={null}
+               axisRight={null}
+               axisBottom={{
+                 tickSize: 5,
+                 tickPadding: 5,
+                 tickRotation: 0,
+                 legend: 'Subject',
+                 legendPosition: 'middle',
+                 legendOffset: 40
+               }}
+               axisLeft={{
+                 tickSize: 5,
+                 tickPadding: 5,
+                 tickRotation: 0,
+                 legend: 'Average Score (%)',
+                 legendPosition: 'middle',
+                 legendOffset: -50
+               }}
+               labelSkipWidth={12}
+               labelSkipHeight={12}
+               labelTextColor={{
+                 from: 'color',
+                 modifiers: [['darker', 1.6]]
+               }}
+               animate={true}
+               motionConfig={{
+                 mass: 1,
+                 tension: 120,
+                 friction: 14,
+                 clamp: false,
+                 precision: 0.01,
+                 velocity: 0
+               }}
+             />
+           </div>
+         ) : (
+           <div className="h-96 flex items-center justify-center">
+             <p className="text-gray-500">Loading chart data...</p>
+           </div>
+         )}
+       </div>
+     </div>
+
+     {/* Attendance Trend Chart */}
+     <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+       <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Monthly Attendance Trends</h3>
+       {attendanceChartData ? (
+         <div className="h-96 w-full">
+           <ResponsiveLine
+             data={[
+               {
+                 id: 'Present',
+                 color: '#10B981',
+                 data: attendanceChartData.map(item => ({
+                   x: item.month,
+                   y: item.present
+                 }))
+               },
+               {
+                 id: 'Absent',
+                 color: '#EF4444',
+                 data: attendanceChartData.map(item => ({
+                   x: item.month,
+                   y: item.absent
+                 }))
+               }
+             ]}
+             margin={{ top: 20, right: 110, bottom: 60, left: 60 }}
+             xScale={{ type: 'point' }}
+             yScale={{
+               type: 'linear',
+               min: 0,
+               max: 100,
+               stacked: false,
+               reverse: false
+             }}
+             yFormat=" >-.2f"
+             axisTop={null}
+             axisRight={null}
+             axisBottom={{
+               orient: 'bottom',
+               tickSize: 5,
+               tickPadding: 5,
+               tickRotation: 0,
+               legend: 'Month',
+               legendOffset: 40,
+               legendPosition: 'middle'
+             }}
+             axisLeft={{
+               orient: 'left',
+               tickSize: 5,
+               tickPadding: 5,
+               tickRotation: 0,
+               legend: 'Percentage (%)',
+               legendOffset: -50,
+               legendPosition: 'middle'
+             }}
+             pointSize={8}
+             pointColor={{ theme: 'background' }}
+             pointBorderWidth={2}
+             pointBorderColor={{ from: 'serieColor' }}
+             pointLabelYOffset={-12}
+             useMesh={true}
+             enableGridX={true}
+             enableGridY={true}
+             legends={[
+               {
+                 anchor: 'bottom-right',
+                 direction: 'column',
+                 justify: false,
+                 translateX: 100,
+                 translateY: 0,
+                 itemsSpacing: 0,
+                 itemDirection: 'left-to-right',
+                 itemWidth: 80,
+                 itemHeight: 20,
+                 itemOpacity: 0.75,
+                 symbolSize: 12,
+                 symbolShape: 'circle',
+                 symbolBorderColor: 'rgba(0, 0, 0, .5)',
+                 effects: [
+                   {
+                     on: 'hover',
+                     style: {
+                       itemBackground: 'rgba(0, 0, 0, .03)',
+                       itemOpacity: 1
+                     }
+                   }
+                 ]
+               }
+             ]}
+             animate={true}
+             motionConfig={{
+               mass: 1,
+               tension: 120,
+               friction: 14,
+               clamp: false,
+               precision: 0.01,
+               velocity: 0
+             }}
+           />
+         </div>
+       ) : (
+         <div className="h-96 flex items-center justify-center">
+           <p className="text-gray-500">Loading chart data...</p>
+         </div>
+       )}
      </div>
 
      {/* Schedule */}
@@ -701,95 +1013,223 @@ const TeacherPortal = () => {
         )}
       </div>
 
-      {/* Recent Assignments */}
+      {/* Recent Assignments - Interactive Carousel */}
       <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
         <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Recent Assignments</h3>
         {assignments.length > 0 ? (
-          <div className="space-y-4">
-            {assignments.slice(0, 3).map(assignment => (
-              <div key={assignment._id} className="border-l-4 border-green-500 pl-6 bg-gradient-to-r from-green-50 to-transparent rounded-r-2xl p-4">
-                <h4 className="font-semibold text-gray-800">{assignment.title}</h4>
-                <p className="text-gray-600 text-sm mt-1">
-                  {assignment.description?.substring(0, 100)}...
-                </p>
-                <div className="flex items-center space-x-4 text-sm text-gray-500 mt-2">
-                  <span>Class: {assignment.class?.name || 'N/A'}</span>
-                  <span>Due: {new Date(assignment.dueDate).toLocaleDateString()}</span>
-                  <span className={`px-2 py-1 rounded text-xs ${
-                    assignment.status === 'published'
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-yellow-100 text-yellow-800'
-                  }`}>
-                    {assignment.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-gray-500">No assignments available</p>
-        )}
-      </div>
-
-      {/* Recent Notices */}
-      <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
-        <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Recent Notices</h3>
-        {notices.length > 0 ? (
-          <div className="space-y-4">
-            {notices.slice(0, 3).map(notice => (
-              <div key={notice._id} className="border-l-4 border-blue-500 pl-6 bg-gradient-to-r from-blue-50 to-transparent rounded-r-2xl p-4">
-                <h4 className="font-semibold text-gray-800 font-heading text-lg">{notice.title}</h4>
-                <p className="text-gray-600 text-sm mt-2 font-sans">
-                  {notice.content?.substring(0, 100)}...
-                </p>
-                <p className="text-xs text-gray-500 mt-3 font-sans">
-                  {new Date(notice.createdAt).toLocaleDateString()}
-                </p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-gray-500 font-sans">No notices available</p>
-        )}
-      </div>
-
-      {/* Upcoming Holidays */}
-      <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
-        <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Upcoming Holidays</h3>
-        {holidays.length > 0 ? (
-          <div className="space-y-4">
-            {holidays
-              .filter(holiday => new Date(holiday.startDate) >= new Date())
-              .slice(0, 3)
-              .map(holiday => (
-                <div key={holiday._id} className="border-l-4 border-green-500 pl-6 bg-gradient-to-r from-green-50 to-transparent rounded-r-2xl p-4">
-                  <h4 className="font-semibold text-gray-800 font-heading text-lg">{holiday.title}</h4>
-                  <p className="text-gray-600 text-sm mt-2 font-sans">
-                    {new Date(holiday.startDate).toLocaleDateString('en-US', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    })}
-                    {holiday.endDate && new Date(holiday.startDate).toDateString() !== new Date(holiday.endDate).toDateString() && (
-                      <> to {new Date(holiday.endDate).toLocaleDateString('en-US', {
-                        weekday: 'long',
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}</>
+          <div className="relative">
+            <Slider
+              dots={true}
+              infinite={assignments.length > 1}
+              speed={500}
+              slidesToShow={Math.min(assignments.length, 2)}
+              slidesToScroll={1}
+              autoplay={assignments.length > 1}
+              autoplaySpeed={4000}
+              pauseOnHover={true}
+              responsive={[
+                {
+                  breakpoint: 768,
+                  settings: {
+                    slidesToShow: 1,
+                    slidesToScroll: 1
+                  }
+                }
+              ]}
+              customPaging={() => (
+                <div className="w-2 h-2 bg-blue-300 rounded-full hover:bg-blue-500 transition-colors"></div>
+              )}
+            >
+              {assignments.slice(0, 6).map((assignment, index) => (
+                <motion.div
+                  key={assignment._id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  className="px-2"
+                >
+                  <div className="border-l-4 border-green-500 pl-6 bg-gradient-to-r from-green-50 to-transparent rounded-r-2xl p-4 hover:shadow-lg transition-shadow cursor-pointer">
+                    <h4 className="font-semibold text-gray-800 mb-2">{assignment.title}</h4>
+                    <p className="text-gray-600 text-sm mb-3 line-clamp-2">
+                      {assignment.description?.substring(0, 120)}...
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-4 text-sm text-gray-500">
+                        <span>Class: {assignment.class?.name || 'N/A'}</span>
+                        <span>Due: {new Date(assignment.dueDate).toLocaleDateString()}</span>
+                      </div>
+                      <span className={`px-2 py-1 rounded text-xs font-medium ${
+                        assignment.status === 'published'
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {assignment.status}
+                      </span>
+                    </div>
+                    {assignment.submissions && (
+                      <div className="mt-2 text-sm text-blue-600">
+                        {assignment.submissions.length} submission{assignment.submissions.length !== 1 ? 's' : ''}
+                      </div>
                     )}
-                  </p>
-                  {holiday.description && (
-                    <p className="text-gray-500 text-xs mt-2 font-sans">{holiday.description}</p>
-                  )}
-                </div>
+                  </div>
+                </motion.div>
               ))}
+            </Slider>
           </div>
         ) : (
-          <p className="text-gray-500 font-sans">No upcoming holidays</p>
+          <div className="text-center py-8">
+            <div className="text-4xl mb-4">📝</div>
+            <p className="text-gray-500">No assignments available</p>
+            <p className="text-gray-400 text-sm mt-1">Create your first assignment to get started</p>
+          </div>
         )}
       </div>
+
+     {/* Recent Notices - Interactive Cards */}
+     <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+       <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Recent Notices</h3>
+       {notices.length > 0 ? (
+         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+           {notices.slice(0, 6).map((notice, index) => (
+             <motion.div
+               key={notice._id}
+               initial={{ opacity: 0, scale: 0.9 }}
+               animate={{ opacity: 1, scale: 1 }}
+               transition={{
+                 delay: index * 0.1,
+                 type: "spring",
+                 stiffness: 100
+               }}
+               whileHover={{
+                 scale: 1.05,
+                 transition: { duration: 0.2 }
+               }}
+               className="border-l-4 border-blue-500 pl-4 bg-gradient-to-r from-blue-50 to-transparent rounded-r-2xl p-4 hover:shadow-lg transition-all cursor-pointer group"
+             >
+               <div className="flex items-start justify-between mb-2">
+                 <h4 className="font-semibold text-gray-800 font-heading text-base group-hover:text-blue-700 transition-colors line-clamp-1">
+                   {notice.title}
+                 </h4>
+                 <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">
+                   {new Date(notice.createdAt).toLocaleDateString()}
+                 </span>
+               </div>
+               <p className="text-gray-600 text-sm font-sans line-clamp-3 leading-relaxed">
+                 {notice.content?.substring(0, 120)}...
+               </p>
+               <div className="mt-3 flex items-center text-xs text-blue-600 font-medium">
+                 <span>📢</span>
+                 <span className="ml-1">School Notice</span>
+               </div>
+             </motion.div>
+           ))}
+         </div>
+       ) : (
+         <div className="text-center py-8">
+           <div className="text-4xl mb-4">📢</div>
+           <p className="text-gray-500 font-sans">No notices available</p>
+           <p className="text-gray-400 text-sm mt-1">New notices will appear here</p>
+         </div>
+       )}
+     </div>
+
+     {/* Upcoming Holidays - Interactive Timeline */}
+     <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+       <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Upcoming Holidays</h3>
+       {holidays.length > 0 ? (
+         <div className="relative">
+           {/* Timeline line */}
+           <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-green-300"></div>
+
+           <div className="space-y-6">
+             {holidays
+               .filter(holiday => new Date(holiday.startDate) >= new Date())
+               .slice(0, 5)
+               .map((holiday, index) => (
+                 <motion.div
+                   key={holiday._id}
+                   initial={{ opacity: 0, x: -20 }}
+                   animate={{ opacity: 1, x: 0 }}
+                   transition={{
+                     delay: index * 0.15,
+                     type: "spring",
+                     stiffness: 100
+                   }}
+                   className="relative flex items-start space-x-4"
+                 >
+                   {/* Timeline dot */}
+                   <div className="relative z-10 flex-shrink-0">
+                     <div className="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center shadow-lg">
+                       <span className="text-white text-lg">🏖️</span>
+                     </div>
+                   </div>
+
+                   {/* Holiday content */}
+                   <motion.div
+                     whileHover={{ scale: 1.02 }}
+                     className="flex-1 bg-gradient-to-r from-green-50 to-transparent rounded-2xl p-4 border border-green-200 hover:shadow-lg transition-all cursor-pointer"
+                   >
+                     <div className="flex items-start justify-between mb-2">
+                       <h4 className="font-semibold text-gray-800 font-heading text-lg">
+                         {holiday.title}
+                       </h4>
+                       <div className="text-right">
+                         <div className="text-sm font-medium text-green-700">
+                           {new Date(holiday.startDate).toLocaleDateString('en-US', {
+                             month: 'short',
+                             day: 'numeric'
+                           })}
+                         </div>
+                         <div className="text-xs text-gray-500">
+                           {new Date(holiday.startDate).toLocaleDateString('en-US', {
+                             weekday: 'short'
+                           })}
+                         </div>
+                       </div>
+                     </div>
+
+                     <p className="text-gray-600 text-sm font-sans mb-2">
+                       {new Date(holiday.startDate).toLocaleDateString('en-US', {
+                         weekday: 'long',
+                         year: 'numeric',
+                         month: 'long',
+                         day: 'numeric'
+                       })}
+                       {holiday.endDate && new Date(holiday.startDate).toDateString() !== new Date(holiday.endDate).toDateString() && (
+                         <span className="text-green-600 font-medium">
+                           {' '}to {new Date(holiday.endDate).toLocaleDateString('en-US', {
+                             weekday: 'long',
+                             year: 'numeric',
+                             month: 'long',
+                             day: 'numeric'
+                           })}
+                         </span>
+                       )}
+                     </p>
+
+                     {holiday.description && (
+                       <p className="text-gray-500 text-xs font-sans bg-green-100 px-3 py-1 rounded-full inline-block">
+                         {holiday.description}
+                       </p>
+                     )}
+
+                     {/* Days until holiday */}
+                     <div className="mt-2 text-xs text-green-600 font-medium">
+                       {Math.ceil((new Date(holiday.startDate) - new Date()) / (1000 * 60 * 60 * 24))} days away
+                     </div>
+                   </motion.div>
+                 </motion.div>
+               ))}
+           </div>
+         </div>
+       ) : (
+         <div className="text-center py-8">
+           <div className="text-4xl mb-4">🏖️</div>
+           <p className="text-gray-500 font-sans">No upcoming holidays</p>
+           <p className="text-gray-400 text-sm mt-1">Holiday schedule will appear here</p>
+         </div>
+       )}
+     </div>
 
       
     </div>
@@ -860,6 +1300,155 @@ const TeacherPortal = () => {
     );
   };
   
+  // Questions Section Component
+  const QuestionsSection = ({
+    questions,
+    selectedClassFilter,
+    selectedSubjectFilter,
+    setSelectedClassFilter,
+    setSelectedSubjectFilter,
+    setAnswerModal,
+    setAnswerForm
+  }) => {
+    // Get unique classes and subjects for filters
+    const uniqueClasses = [...new Set(questions.map(q => q.class?.level))].filter(Boolean);
+    const uniqueSubjects = [...new Set(questions.map(q => q.subject?.name))].filter(Boolean);
+
+    // Filter questions based on selected filters
+    const filteredQuestions = questions.filter(question => {
+      const classMatch = !selectedClassFilter || question.class?.level === selectedClassFilter;
+      const subjectMatch = !selectedSubjectFilter || question.subject?.name === selectedSubjectFilter;
+      return classMatch && subjectMatch;
+    });
+
+    return (
+      <div className="space-y-8">
+        <div className="flex justify-between items-center">
+          <h2 className="text-3xl font-heading font-bold text-gray-800">Student Questions</h2>
+          <div className="flex space-x-4">
+            <button
+              onClick={() => {
+                setSelectedClassFilter('');
+                setSelectedSubjectFilter('');
+              }}
+              className="bg-gray-600 text-white px-4 py-2 rounded-2xl hover:bg-gray-700 transition-colors font-sans"
+            >
+              Clear Filters
+            </button>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
+          <h3 className="text-lg font-heading font-semibold text-gray-800 mb-4">Filter Questions</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Class</label>
+              <select
+                value={selectedClassFilter}
+                onChange={(e) => setSelectedClassFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">All Classes</option>
+                {uniqueClasses.map(classLevel => (
+                  <option key={classLevel} value={classLevel}>
+                    Class {classLevel}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Subject</label>
+              <select
+                value={selectedSubjectFilter}
+                onChange={(e) => setSelectedSubjectFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">All Subjects</option>
+                {uniqueSubjects.map(subjectName => (
+                  <option key={subjectName} value={subjectName}>
+                    {subjectName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {(selectedClassFilter || selectedSubjectFilter) && (
+            <div className="mt-4 text-sm text-gray-600">
+              Showing {filteredQuestions.length} of {questions.length} questions
+              {selectedClassFilter && ` in Class ${selectedClassFilter}`}
+              {selectedSubjectFilter && ` for ${selectedSubjectFilter}`}
+            </div>
+          )}
+        </div>
+
+        {filteredQuestions.length === 0 ? (
+          <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-dashed border-gray-300 teacher-card">
+            <div className="text-5xl mb-4">❓</div>
+            <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">
+              {questions.length === 0 ? 'No Questions Yet' : 'No Questions Match Filters'}
+            </h3>
+            <p className="text-gray-500 text-sm max-w-xs mx-auto font-sans">
+              {questions.length === 0
+                ? 'Students haven\'t asked any questions yet.'
+                : 'Try adjusting your filters to see more questions.'
+              }
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {filteredQuestions.map(question => (
+              <div key={question._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="flex-1">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <h3 className="text-lg font-semibold">{question.subject?.name}</h3>
+                      <span className={`px-2 py-1 text-xs rounded ${
+                        question.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'
+                      }`}>
+                        {question.status === 'pending' ? 'Pending Answer' : 'Answered'}
+                      </span>
+                      <span className="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">
+                        Class {question.class?.level}
+                      </span>
+                    </div>
+                    <p className="text-gray-700 mb-3">{question.question}</p>
+                    <p className="text-sm text-gray-500">
+                      Asked by {question.student?.name} • {new Date(question.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  {question.status === 'pending' && (
+                    <button
+                      onClick={() => {
+                        setAnswerModal({ isOpen: true, question });
+                        setAnswerForm('');
+                      }}
+                      className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition duration-200"
+                    >
+                      Answer
+                    </button>
+                  )}
+                </div>
+
+                {question.status === 'answered' && (
+                  <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <span className="font-semibold text-green-800">Your Answer:</span>
+                      <span className="text-sm text-green-600">
+                        {new Date(question.answeredAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-green-700">{question.answer}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   // Grade Submission Form Component
   const GradeSubmissionForm = ({ onGrade }) => {
     const [grade, setGrade] = useState('');
@@ -1636,68 +2225,224 @@ const TeacherPortal = () => {
             <AttendanceManagement />
           </div>
         );
-      case 'questions':
+      case 'analytics':
         return (
           <div className="space-y-8">
-            <h2 className="text-3xl font-heading font-bold text-gray-800">Student Questions</h2>
-
-            {questions.length === 0 ? (
-              <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-dashed border-gray-300 teacher-card">
-                <div className="text-5xl mb-4">❓</div>
-                <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">No Questions Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto font-sans">
-                  Students haven't asked any questions yet.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {questions.map(question => (
-                  <div key={question._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/20 teacher-card">
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="flex-1">
-                        <div className="flex items-center space-x-2 mb-2">
-                          <h3 className="text-lg font-semibold">{question.subject?.name}</h3>
-                          <span className={`px-2 py-1 text-xs rounded ${
-                            question.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'
-                          }`}>
-                            {question.status === 'pending' ? 'Pending Answer' : 'Answered'}
-                          </span>
-                        </div>
-                        <p className="text-gray-700 mb-3">{question.question}</p>
-                        <p className="text-sm text-gray-500">
-                          Asked by {question.student?.name} • {new Date(question.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      {question.status === 'pending' && (
-                        <button
-                          onClick={() => {
-                            setAnswerModal({ isOpen: true, question });
-                            setAnswerForm('');
-                          }}
-                          className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition duration-200"
-                        >
-                          Answer
-                        </button>
-                      )}
-                    </div>
-
-                    {question.status === 'answered' && (
-                      <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
-                        <div className="flex items-center space-x-2 mb-2">
-                          <span className="font-semibold text-green-800">Your Answer:</span>
-                          <span className="text-sm text-green-600">
-                            {new Date(question.answeredAt).toLocaleDateString()}
-                          </span>
-                        </div>
-                        <p className="text-green-700">{question.answer}</p>
-                      </div>
-                    )}
+            <h2 className="text-3xl font-heading font-bold text-gray-800">Analytics Dashboard</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Assignment Status Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Assignment Status Overview</h3>
+                {assignmentChartData ? (
+                  <div className="h-80">
+                    <Pie
+                      data={assignmentChartData}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                          legend: {
+                            position: 'bottom',
+                          },
+                          tooltip: {
+                            callbacks: {
+                              label: function(context) {
+                                return `${context.label}: ${context.parsed} assignments`;
+                              }
+                            }
+                          }
+                        }
+                      }}
+                    />
                   </div>
-                ))}
+                ) : (
+                  <div className="h-80 flex items-center justify-center">
+                    <p className="text-gray-500">Loading chart data...</p>
+                  </div>
+                )}
               </div>
-            )}
+
+              {/* Student Performance Chart */}
+              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Average Performance by Subject</h3>
+                {studentPerformanceData ? (
+                  <div className="h-96">
+                    <ResponsiveBar
+                      data={studentPerformanceData.map(item => ({
+                        subject: item.subject,
+                        average: item.average
+                      }))}
+                      keys={['average']}
+                      indexBy="subject"
+                      margin={{ top: 20, right: 80, bottom: 60, left: 60 }}
+                      padding={0.3}
+                      valueScale={{ type: 'linear', min: 0, max: 100 }}
+                      indexScale={{ type: 'band', round: true }}
+                      colors={{ scheme: 'paired' }}
+                      borderColor={{
+                        from: 'color',
+                        modifiers: [['darker', 1.6]]
+                      }}
+                      axisTop={null}
+                      axisRight={null}
+                      axisBottom={{
+                        tickSize: 5,
+                        tickPadding: 5,
+                        tickRotation: 0,
+                        legend: 'Subject',
+                        legendPosition: 'middle',
+                        legendOffset: 40
+                      }}
+                      axisLeft={{
+                        tickSize: 5,
+                        tickPadding: 5,
+                        tickRotation: 0,
+                        legend: 'Average Score (%)',
+                        legendPosition: 'middle',
+                        legendOffset: -50
+                      }}
+                      labelSkipWidth={12}
+                      labelSkipHeight={12}
+                      labelTextColor={{
+                        from: 'color',
+                        modifiers: [['darker', 1.6]]
+                      }}
+                      animate={true}
+                      motionConfig={{
+                        mass: 1,
+                        tension: 120,
+                        friction: 14,
+                        clamp: false,
+                        precision: 0.01,
+                        velocity: 0
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="h-96 flex items-center justify-center">
+                    <p className="text-gray-500">Loading chart data...</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Attendance Trend Chart */}
+            <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 teacher-card">
+              <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6">Monthly Attendance Trends</h3>
+              {attendanceChartData ? (
+                <div className="h-96">
+                  <ResponsiveLine
+                    data={[
+                      {
+                        id: 'Present',
+                        color: '#10B981',
+                        data: attendanceChartData.map(item => ({
+                          x: item.month,
+                          y: item.present
+                        }))
+                      },
+                      {
+                        id: 'Absent',
+                        color: '#EF4444',
+                        data: attendanceChartData.map(item => ({
+                          x: item.month,
+                          y: item.absent
+                        }))
+                      }
+                    ]}
+                    margin={{ top: 20, right: 110, bottom: 60, left: 60 }}
+                    xScale={{ type: 'point' }}
+                    yScale={{
+                      type: 'linear',
+                      min: 0,
+                      max: 100,
+                      stacked: false,
+                      reverse: false
+                    }}
+                    yFormat=" >-.2f"
+                    axisTop={null}
+                    axisRight={null}
+                    axisBottom={{
+                      orient: 'bottom',
+                      tickSize: 5,
+                      tickPadding: 5,
+                      tickRotation: 0,
+                      legend: 'Month',
+                      legendOffset: 40,
+                      legendPosition: 'middle'
+                    }}
+                    axisLeft={{
+                      orient: 'left',
+                      tickSize: 5,
+                      tickPadding: 5,
+                      tickRotation: 0,
+                      legend: 'Percentage (%)',
+                      legendOffset: -50,
+                      legendPosition: 'middle'
+                    }}
+                    pointSize={8}
+                    pointColor={{ theme: 'background' }}
+                    pointBorderWidth={2}
+                    pointBorderColor={{ from: 'serieColor' }}
+                    pointLabelYOffset={-12}
+                    useMesh={true}
+                    enableGridX={true}
+                    enableGridY={true}
+                    legends={[
+                      {
+                        anchor: 'bottom-right',
+                        direction: 'column',
+                        justify: false,
+                        translateX: 100,
+                        translateY: 0,
+                        itemsSpacing: 0,
+                        itemDirection: 'left-to-right',
+                        itemWidth: 80,
+                        itemHeight: 20,
+                        itemOpacity: 0.75,
+                        symbolSize: 12,
+                        symbolShape: 'circle',
+                        symbolBorderColor: 'rgba(0, 0, 0, .5)',
+                        effects: [
+                          {
+                            on: 'hover',
+                            style: {
+                              itemBackground: 'rgba(0, 0, 0, .03)',
+                              itemOpacity: 1
+                            }
+                          }
+                        ]
+                      }
+                    ]}
+                    animate={true}
+                    motionConfig={{
+                      mass: 1,
+                      tension: 120,
+                      friction: 14,
+                      clamp: false,
+                      precision: 0.01,
+                      velocity: 0
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="h-96 flex items-center justify-center">
+                  <p className="text-gray-500">Loading chart data...</p>
+                </div>
+              )}
+            </div>
           </div>
         );
+      case 'questions':
+        return <QuestionsSection
+          questions={questions}
+          selectedClassFilter={selectedClassFilter}
+          selectedSubjectFilter={selectedSubjectFilter}
+          setSelectedClassFilter={setSelectedClassFilter}
+          setSelectedSubjectFilter={setSelectedSubjectFilter}
+          setAnswerModal={setAnswerModal}
+          setAnswerForm={setAnswerForm}
+        />;
       case 'settings':
         return <Settings />;
       default:
@@ -1749,16 +2494,6 @@ const TeacherPortal = () => {
               📚 Class Section
             </button>
             <button
-               onClick={() => setActiveSection('attendance')}
-               className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                 activeSection === 'attendance'
-                   ? 'bg-blue-100 text-blue-700 shadow-lg'
-                   : 'hover:bg-gray-100 hover:shadow-md'
-               }`}
-             >
-               📊 Attendance
-             </button>
-            <button
               onClick={() => setActiveSection('assignments')}
               className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
                 activeSection === 'assignments'
@@ -1776,7 +2511,17 @@ const TeacherPortal = () => {
                   : 'hover:bg-gray-100 hover:shadow-md'
               }`}
             >
-              📊 Attendance
+              📅 Schedule
+            </button>
+            <button
+              onClick={() => setActiveSection('analytics')}
+              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
+                activeSection === 'analytics'
+                  ? 'bg-blue-100 text-blue-700 shadow-lg'
+                  : 'hover:bg-gray-100 hover:shadow-md'
+              }`}
+            >
+              📊 Analytics
             </button>
             <button
               onClick={() => setActiveSection('resources')}

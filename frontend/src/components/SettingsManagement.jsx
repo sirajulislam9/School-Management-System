@@ -54,8 +54,29 @@ const SettingsManagement = () => {
     lateFeePercentage: 5
   });
 
+  // Role management states
+  const [roles, setRoles] = useState([]);
+  const [admins, setAdmins] = useState([]);
+  const [showCreateRoleModal, setShowCreateRoleModal] = useState(false);
+  const [showCreateAdminModal, setShowCreateAdminModal] = useState(false);
+  const [roleForm, setRoleForm] = useState({
+    name: '',
+    description: '',
+    permissions: []
+  });
+  const [adminForm, setAdminForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: '',
+    phone: '',
+    address: ''
+  });
+  const [permissions, setPermissions] = useState([]);
+
   useEffect(() => {
     fetchSettings();
+    fetchRolesAndAdmins();
   }, []);
 
   const fetchSettings = async () => {
@@ -177,6 +198,76 @@ const SettingsManagement = () => {
     saveSettings('fees', feeSettings);
   };
 
+  const fetchRolesAndAdmins = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const [rolesRes, adminsRes, permissionsRes] = await Promise.all([
+        axios.get('http://localhost:5000/api/roles', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        axios.get('http://localhost:5000/api/users/admins', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        axios.get('http://localhost:5000/api/permissions', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+      ]);
+
+      setRoles(rolesRes.data);
+      setAdmins(adminsRes.data);
+      setPermissions(permissionsRes.data);
+    } catch (error) {
+      console.error('Error fetching roles and admins:', error);
+    }
+  };
+
+  const handleCreateRole = async (e) => {
+    e.preventDefault();
+    try {
+      const token = localStorage.getItem('token');
+      await axios.post('http://localhost:5000/api/roles', roleForm, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      setShowCreateRoleModal(false);
+      setRoleForm({ name: '', description: '', permissions: [] });
+      fetchRolesAndAdmins();
+      setMessage('Role created successfully!');
+      setTimeout(() => setMessage(''), 3000);
+    } catch (error) {
+      console.error('Error creating role:', error);
+      setMessage('Failed to create role');
+    }
+  };
+
+  const handleCreateAdmin = async (e) => {
+    e.preventDefault();
+    try {
+      const token = localStorage.getItem('token');
+      await axios.post('http://localhost:5000/api/users/admins', adminForm, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      setShowCreateAdminModal(false);
+      setAdminForm({ name: '', email: '', password: '', role: '', phone: '', address: '' });
+      fetchRolesAndAdmins();
+      setMessage('Admin created successfully!');
+      setTimeout(() => setMessage(''), 3000);
+    } catch (error) {
+      console.error('Error creating admin:', error);
+      setMessage('Failed to create admin');
+    }
+  };
+
+  const togglePermission = (permissionId) => {
+    setRoleForm(prev => ({
+      ...prev,
+      permissions: prev.permissions.includes(permissionId)
+        ? prev.permissions.filter(id => id !== permissionId)
+        : [...prev.permissions, permissionId]
+    }));
+  };
+
   const addGradeScale = () => {
     setGradingSystem(prev => ({
       ...prev,
@@ -207,7 +298,8 @@ const SettingsManagement = () => {
     { id: 'currency', label: 'Currency', icon: '💰' },
     { id: 'timezone', label: 'Timezone', icon: '🌍' },
     { id: 'system', label: 'System', icon: '⚙️' },
-    { id: 'fees', label: 'Fees', icon: '💵' }
+    { id: 'fees', label: 'Fees', icon: '💵' },
+    { id: 'roles', label: 'Role Management', icon: '👥' }
   ];
 
   if (loading) {
@@ -756,6 +848,235 @@ const SettingsManagement = () => {
               </button>
             </div>
           </form>
+        )}
+
+        {activeTab === 'roles' && (
+          <div className="p-6">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-semibold">Role Management</h3>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => setShowCreateRoleModal(true)}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  + Create Role
+                </button>
+                <button
+                  onClick={() => setShowCreateAdminModal(true)}
+                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                >
+                  + Create Admin
+                </button>
+              </div>
+            </div>
+
+            {/* Roles List */}
+            <div className="mb-8">
+              <h4 className="text-lg font-medium mb-4">Existing Roles</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {roles.map(role => (
+                  <div key={role._id} className="bg-white border border-gray-200 rounded-lg p-4">
+                    <h5 className="font-semibold text-gray-800">{role.name}</h5>
+                    <p className="text-sm text-gray-600 mt-1">{role.description}</p>
+                    <div className="mt-2">
+                      <span className="text-xs text-gray-500">Hierarchy: {role.hierarchy}</span>
+                    </div>
+                    <div className="mt-2">
+                      <span className="text-xs text-gray-500">Permissions: {role.permissions?.length || 0}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Admins List */}
+            <div>
+              <h4 className="text-lg font-medium mb-4">Existing Admins</h4>
+              <div className="overflow-x-auto">
+                <table className="min-w-full bg-white border border-gray-200">
+                  <thead>
+                    <tr className="bg-gray-50">
+                      <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Name</th>
+                      <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Email</th>
+                      <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Role</th>
+                      <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {admins.map(admin => (
+                      <tr key={admin._id} className="border-t border-gray-200">
+                        <td className="px-4 py-2 text-sm">{admin.name}</td>
+                        <td className="px-4 py-2 text-sm">{admin.email}</td>
+                        <td className="px-4 py-2 text-sm">{admin.role?.name || 'N/A'}</td>
+                        <td className="px-4 py-2 text-sm">
+                          <span className="px-2 py-1 text-xs rounded bg-green-100 text-green-800">Active</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Create Role Modal */}
+        {showCreateRoleModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white p-6 rounded-lg max-w-md w-full mx-4">
+              <h3 className="text-lg font-semibold mb-4">Create New Role</h3>
+              <form onSubmit={handleCreateRole} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Role Name *</label>
+                  <input
+                    type="text"
+                    value={roleForm.name}
+                    onChange={(e) => setRoleForm({...roleForm, name: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <textarea
+                    value={roleForm.description}
+                    onChange={(e) => setRoleForm({...roleForm, description: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    rows={3}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Permissions</label>
+                  <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-md p-2">
+                    {permissions.map(permission => (
+                      <div key={permission._id} className="flex items-center mb-2">
+                        <input
+                          type="checkbox"
+                          id={`perm-${permission._id}`}
+                          checked={roleForm.permissions.includes(permission._id)}
+                          onChange={() => togglePermission(permission._id)}
+                          className="mr-2"
+                        />
+                        <label htmlFor={`perm-${permission._id}`} className="text-sm">
+                          {permission.name} ({permission.resource} - {permission.action})
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex justify-end space-x-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCreateRoleModal(false);
+                      setRoleForm({ name: '', description: '', permissions: [] });
+                    }}
+                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    Create Role
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Create Admin Modal */}
+        {showCreateAdminModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white p-6 rounded-lg max-w-md w-full mx-4">
+              <h3 className="text-lg font-semibold mb-4">Create New Admin</h3>
+              <form onSubmit={handleCreateAdmin} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
+                  <input
+                    type="text"
+                    value={adminForm.name}
+                    onChange={(e) => setAdminForm({...adminForm, name: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                  <input
+                    type="email"
+                    value={adminForm.email}
+                    onChange={(e) => setAdminForm({...adminForm, email: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
+                  <input
+                    type="password"
+                    value={adminForm.password}
+                    onChange={(e) => setAdminForm({...adminForm, password: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                    minLength={6}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
+                  <select
+                    value={adminForm.role}
+                    onChange={(e) => setAdminForm({...adminForm, role: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    <option value="">Select Role</option>
+                    {roles.map(role => (
+                      <option key={role._id} value={role._id}>{role.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                  <input
+                    type="tel"
+                    value={adminForm.phone}
+                    onChange={(e) => setAdminForm({...adminForm, phone: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                  <textarea
+                    value={adminForm.address}
+                    onChange={(e) => setAdminForm({...adminForm, address: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    rows={3}
+                  />
+                </div>
+                <div className="flex justify-end space-x-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCreateAdminModal(false);
+                      setAdminForm({ name: '', email: '', password: '', role: '', phone: '', address: '' });
+                    }}
+                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                  >
+                    Create Admin
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         )}
       </div>
     </div>

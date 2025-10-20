@@ -1016,7 +1016,7 @@ const AdminPortal = () => {
     );
   }
 
-  if (!user || (user.role !== 'admin' && user.role !== 'Super Admin')) {
+  if (!user || (user.role !== 'Admin' && user.role !== 'Super Admin')) {
     return (
       <div className="text-center mt-10 p-8">
         <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md mx-auto">

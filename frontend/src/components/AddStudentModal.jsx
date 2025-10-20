@@ -23,10 +23,23 @@ const AddStudentModal = ({ isOpen, onClose, onStudentAdded }) => {
   const [generatedId, setGeneratedId] = useState('');
   const [subjects, setSubjects] = useState([]);
 
-  // Map class levels from student format to subject format
+  // Map class levels from student format to subject format (consistent with AddClassModal)
   const mapClassLevel = (classLevel) => {
     console.log('DEBUG: mapClassLevel called with:', classLevel);
-    const mapping = {
+    // Use the same class levels as defined in AddClassModal.jsx
+    const classLevels = [
+      'Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6',
+      'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'
+    ];
+
+    // If the classLevel is already in the correct format, return it
+    if (classLevels.includes(classLevel)) {
+      console.log('DEBUG: mapClassLevel result (already correct):', classLevel);
+      return classLevel;
+    }
+
+    // Handle lowercase format (from form)
+    const lowerMapping = {
       'reception': 'Reception',
       'year1': 'Year 1',
       'year2': 'Year 2',
@@ -42,7 +55,8 @@ const AddStudentModal = ({ isOpen, onClose, onStudentAdded }) => {
       'year12': 'Year 12',
       'year13': 'Year 13'
     };
-    const result = mapping[classLevel] || classLevel;
+
+    const result = lowerMapping[classLevel] || classLevel;
     console.log('DEBUG: mapClassLevel result:', result);
     return result;
   };

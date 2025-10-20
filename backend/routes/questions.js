@@ -70,24 +70,26 @@ router.get('/', auth, async (req, res) => {
       questions = await Question.find({ teacher: req.user.id })
         .populate('student', 'name')
         .populate('subject', 'name')
-        .populate({
-          path: 'student',
-          populate: {
-            path: 'user',
-            model: 'User',
-            select: 'class'
-          }
-        })
+        .populate('teacher', 'name')
         .sort({ createdAt: -1 });
 
-      // Add class information to each question from student's user record
-      questions = questions.map(question => {
+      // Add class information to each question by finding the Student record
+      questions = await Promise.all(questions.map(async (question) => {
         const questionObj = question.toObject();
-        if (question.student && question.student.user && question.student.user.class) {
-          questionObj.class = { level: question.student.user.class };
+        try {
+          const Student = require('../models/Student');
+          const studentRecord = await Student.findOne({ user: question.student._id });
+          if (studentRecord) {
+            questionObj.class = { level: studentRecord.class };
+          } else {
+            questionObj.class = { level: 'Unknown' };
+          }
+        } catch (error) {
+          console.error('Error fetching student class:', error);
+          questionObj.class = { level: 'Unknown' };
         }
         return questionObj;
-      });
+      }));
     } else {
       return res.status(403).json({ error: 'Not authorized' });
     }

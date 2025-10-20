@@ -25,7 +25,7 @@ const isExcludedDay = async (date) => {
 
 // Mark attendance - Teachers only
 router.post('/mark', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') {
+  if (req.user.role !== 'Teacher') {
     return res.status(403).json({ error: 'Only teachers can mark attendance' });
   }
 
@@ -60,7 +60,7 @@ router.post('/mark', auth, async (req, res) => {
 
 // Update attendance - Teachers only (within 24 hours)
 router.put('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') {
+  if (req.user.role !== 'Teacher') {
     return res.status(403).json({ error: 'Only teachers can update attendance' });
   }
 
@@ -254,7 +254,7 @@ router.post('/generate-reports', auth, async (req, res) => {
 
 // Get attendance for teacher's classes - Teachers only
 router.get('/teacher/classes', auth, async (req, res) => {
-  if (req.user.role !== 'teacher') {
+  if (req.user.role !== 'Teacher') {
     return res.status(403).json({ error: 'Only teachers can access this' });
   }
 
@@ -287,7 +287,7 @@ router.get('/teacher/classes', auth, async (req, res) => {
 
 // Export attendance reports as CSV - Admin and Teachers
 router.get('/export/csv', auth, async (req, res) => {
-  if (!['admin', 'teacher'].includes(req.user.role)) {
+  if (!['admin', 'Teacher'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Access denied' });
   }
 
@@ -304,7 +304,7 @@ router.get('/export/csv', auth, async (req, res) => {
     if (subjectId) query.subject = subjectId;
 
     // If teacher, limit to their subjects
-    if (req.user.role === 'teacher') {
+    if (req.user.role === 'Teacher') {
       const Teacher = require('../models/Teacher');
       const teacher = await Teacher.findOne({ user: req.user.id }).populate('classes');
       if (teacher) {
@@ -334,7 +334,7 @@ router.get('/export/csv', auth, async (req, res) => {
 
 // Export attendance reports as PDF - Admin and Teachers
 router.get('/export/pdf', auth, async (req, res) => {
-  if (!['admin', 'teacher'].includes(req.user.role)) {
+  if (!['admin', 'Teacher'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Access denied' });
   }
 
@@ -351,7 +351,7 @@ router.get('/export/pdf', auth, async (req, res) => {
     if (subjectId) query.subject = subjectId;
 
     // If teacher, limit to their subjects
-    if (req.user.role === 'teacher') {
+    if (req.user.role === 'Teacher') {
       const Teacher = require('../models/Teacher');
       const teacher = await Teacher.findOne({ user: req.user.id }).populate('classes');
       if (teacher) {

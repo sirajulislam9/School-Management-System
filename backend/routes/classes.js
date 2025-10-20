@@ -23,7 +23,7 @@ router.get('/', auth, async (req, res) => {
             { 'teacherAssignments.teacher': req.user.id }
           ]
         })
-        .populate('students', 'name')
+        .populate('students', 'name rollNumber')
         .populate('subjects', 'name type papers')
         .populate('teachers', 'name')
         .populate('teacherAssignments.teacher', 'name')
@@ -222,6 +222,33 @@ router.get('/admin', auth, requireRole('admin', 'super admin'), async (req, res)
   } catch (err) {
     console.error('Error fetching all classes for admin:', err);
     res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET individual class by ID
+router.get('/:id', auth, async (req, res) => {
+  try {
+    const cls = await Class.findById(req.params.id)
+      .populate('students', 'name rollNumber')
+      .populate('subjects', 'name type papers')
+      .populate('teachers', 'name')
+      .populate('teacherAssignments.teacher', 'name')
+      .populate('teacherAssignments.subject', 'name');
+
+    if (!cls) {
+      return res.status(404).json({ error: 'Class not found' });
+    }
+
+    // Check authorization: admin can view any class, teacher can only view their own
+    if (req.user.role === 'Teacher' &&
+        !cls.teachers.some(t => t._id.toString() === req.user.id) &&
+        !cls.teacherAssignments.some(ta => ta.teacher._id.toString() === req.user.id)) {
+      return res.status(403).json({ error: 'Not authorized to view this class' });
+    }
+
+    res.json(cls);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

@@ -1679,7 +1679,7 @@ const StudentPortal = () => {
             <img
               src="/src/assets/school-logo.png"
               alt="School Logo"
-              className="max-h-8 mr-4"
+              className="max-h-16 mr-4"
             />
           </div>
           <div className="text-right">

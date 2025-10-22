@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { motion } from 'framer-motion';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const SettingsManagement = () => {
   const [activeTab, setActiveTab] = useState('school-info');
@@ -77,6 +82,41 @@ const SettingsManagement = () => {
   useEffect(() => {
     fetchSettings();
     fetchRolesAndAdmins();
+
+    // GSAP animations
+    gsap.fromTo('.settings-card',
+      {
+        opacity: 0,
+        y: 30,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'back.out(1.7)',
+        delay: 0.2
+      }
+    );
+
+    gsap.fromTo('.settings-tab',
+      {
+        opacity: 0,
+        x: -20,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        x: 0,
+        scale: 1,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'back.out(1.7)',
+        delay: 0.5
+      }
+    );
   }, []);
 
   const fetchSettings = async () => {
@@ -311,45 +351,107 @@ const SettingsManagement = () => {
   }
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-3xl font-bold text-gray-800">System Settings</h2>
-        {message && (
-          <div className={`px-4 py-2 rounded-md ${
-            message.includes('successfully') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-          }`}>
-            {message}
-          </div>
-        )}
+    <motion.div
+      className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6 }}
+    >
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-purple-400/20 to-pink-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-blue-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-purple-400/10 rounded-full blur-3xl"></div>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="mb-6">
-        <div className="border-b border-gray-200">
-          <nav className="-mb-px flex space-x-8">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === tab.id
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+      <div className="flex-1 relative z-10 p-4 lg:p-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex justify-between items-center mb-8">
+            <motion.h2
+              className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 }}
+            >
+              ⚙️ System Settings
+            </motion.h2>
+            {message && (
+              <motion.div
+                className={`px-6 py-3 rounded-2xl shadow-lg backdrop-blur-xl border border-white/20 ${
+                  message.includes('successfully')
+                    ? 'bg-green-500/10 text-green-700 border-green-200/50'
+                    : 'bg-red-500/10 text-red-700 border-red-200/50'
                 }`}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.3 }}
               >
-                <span className="mr-2">{tab.icon}</span>
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </div>
+                {message}
+              </motion.div>
+            )}
+          </div>
 
-      {/* Tab Content */}
-      <div className="bg-white rounded-lg shadow">
-        {activeTab === 'school-info' && (
-          <form onSubmit={handleSchoolInfoSubmit} className="p-6">
-            <h3 className="text-xl font-semibold mb-4">School Information</h3>
+          {/* Tab Navigation */}
+          <motion.div
+            className="mb-8"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+          >
+            <div className="bg-white/90 backdrop-blur-xl rounded-3xl shadow-xl border border-white/20 p-2">
+              <nav className="flex space-x-2">
+                {tabs.map((tab, index) => (
+                  <motion.button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`settings-tab flex-1 py-4 px-6 rounded-2xl font-medium text-sm transition-all duration-300 transform ${
+                      activeTab === tab.id
+                        ? 'bg-gradient-to-r from-purple-500 to-indigo-500 text-white shadow-lg scale-105'
+                        : 'text-gray-600 hover:text-gray-800 hover:bg-white/50 hover:shadow-md'
+                    }`}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.1, duration: 0.3 }}
+                    whileHover={{ scale: activeTab === tab.id ? 1.05 : 1.02 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <div className="flex items-center justify-center space-x-2">
+                      <span className={`text-lg transition-transform duration-300 ${
+                        activeTab === tab.id ? 'scale-110' : ''
+                      }`}>
+                        {tab.icon}
+                      </span>
+                      <span>{tab.label}</span>
+                    </div>
+                  </motion.button>
+                ))}
+              </nav>
+            </div>
+          </motion.div>
+
+          {/* Tab Content */}
+          <motion.div
+            className="settings-card bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6 }}
+          >
+            {activeTab === 'school-info' && (
+              <motion.form
+                onSubmit={handleSchoolInfoSubmit}
+                className="p-8"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.7 }}
+              >
+                <motion.h3
+                  className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-6"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.8 }}
+                >
+                  🏫 School Information
+                </motion.h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -415,21 +517,36 @@ const SettingsManagement = () => {
               </div>
             </div>
 
-            <div className="flex justify-end mt-6">
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save School Information'}
-              </button>
-            </div>
-          </form>
-        )}
+                <div className="flex justify-end mt-8">
+                  <motion.button
+                    type="submit"
+                    disabled={saving}
+                    className="px-8 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    {saving ? '💾 Saving...' : '💾 Save School Information'}
+                  </motion.button>
+                </div>
+              </motion.form>
+            )}
 
-        {activeTab === 'academic-year' && (
-          <form onSubmit={handleAcademicYearSubmit} className="p-6">
-            <h3 className="text-xl font-semibold mb-4">Academic Year Configuration</h3>
+            {activeTab === 'academic-year' && (
+              <motion.form
+                onSubmit={handleAcademicYearSubmit}
+                className="p-8"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.7 }}
+              >
+                <motion.h3
+                  className="text-2xl font-bold bg-gradient-to-r from-green-600 to-teal-600 bg-clip-text text-transparent mb-6"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.8 }}
+                >
+                  📅 Academic Year Configuration
+                </motion.h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -472,17 +589,19 @@ const SettingsManagement = () => {
               </div>
             </div>
 
-            <div className="flex justify-end mt-6">
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save Academic Year'}
-              </button>
-            </div>
-          </form>
-        )}
+                <div className="flex justify-end mt-8">
+                  <motion.button
+                    type="submit"
+                    disabled={saving}
+                    className="px-8 py-3 bg-gradient-to-r from-green-600 to-teal-600 text-white rounded-2xl hover:from-green-700 hover:to-teal-700 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    {saving ? '💾 Saving...' : '💾 Save Academic Year'}
+                  </motion.button>
+                </div>
+              </motion.form>
+            )}
 
         {activeTab === 'grading' && (
           <form onSubmit={handleGradingSubmit} className="p-6">
@@ -1077,9 +1196,11 @@ const SettingsManagement = () => {
               </form>
             </div>
           </div>
-        )}
+            )}
+          </motion.div>
+        </div>
       </div>
-    </div>
+    </motion.div>
   );
 };
 

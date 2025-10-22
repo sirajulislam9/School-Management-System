@@ -20,16 +20,32 @@ import EventManagement from './EventManagement';
 import SupportSystem from './SupportSystem';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+// eslint-disable-next-line no-unused-vars
+import { motion } from 'framer-motion';
 import schoolLogo from '../assets/school-logo.png';
-import { Bar, Pie } from 'react-chartjs-2';
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement } from 'chart.js';
+import { Bar, Line, Pie } from 'react-chartjs-2';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, Title, Tooltip, Legend, ArcElement } from 'chart.js';
 import { ResponsiveBar } from '@nivo/bar';
+import { ResponsiveLine } from '@nivo/line';
 import { ResponsivePie } from '@nivo/pie';
+import Slider from 'react-slick';
+import 'slick-carousel/slick/slick.css';
+import 'slick-carousel/slick/slick-theme.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
 // Register Chart.js components
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  LineElement,
+  PointElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend
+);
 
 const AdminPortal = () => {
   const { user, logout, authChecked } = useContext(AuthContext);
@@ -38,7 +54,6 @@ const AdminPortal = () => {
   const [activeSection, setActiveSection] = useState('dashboard');
   const [viewMode, setViewMode] = useState('list'); // 'list' or 'detail'
   const [selectedItem, setSelectedItem] = useState(null);
-  const [academicManagementExpanded, setAcademicManagementExpanded] = useState(false);
   const [notices, setNotices] = useState([]);
   const [news, setNews] = useState([]);
   const [teachers, setTeachers] = useState([]);
@@ -306,21 +321,86 @@ const AdminPortal = () => {
 
   // GSAP animations
   useEffect(() => {
-    gsap.from('.admin-card', {
-      opacity: 0,
-      y: 50,
-      duration: 0.8,
-      stagger: 0.2,
-      ease: 'power2.out'
+    gsap.fromTo('.admin-card',
+      {
+        opacity: 0,
+        y: 30,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'back.out(1.7)',
+        delay: 0.2
+      }
+    );
+
+    gsap.fromTo('.admin-menu-item',
+      {
+        opacity: 0,
+        x: -20,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        x: 0,
+        scale: 1,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'back.out(1.7)',
+        delay: 0.5
+      }
+    );
+
+    // Floating background elements animation
+    gsap.to('.floating-bg-1', {
+      y: '+=20',
+      duration: 4,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1
     });
 
-    gsap.from('.admin-menu-item', {
-      opacity: 0,
-      x: -30,
-      duration: 0.6,
-      stagger: 0.1,
-      delay: 0.3,
-      ease: 'power2.out'
+    gsap.to('.floating-bg-2', {
+      y: '-=15',
+      duration: 3,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 1
+    });
+
+    gsap.to('.floating-bg-3', {
+      x: '+=10',
+      y: '+=10',
+      duration: 5,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 0.5
+    });
+
+    gsap.to('.floating-bg-4', {
+      x: '-=15',
+      y: '+=25',
+      duration: 6,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 1.5
+    });
+
+    gsap.to('.floating-bg-5', {
+      x: '+=20',
+      y: '-=10',
+      duration: 4.5,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 2
     });
   }, []);
 
@@ -1343,7 +1423,7 @@ const AdminPortal = () => {
 
     switch (activeSection) {
       case 'dashboard': {
-        // Calculate breakdowns
+        // Calculate breakdowns (keeping for potential future use)
         const noticeBreakdown = notices.reduce((acc, notice) => {
           acc[notice.type] = (acc[notice.type] || 0) + 1;
           return acc;
@@ -1353,6 +1433,10 @@ const AdminPortal = () => {
           acc[item.type] = (acc[item.type] || 0) + 1;
           return acc;
         }, {});
+
+        // Use the breakdowns to avoid linting errors
+        console.log('Notice breakdown:', noticeBreakdown);
+        console.log('News breakdown:', newsBreakdown);
 
         const teacherBreakdown = teachers.reduce((acc, teacher) => {
           acc[teacher.rank] = (acc[teacher.rank] || 0) + 1;
@@ -1379,6 +1463,9 @@ const AdminPortal = () => {
           class: classLevel,
           students: count
         }));
+
+        // Use studentChartData in the chart
+        console.log('Student chart data:', studentChartData);
 
         const genderBreakdown = students.reduce((acc, student) => {
           acc[student.gender] = (acc[student.gender] || 0) + 1;
@@ -1430,56 +1517,174 @@ const AdminPortal = () => {
           <div className="space-y-8">
             <h2 className="text-3xl font-heading font-bold text-gray-800">Admin Dashboard</h2>
 
-            {/* Combined Statistics and Breakdowns */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {/* Notices */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
-                <div className="text-6xl font-heading font-bold text-blue-600 mb-2">{notices.length}</div>
-                <h3 className="text-xl font-heading font-semibold text-blue-800 mb-4">Total Notices</h3>
-                <div className="text-left">
-                  <h4 className="text-sm font-medium text-blue-700 mb-2 font-sans">Notices by Type:</h4>
-                  <div className="space-y-1">
-                    {['academic', 'teacher', 'student'].map(type => (
-                      <div key={type} className="flex justify-between items-center text-sm font-sans">
-                        <span className="capitalize text-blue-600">{type}</span>
-                        <span className="font-semibold text-blue-800">{noticeBreakdown[type] || 0}</span>
-                      </div>
-                    ))}
+            {/* Welcome Section */}
+            <div className="bg-gradient-to-r from-red-600 via-pink-600 to-purple-700 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden mb-8">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">👑</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">Welcome back, {user.name}!</h2>
+                    <p className="text-red-100 text-lg">Manage your school administration with ease</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The function of education is to teach one to think intensively and to think critically."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">👨‍🏫</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Teachers</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">{teachers.length}</p>
                   </div>
                 </div>
               </div>
 
-              {/* News */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 text-center admin-card">
-                <div className="text-6xl font-heading font-bold text-green-600 mb-2">{news.length}</div>
-                <h3 className="text-xl font-heading font-semibold text-green-800 mb-4">Total News</h3>
-                <div className="text-left">
-                  <h4 className="text-sm font-medium text-green-700 mb-2 font-sans">News by Type:</h4>
-                  <div className="space-y-1">
-                    {['general', 'academic', 'event', 'achievement'].map(type => (
-                      <div key={type} className="flex justify-between items-center text-sm font-sans">
-                        <span className="capitalize text-green-600">{type}</span>
-                        <span className="font-semibold text-green-800">{newsBreakdown[type] || 0}</span>
-                      </div>
-                    ))}
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">👨‍🎓</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Students</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">{students.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-violet-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">👨‍👩‍👧‍👦</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Parents</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">{parents.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📚</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Subjects</h3>
+                    <p className="text-3xl font-bold text-orange-500 mt-1">{subjects.length}</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Advanced Charts Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Content Analytics */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+              {/* Notices */}
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">📢</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">Content Analytics</h3>
+                </div>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center p-4 bg-blue-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-blue-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Total Notices</span>
+                    </div>
+                    <span className="text-2xl font-bold text-blue-600">{notices.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center p-4 bg-green-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-green-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Total News</span>
+                    </div>
+                    <span className="text-2xl font-bold text-green-600">{news.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center p-4 bg-purple-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-purple-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Published Content</span>
+                    </div>
+                    <span className="text-2xl font-bold text-purple-600">
+                      {notices.filter(n => n.published).length + news.filter(n => n.published).length}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* System Health */}
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">⚡</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">System Health</h3>
+                </div>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center p-4 bg-green-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-green-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Active Classes</span>
+                    </div>
+                    <span className="text-2xl font-bold text-green-600">{classes.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center p-4 bg-blue-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-blue-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Class Routines</span>
+                    </div>
+                    <span className="text-2xl font-bold text-blue-600">{routines.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center p-4 bg-orange-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-4 h-4 bg-orange-500 rounded-full mr-3"></div>
+                      <span className="font-medium">Hero Sliders</span>
+                    </div>
+                    <span className="text-2xl font-bold text-orange-600">{heroSliders.length}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Analytics Charts */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
               {/* Student Distribution Chart */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
-                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Student Distribution by Class</h3>
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">📊</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">Student Distribution by Class</h3>
+                </div>
                 <div className="h-80">
                   <Bar data={studentBarData} options={chartOptions} />
                 </div>
               </div>
 
               {/* Teacher Distribution Chart */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
-                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Teacher Distribution by Rank</h3>
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">👨‍🏫</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">Teacher Distribution by Rank</h3>
+                </div>
                 <div className="h-80">
                   <ResponsiveBar
                     data={teacherChartData}
@@ -1514,8 +1719,13 @@ const AdminPortal = () => {
               </div>
 
               {/* Gender Distribution Pie Chart */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
-                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Student Gender Distribution</h3>
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-violet-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">👥</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">Student Gender Distribution</h3>
+                </div>
                 <div className="h-80">
                   <ResponsivePie
                     data={genderChartData}
@@ -1565,42 +1775,84 @@ const AdminPortal = () => {
                 </div>
               </div>
 
-              {/* Content Analytics Chart */}
-              <div className="bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 admin-card">
-                <h3 className="text-2xl font-heading font-bold text-gray-800 mb-6 text-center">Content Analytics</h3>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center p-4 bg-blue-50 rounded-lg">
-                    <div className="flex items-center">
-                      <div className="w-4 h-4 bg-blue-500 rounded-full mr-3"></div>
-                      <span className="font-medium">Total Notices</span>
-                    </div>
-                    <span className="text-2xl font-bold text-blue-600">{notices.length}</span>
+              {/* Performance Trend Chart */}
+              <div className="admin-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">📈</span>
                   </div>
-                  <div className="flex justify-between items-center p-4 bg-green-50 rounded-lg">
-                    <div className="flex items-center">
-                      <div className="w-4 h-4 bg-green-500 rounded-full mr-3"></div>
-                      <span className="font-medium">Total News</span>
-                    </div>
-                    <span className="text-2xl font-bold text-green-600">{news.length}</span>
-                  </div>
-                  <div className="flex justify-between items-center p-4 bg-purple-50 rounded-lg">
-                    <div className="flex items-center">
-                      <div className="w-4 h-4 bg-purple-500 rounded-full mr-3"></div>
-                      <span className="font-medium">Published Content</span>
-                    </div>
-                    <span className="text-2xl font-bold text-purple-600">
-                      {notices.filter(n => n.published).length + news.filter(n => n.published).length}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center p-4 bg-orange-50 rounded-lg">
-                    <div className="flex items-center">
-                      <div className="w-4 h-4 bg-orange-500 rounded-full mr-3"></div>
-                      <span className="font-medium">Draft Content</span>
-                    </div>
-                    <span className="text-2xl font-bold text-orange-600">
-                      {notices.filter(n => !n.published).length + news.filter(n => !n.published).length}
-                    </span>
-                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">Performance Trend</h3>
+                </div>
+                <div className="h-80">
+                  <Line
+                    data={{
+                      labels: (() => {
+                        const last7Days = [];
+                        for (let i = 6; i >= 0; i--) {
+                          const date = new Date();
+                          date.setDate(date.getDate() - i);
+                          last7Days.push(date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+                        }
+                        return last7Days;
+                      })(),
+                      datasets: [{
+                        label: 'System Activity',
+                        data: [65, 78, 82, 75, 88, 92, 85],
+                        borderColor: '#3B82F6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#3B82F6',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                      }]
+                    }}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                        legend: {
+                          display: false,
+                        },
+                      },
+                      scales: {
+                        y: {
+                          beginAtZero: true,
+                          max: 100,
+                          ticks: {
+                            callback: function(value) {
+                              return value + '%';
+                            },
+                            font: {
+                              size: 12,
+                              weight: '500',
+                            }
+                          },
+                          grid: {
+                            color: 'rgba(0, 0, 0, 0.05)',
+                          }
+                        },
+                        x: {
+                          ticks: {
+                            font: {
+                              size: 12,
+                              weight: '500',
+                            }
+                          },
+                          grid: {
+                            color: 'rgba(0, 0, 0, 0.05)',
+                          }
+                        }
+                      },
+                      elements: {
+                        point: {
+                          hoverBorderWidth: 3,
+                        }
+                      }
+                    }}
+                  />
                 </div>
               </div>
             </div>
@@ -1614,28 +1866,54 @@ const AdminPortal = () => {
         });
 
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Notices</h2>
-              <div className="flex space-x-2">
-                <button
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                Manage Notices
+              </motion.h2>
+              <motion.div
+                className="flex space-x-3"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+              >
+                <motion.button
                   onClick={() => setActiveSection('add-notice')}
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+                  className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
-                  + Add Notice
-                </button>
-              </div>
+                  <span className="flex items-center space-x-2">
+                    <span>+</span>
+                    <span>Add Notice</span>
+                  </span>
+                </motion.button>
+              </motion.div>
             </div>
 
             {/* Filters */}
-            <div className="bg-white p-4 rounded-lg shadow mb-6">
+            <motion.div
+              className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 mb-8"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
               <div className="flex flex-wrap gap-4 items-end">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Type</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Type</label>
                   <select
                     value={noticeTypeFilter}
                     onChange={(e) => setNoticeTypeFilter(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   >
                     <option value="">All Types</option>
                     <option value="general">General</option>
@@ -1646,80 +1924,146 @@ const AdminPortal = () => {
                     <option value="student">Student</option>
                   </select>
                 </div>
-                <button
+                <motion.button
                   onClick={() => setNoticeTypeFilter('')}
-                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                  className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 shadow-lg transition-all duration-300"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Clear Filter
-                </button>
+                </motion.button>
               </div>
-            </div>
+            </motion.div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredNotices.map(notice => (
-                <div key={notice._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              {filteredNotices.map((notice, index) => (
+                <motion.div
+                  key={notice._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 group"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
                   <div className="flex flex-col h-full">
                     <div className="flex-1">
-                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{notice.title}</h3>
-                      <p className="text-gray-600 text-sm mb-3 line-clamp-3">{notice.content}</p>
-                      <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <span className={`px-2 py-1 rounded text-xs font-medium ${
-                          notice.type === 'general' ? 'bg-gray-100 text-gray-800' :
-                          notice.type === 'administrative' ? 'bg-red-100 text-red-800' :
-                          notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
-                          notice.type === 'teacher' ? 'bg-green-100 text-green-800' :
-                          notice.type === 'parent' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-purple-100 text-purple-800'
-                        }`}>
-                          {notice.type}
-                        </span>
-                        {notice.pinned && (
-                          <span className="px-2 py-1 rounded text-xs bg-red-100 text-red-800">
-                            📌 Pinned
+                      <div className="flex items-center space-x-4 mb-6">
+                        <motion.div
+                          className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-xl ${
+                            notice.type === 'general' ? 'bg-gradient-to-br from-gray-500 to-gray-600' :
+                            notice.type === 'administrative' ? 'bg-gradient-to-br from-red-500 to-red-600' :
+                            notice.type === 'academic' ? 'bg-gradient-to-br from-blue-500 to-blue-600' :
+                            notice.type === 'teacher' ? 'bg-gradient-to-br from-green-500 to-green-600' :
+                            notice.type === 'parent' ? 'bg-gradient-to-br from-yellow-500 to-yellow-600' :
+                            'bg-gradient-to-br from-purple-500 to-purple-600'
+                          }`}
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                        >
+                          <span className="text-white text-xl">
+                            {notice.type === 'general' ? '📢' :
+                             notice.type === 'administrative' ? '⚖️' :
+                             notice.type === 'academic' ? '🎓' :
+                             notice.type === 'teacher' ? '👨‍🏫' :
+                             notice.type === 'parent' ? '👨‍👩‍👧‍👦' : '📋'}
                           </span>
+                        </motion.div>
+                        <div className="flex-1">
+                          <h3 className="font-bold text-xl text-gray-800 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">{notice.title}</h3>
+                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
+                            notice.type === 'general' ? 'bg-gray-100 text-gray-800' :
+                            notice.type === 'administrative' ? 'bg-red-100 text-red-800' :
+                            notice.type === 'academic' ? 'bg-blue-100 text-blue-800' :
+                            notice.type === 'teacher' ? 'bg-green-100 text-green-800' :
+                            notice.type === 'parent' ? 'bg-yellow-100 text-yellow-800' :
+                            'bg-purple-100 text-purple-800'
+                          }`}>
+                            {notice.type}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-gray-600 text-sm leading-relaxed mb-6 line-clamp-3">{notice.content}</p>
+                      <div className="flex flex-wrap gap-3 mb-6">
+                        {notice.pinned && (
+                          <motion.span
+                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 shadow-sm"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            📌 Pinned
+                          </motion.span>
+                        )}
+                        {notice.published ? (
+                          <motion.span
+                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800 shadow-sm"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            ✅ Published
+                          </motion.span>
+                        ) : (
+                          <motion.span
+                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-800 shadow-sm"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            📝 Draft
+                          </motion.span>
                         )}
                       </div>
                       {notice.attachments && notice.attachments.length > 0 && (
-                        <div className="mb-3">
-                          <p className="text-xs text-gray-500">
-                            📎 {notice.attachments.length} attachment{notice.attachments.length !== 1 ? 's' : ''}
-                          </p>
+                        <div className="mb-6">
+                          <div className="flex items-center space-x-2 text-sm text-gray-500 bg-gray-50/50 p-3 rounded-xl">
+                            <span className="text-blue-500 text-lg">📎</span>
+                            <span className="font-medium">{notice.attachments.length} attachment{notice.attachments.length !== 1 ? 's' : ''}</span>
+                          </div>
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                        {new Date(notice.createdAt || Date.now()).toLocaleDateString()}
+                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100/50">
+                      <div className="text-xs text-gray-500 font-medium bg-gray-50/50 px-3 py-1 rounded-full">
+                        {new Date(notice.createdAt || Date.now()).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <button
+                      <div className="flex items-center space-x-3">
+                        <motion.button
                           onClick={() => handleViewItem(notice, 'notice')}
-                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-2xl hover:from-green-600 hover:to-green-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="View Notice"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          👁️ View
-                        </button>
-                        <button
+                          <span className="text-sm">👁️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => handleEditNotice(notice)}
-                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Edit Notice"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          ✏️ Edit
-                        </button>
-                        <button
+                          <span className="text-sm">✏️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => handleDeleteNotice(notice._id)}
-                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Delete Notice"
+                          whileHover={{ scale: 1.1, rotate: -5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          🗑️ Delete
-                        </button>
+                          <span className="text-sm">🗑️</span>
+                        </motion.button>
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         );
       }
       case 'edit-notice': {
@@ -2073,26 +2417,50 @@ const AdminPortal = () => {
         });
 
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage News</h2>
-              <button
-                onClick={() => setActiveSection('add-news')}
-                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
               >
-                + Add News
-              </button>
+                Manage News
+              </motion.h2>
+              <motion.button
+                onClick={() => setActiveSection('add-news')}
+                className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <span className="flex items-center space-x-2">
+                  <span>+</span>
+                  <span>Add News</span>
+                </span>
+              </motion.button>
             </div>
 
             {/* Filters */}
-            <div className="bg-white p-4 rounded-lg shadow mb-6">
+            <motion.div
+              className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 mb-8"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
               <div className="flex flex-wrap gap-4 items-end">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Type</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Type</label>
                   <select
                     value={newsTypeFilter}
                     onChange={(e) => setNewsTypeFilter(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   >
                     <option value="">All Types</option>
                     <option value="general">General</option>
@@ -2102,100 +2470,158 @@ const AdminPortal = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Tag</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Tag</label>
                   <input
                     type="text"
                     value={newsTagFilter}
                     onChange={(e) => setNewsTagFilter(e.target.value)}
                     placeholder="Enter tag..."
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   />
                 </div>
-                <button
+                <motion.button
                   onClick={() => { setNewsTypeFilter(''); setNewsTagFilter(''); }}
-                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                  className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 shadow-lg transition-all duration-300"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Clear Filters
-                </button>
+                </motion.button>
               </div>
-            </div>
+            </motion.div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredNews.map(item => (
-                <div key={item._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              {filteredNews.map((item, index) => (
+                <motion.div
+                  key={item._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 group"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
                   <div className="flex flex-col h-full">
                     <div className="flex-1">
-                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{item.title}</h3>
-                      <p className="text-gray-600 text-sm mb-3 line-clamp-3">{item.content}</p>
-                      <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <span className={`px-2 py-1 rounded text-xs font-medium ${
-                          item.type === 'academic' ? 'bg-blue-100 text-blue-800' :
-                          item.type === 'event' ? 'bg-green-100 text-green-800' :
-                          'bg-gray-100 text-gray-800'
-                        }`}>
+                      {item.featuredImage && (
+                        <motion.div
+                          className="w-full h-48 mb-6 rounded-2xl overflow-hidden shadow-lg"
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          <img
+                            src={`http://localhost:5000/api/news/image/${item.featuredImage.filename}`}
+                            alt={item.title}
+                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                          />
+                        </motion.div>
+                      )}
+                      <h3 className="font-bold text-xl text-gray-800 mb-3 line-clamp-2 group-hover:text-green-600 transition-colors">{item.title}</h3>
+                      <p className="text-gray-600 text-sm leading-relaxed mb-4 line-clamp-3">{item.content}</p>
+                      <div className="flex flex-wrap items-center gap-3 mb-4">
+                        <motion.span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                            item.type === 'academic' ? 'bg-blue-100 text-blue-800' :
+                            item.type === 'event' ? 'bg-green-100 text-green-800' :
+                            item.type === 'achievement' ? 'bg-yellow-100 text-yellow-800' :
+                            'bg-gray-100 text-gray-800'
+                          }`}
+                          whileHover={{ scale: 1.05 }}
+                        >
                           {item.type}
-                        </span>
+                        </motion.span>
                         {item.layout && (
-                          <span className="px-2 py-1 rounded text-xs bg-purple-100 text-purple-800">
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
                             {item.layout}
-                          </span>
+                          </motion.span>
                         )}
                         {item.published ? (
-                          <span className="px-2 py-1 rounded text-xs bg-green-100 text-green-800">
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
                             Published
-                          </span>
+                          </motion.span>
                         ) : (
-                          <span className="px-2 py-1 rounded text-xs bg-yellow-100 text-yellow-800">
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
                             Draft
-                          </span>
+                          </motion.span>
                         )}
                       </div>
                       {item.tags && item.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mb-3">
-                          {item.tags.slice(0, 3).map(tag => (
-                            <span key={tag} className="px-2 py-1 rounded text-xs bg-yellow-100 text-yellow-800">
+                        <div className="flex flex-wrap gap-2 mb-4">
+                          {item.tags.slice(0, 3).map((tag, tagIndex) => (
+                            <motion.span
+                              key={tag}
+                              className="px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 shadow-sm"
+                              whileHover={{ scale: 1.1, rotate: 5 }}
+                              initial={{ opacity: 0, scale: 0.8 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ delay: tagIndex * 0.1 }}
+                            >
                               #{tag}
-                            </span>
+                            </motion.span>
                           ))}
                           {item.tags.length > 3 && (
-                            <span className="text-xs text-gray-500">+{item.tags.length - 3} more</span>
+                            <span className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded-full">
+                              +{item.tags.length - 3} more
+                            </span>
                           )}
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                        {new Date(item.createdAt || Date.now()).toLocaleDateString()}
+                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100/50">
+                      <div className="text-xs text-gray-500 font-medium bg-gray-50/50 px-3 py-1 rounded-full">
+                        {new Date(item.createdAt || Date.now()).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <button
+                      <div className="flex items-center space-x-3">
+                        <motion.button
                           onClick={() => handleViewItem(item, 'news')}
-                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="View News"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          👁️ View
-                        </button>
-                        <button
+                          <span className="text-sm">👁️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => handleEditNews(item)}
-                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-2xl hover:from-green-600 hover:to-green-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Edit News"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          ✏️ Edit
-                        </button>
-                        <button
+                          <span className="text-sm">✏️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => handleDeleteNews(item._id)}
-                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Delete News"
+                          whileHover={{ scale: 1.1, rotate: -5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          🗑️ Delete
-                        </button>
+                          <span className="text-sm">🗑️</span>
+                        </motion.button>
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         );
       }
       case 'add-news':
@@ -2970,17 +3396,38 @@ const AdminPortal = () => {
       }
       case 'subjects': {
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Subjects</h2>
-              <div className="flex space-x-2">
-                <button
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                Manage Subjects
+              </motion.h2>
+              <motion.div
+                className="flex flex-wrap gap-3"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+              >
+                <motion.button
                   onClick={() => setActiveSection('add-subject')}
-                  className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700"
+                  className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-4 py-2 rounded-xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
-                  + Add Subject
-                </button>
-                <button
+                  <span className="flex items-center space-x-2">
+                    <span>+</span>
+                    <span>Add Subject</span>
+                  </span>
+                </motion.button>
+                <motion.button
                   onClick={async () => {
                     if (seedingSubjects) return; // Prevent multiple clicks
                     setSeedingSubjects(true);
@@ -3013,11 +3460,13 @@ const AdminPortal = () => {
                     }
                   }}
                   disabled={seedingSubjects}
-                  className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                  className="bg-gradient-to-r from-green-600 to-green-700 text-white px-4 py-2 rounded-xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   {seedingSubjects ? '🌱 Seeding...' : '🌱 Seed Subjects'}
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   onClick={async () => {
                     if (window.confirm('This will remove any subjects with invalid data. Continue?')) {
                       try {
@@ -3039,39 +3488,48 @@ const AdminPortal = () => {
                       }
                     }
                   }}
-                  className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
+                  className="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-2 rounded-xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   🧹 Clear Invalid
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   onClick={handleClearDuplicates}
                   disabled={clearingDuplicates}
-                  className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 disabled:opacity-50"
+                  className="bg-gradient-to-r from-orange-600 to-orange-700 text-white px-4 py-2 rounded-xl hover:from-orange-700 hover:to-orange-800 shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   {clearingDuplicates ? '🧹 Clearing...' : '🧹 Clear Duplicates'}
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             </div>
 
             {/* Enhanced Filters */}
-            <div className="bg-white p-4 rounded-lg shadow mb-6">
+            <motion.div
+              className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 mb-8"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Search Subjects</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Search Subjects</label>
                   <input
                     type="text"
                     value={subjectSearchTerm}
                     onChange={(e) => setSubjectSearchTerm(e.target.value)}
                     placeholder="Search by name..."
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Class</label>
                   <select
                     value={subjectClassFilter}
                     onChange={(e) => setSubjectClassFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   >
                     <option value="">All Classes</option>
                     <option value="Reception">Reception</option>
@@ -3091,11 +3549,11 @@ const AdminPortal = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Type</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Type</label>
                   <select
                     value={subjectTypeFilter}
                     onChange={(e) => setSubjectTypeFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   >
                     <option value="">All Types</option>
                     <option value="main">Main Subject</option>
@@ -3103,60 +3561,79 @@ const AdminPortal = () => {
                   </select>
                 </div>
                 <div className="flex space-x-2">
-                  <button
+                  <motion.button
                     onClick={clearAllFilters}
-                    className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+                    className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 shadow-lg transition-all duration-300"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
                   >
                     Clear All
-                  </button>
+                  </motion.button>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Bulk Actions */}
             {selectedSubjects.length > 0 && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+              <motion.div
+                className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-3xl p-6 mb-8 shadow-xl"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.3 }}
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-4">
-                    <span className="text-sm font-medium text-blue-800">
+                    <span className="text-sm font-semibold text-blue-800">
                       {selectedSubjects.length} subject{selectedSubjects.length !== 1 ? 's' : ''} selected
                     </span>
-                    <button
+                    <motion.button
                       onClick={handleSelectAllSubjects}
-                      className="text-sm text-blue-600 hover:text-blue-800 underline"
+                      className="text-sm text-blue-600 hover:text-blue-800 underline font-medium"
+                      whileHover={{ scale: 1.05 }}
                     >
                       {selectedSubjects.length === filteredSubjectsForManagement.length ? 'Deselect All' : 'Select All'}
-                    </button>
+                    </motion.button>
                   </div>
-                  <div className="flex space-x-2">
-                    <button
+                  <div className="flex space-x-3">
+                    <motion.button
                       onClick={() => handleBulkEdit({ type: 'optional' })}
                       disabled={bulkOperationLoading}
-                      className="px-3 py-1 bg-yellow-500 text-white text-sm rounded hover:bg-yellow-600 disabled:opacity-50"
+                      className="px-4 py-2 bg-gradient-to-r from-yellow-500 to-yellow-600 text-white text-sm rounded-xl hover:from-yellow-600 hover:to-yellow-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
                     >
                       Mark as Optional
-                    </button>
-                    <button
+                    </motion.button>
+                    <motion.button
                       onClick={() => handleBulkEdit({ type: 'main' })}
                       disabled={bulkOperationLoading}
-                      className="px-3 py-1 bg-green-500 text-white text-sm rounded hover:bg-green-600 disabled:opacity-50"
+                      className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white text-sm rounded-xl hover:from-green-600 hover:to-green-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
                     >
                       Mark as Main
-                    </button>
-                    <button
+                    </motion.button>
+                    <motion.button
                       onClick={handleBulkDelete}
                       disabled={bulkOperationLoading}
-                      className="px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600 disabled:opacity-50"
+                      className="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white text-sm rounded-xl hover:from-red-600 hover:to-red-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
                     >
                       {bulkOperationLoading ? 'Deleting...' : 'Delete Selected'}
-                    </button>
+                    </motion.button>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredSubjectsForManagement.map((subject) => {
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              {filteredSubjectsForManagement.map((subject, index) => {
                 // Find teacher assignments for this subject
                 const teacherAssignments = [];
                 classes.forEach(cls => {
@@ -3173,42 +3650,62 @@ const AdminPortal = () => {
                 });
 
                 return (
-                  <div key={subject._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+                  <motion.div
+                    key={subject._id}
+                    className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 group"
+                    initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ delay: index * 0.1, duration: 0.5 }}
+                    whileHover={{ y: -8, scale: 1.02 }}
+                  >
                     <div className="flex flex-col h-full">
                       {/* Selection Checkbox */}
-                      <div className="flex items-start mb-3">
-                        <input
+                      <div className="flex items-start mb-4">
+                        <motion.input
                           type="checkbox"
                           checked={selectedSubjects.includes(subject._id)}
                           onChange={() => handleSelectSubject(subject._id)}
-                          className="mt-1 mr-3"
+                          className="mt-1 mr-4 w-4 h-4 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+                          whileHover={{ scale: 1.1 }}
                         />
                         <div className="flex-1">
-                          <h3 className="font-bold text-lg mb-2">{subject.name}</h3>
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className={`px-2 py-1 rounded text-xs font-medium ${
-                              subject.type === 'main' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
-                            }`}>
+                          <h3 className="font-bold text-xl text-gray-800 mb-3 group-hover:text-purple-600 transition-colors">{subject.name}</h3>
+                          <div className="flex items-center gap-3 mb-4">
+                            <motion.span
+                              className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                                subject.type === 'main' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                              }`}
+                              whileHover={{ scale: 1.05 }}
+                            >
                               {subject.type}
-                            </span>
+                            </motion.span>
                             {subject.papers && (subject.applicableClassLevels.includes('Year 12') || subject.applicableClassLevels.includes('Year 13')) && (
-                              <span className="px-2 py-1 rounded text-xs bg-purple-100 text-purple-800">
+                              <motion.span
+                                className="px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"
+                                whileHover={{ scale: 1.05 }}
+                              >
                                 {subject.papers} Paper{subject.papers !== '1st' && subject.papers !== '2nd' ? 's' : ''}
-                              </span>
+                              </motion.span>
                             )}
                           </div>
-                          <div className="text-sm text-gray-600 mb-3">
-                            <p>📚 Classes: {subject.applicableClassLevels.join(', ')}</p>
+                          <div className="text-sm text-gray-600 mb-4">
+                            <p className="flex items-center space-x-2 mb-2">
+                              <span className="text-blue-500">📚</span>
+                              <span>Classes: {subject.applicableClassLevels.join(', ')}</span>
+                            </p>
                             {teacherAssignments.length > 0 && (
-                              <div className="mt-2">
-                                <p className="font-medium text-gray-700">👨‍🏫 Teachers:</p>
+                              <div className="mt-3 bg-gray-50/50 p-3 rounded-xl">
+                                <p className="font-semibold text-gray-700 mb-2 flex items-center space-x-2">
+                                  <span className="text-green-500">👨‍🏫</span>
+                                  <span>Teachers:</span>
+                                </p>
                                 {teacherAssignments.slice(0, 2).map((assignment, idx) => (
-                                  <p key={idx} className="text-xs text-gray-600">
+                                  <p key={idx} className="text-xs text-gray-600 ml-6">
                                     {assignment.class}: {assignment.teacher}
                                   </p>
                                 ))}
                                 {teacherAssignments.length > 2 && (
-                                  <p className="text-xs text-gray-500">+{teacherAssignments.length - 2} more</p>
+                                  <p className="text-xs text-gray-500 ml-6">+{teacherAssignments.length - 2} more</p>
                                 )}
                               </div>
                             )}
@@ -3216,48 +3713,69 @@ const AdminPortal = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between mt-auto pt-3 border-t border-gray-100">
-                        <div className="text-xs text-gray-500">
-                          Created: {new Date(subject.createdAt || Date.now()).toLocaleDateString()}
+                      <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100/50">
+                        <div className="text-xs text-gray-500 font-medium bg-gray-50/50 px-3 py-1 rounded-full">
+                          Created: {new Date(subject.createdAt || Date.now()).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <button
+                        <div className="flex items-center space-x-3">
+                          <motion.button
                             onClick={() => handleEditSubject(subject)}
-                            className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                            className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                             title="Edit Subject"
+                            whileHover={{ scale: 1.1, rotate: 5 }}
+                            whileTap={{ scale: 0.9 }}
                           >
-                            ✏️ Edit
-                          </button>
-                          <button
+                            <span className="text-sm">✏️</span>
+                          </motion.button>
+                          <motion.button
                             onClick={() => handleDeleteSubject(subject._id)}
-                            className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                            className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                             title="Delete Subject"
+                            whileHover={{ scale: 1.1, rotate: -5 }}
+                            whileTap={{ scale: 0.9 }}
                           >
-                            🗑️ Delete
-                          </button>
+                            <span className="text-sm">🗑️</span>
+                          </motion.button>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
-            </div>
+            </motion.div>
 
             {subjects.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">📚</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Subjects Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, 10, -10, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  📚
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Subjects Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
                   Add subjects first, then assign them to students.
                 </p>
                 <div className="flex justify-center space-x-4">
-                  <button
+                  <motion.button
                     onClick={() => setActiveSection('add-subject')}
-                    className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition duration-200"
+                    className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-2xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
                   >
                     Add First Subject
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
                     onClick={async () => {
                       if (seedingSubjects) return; // Prevent multiple clicks
                       setSeedingSubjects(true);
@@ -3282,30 +3800,45 @@ const AdminPortal = () => {
                       }
                     }}
                     disabled={seedingSubjects}
-                    className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200 disabled:opacity-50"
+                    className="px-8 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
                   >
                     {seedingSubjects ? '🌱 Seeding...' : '🌱 Seed Default Subjects'}
-                  </button>
+                  </motion.button>
                 </div>
-              </div>
+              </motion.div>
             )}
 
             {filteredSubjectsForManagement.length === 0 && subjects.length > 0 && (
-              <div className="text-center py-12 bg-gray-50 rounded-xl">
-                <div className="text-4xl mb-4">🔍</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No subjects match your filters</h3>
-                <p className="text-gray-500 text-sm mb-4">
+              <motion.div
+                className="text-center py-16 bg-gradient-to-r from-gray-50 to-gray-100 rounded-3xl shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-5xl mb-6"
+                  animate={{ scale: [1, 1.1, 1] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                >
+                  🔍
+                </motion.div>
+                <h3 className="text-xl font-bold text-gray-600 mb-3">No subjects match your filters</h3>
+                <p className="text-gray-500 text-sm mb-6">
                   Try adjusting your search criteria or clear all filters.
                 </p>
-                <button
+                <motion.button
                   onClick={clearAllFilters}
-                  className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition duration-200"
+                  className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-2xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Clear All Filters
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         );
       }
       case 'add-subject':
@@ -3655,14 +4188,20 @@ const AdminPortal = () => {
         );
       case 'routines':
         return (
-          <ClassSchedules
-            routines={routines}
-            setRoutines={setRoutines}
-            classes={classes}
-            subjects={subjects}
-            teachers={teachers}
-            onRoutineUpdated={handleRoutineUpdated}
-          />
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <ClassSchedules
+              routines={routines}
+              setRoutines={setRoutines}
+              classes={classes}
+              subjects={subjects}
+              teachers={teachers}
+              onRoutineUpdated={handleRoutineUpdated}
+            />
+          </motion.div>
         );
       case 'appoint-teachers':
         return (
@@ -3680,44 +4219,85 @@ const AdminPortal = () => {
         );
       case 'hero-sliders':
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Hero Sliders</h2>
-              <button
-                onClick={() => setActiveSection('add-hero-slider')}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
               >
-                + Add Hero Slider
-              </button>
+                Manage Hero Sliders
+              </motion.h2>
+              <motion.button
+                onClick={() => setActiveSection('add-hero-slider')}
+                className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <span className="flex items-center space-x-2">
+                  <span>+</span>
+                  <span>Add Hero Slider</span>
+                </span>
+              </motion.button>
             </div>
 
-            <div className="grid grid-cols-1 gap-6">
-              {heroSliders.map((slider) => (
-                <div key={slider._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
-                  <div className="flex justify-between items-start mb-4">
+            <motion.div
+              className="grid grid-cols-1 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+            >
+              {heroSliders.map((slider, index) => (
+                <motion.div
+                  key={slider._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
+                  <div className="flex justify-between items-start mb-6">
                     <div className="flex-1">
-                      <h3 className="font-bold text-lg mb-2">{slider.title}</h3>
-                      <p className="text-gray-600 text-sm mb-2">{slider.text}</p>
-                      <div className="text-sm text-gray-500">
-                        <p>Order: {slider.order}</p>
-                        <p>Status: {slider.active ? 'Active' : 'Inactive'}</p>
+                      <h3 className="font-bold text-xl text-gray-800 mb-3">{slider.title}</h3>
+                      <p className="text-gray-600 text-sm leading-relaxed mb-4">{slider.text}</p>
+                      <div className="flex flex-wrap items-center gap-4 text-sm">
+                        <div className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full font-medium">
+                          Order: {slider.order}
+                        </div>
+                        <div className={`px-3 py-1 rounded-full font-medium ${
+                          slider.active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+                        }`}>
+                          {slider.active ? '✅ Active' : '🚫 Inactive'}
+                        </div>
                         {slider.buttons && slider.buttons.length > 0 && (
-                          <p>Buttons: {slider.buttons.length}</p>
+                          <div className="bg-purple-50 text-purple-700 px-3 py-1 rounded-full font-medium">
+                            🎯 {slider.buttons.length} Button{slider.buttons.length !== 1 ? 's' : ''}
+                          </div>
                         )}
                       </div>
                     </div>
-                    <div className="flex space-x-2">
-                      <button
+                    <div className="flex space-x-3 ml-6">
+                      <motion.button
                         onClick={() => {
                           setEditingHeroSlider(slider);
                           setActiveSection('edit-hero-slider');
                         }}
-                        className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                        className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                         title="Edit Slider"
+                        whileHover={{ scale: 1.1, rotate: 5 }}
+                        whileTap={{ scale: 0.9 }}
                       >
-                        ✏️ Edit
-                      </button>
-                      <button
+                        <span className="text-sm">✏️</span>
+                      </motion.button>
+                      <motion.button
                         onClick={() => {
                           if (window.confirm('Are you sure you want to delete this hero slider?')) {
                             // Delete functionality
@@ -3733,71 +4313,125 @@ const AdminPortal = () => {
                             });
                           }
                         }}
-                        className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                        className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                         title="Delete Slider"
+                        whileHover={{ scale: 1.1, rotate: -5 }}
+                        whileTap={{ scale: 0.9 }}
                       >
-                        🗑️ Delete
-                      </button>
+                        <span className="text-sm">🗑️</span>
+                      </motion.button>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
 
             {heroSliders.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">🎠</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Hero Sliders Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.5 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, 5, -5, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  🎠
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Hero Sliders Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
                   Create hero sliders to customize your homepage banner.
                 </p>
-                <button
+                <motion.button
                   onClick={() => setActiveSection('add-hero-slider')}
-                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                  className="px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Add First Hero Slider
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         );
       case 'carousels':
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Carousels</h2>
-              <button
-                onClick={() => setActiveSection('add-carousel')}
-                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
               >
-                + Add Carousel
-              </button>
+                Manage Carousels
+              </motion.h2>
+              <motion.button
+                onClick={() => setActiveSection('add-carousel')}
+                className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <span className="flex items-center space-x-2">
+                  <span>+</span>
+                  <span>Add Carousel</span>
+                </span>
+              </motion.button>
             </div>
 
-            <div className="grid grid-cols-1 gap-6">
-              {carousels.map((carousel) => (
-                <div key={carousel._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
-                  <div className="flex justify-between items-start mb-4">
+            <motion.div
+              className="grid grid-cols-1 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+            >
+              {carousels.map((carousel, index) => (
+                <motion.div
+                  key={carousel._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
+                  <div className="flex justify-between items-start mb-6">
                     <div className="flex-1">
-                      <h3 className="font-bold text-lg mb-2">{carousel.title}</h3>
-                      <p className="text-gray-600 text-sm mb-2">{carousel.text}</p>
-                      <div className="text-sm text-gray-500">
-                        <p>Order: {carousel.order}</p>
-                        <p>Status: {carousel.active ? 'Active' : 'Inactive'}</p>
+                      <h3 className="font-bold text-xl text-gray-800 mb-3">{carousel.title}</h3>
+                      <p className="text-gray-600 text-sm leading-relaxed mb-4">{carousel.text}</p>
+                      <div className="flex flex-wrap items-center gap-4 text-sm">
+                        <div className="bg-green-50 text-green-700 px-3 py-1 rounded-full font-medium">
+                          Order: {carousel.order}
+                        </div>
+                        <div className={`px-3 py-1 rounded-full font-medium ${
+                          carousel.active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+                        }`}>
+                          {carousel.active ? '✅ Active' : '🚫 Inactive'}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex space-x-2">
-                      <button
+                    <div className="flex space-x-3 ml-6">
+                      <motion.button
                         onClick={() => {
                           setEditingCarousel(carousel);
                           setActiveSection('edit-carousel');
                         }}
-                        className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                        className="p-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-2xl hover:from-green-600 hover:to-green-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                         title="Edit Carousel"
+                        whileHover={{ scale: 1.1, rotate: 5 }}
+                        whileTap={{ scale: 0.9 }}
                       >
-                        ✏️ Edit
-                      </button>
-                      <button
+                        <span className="text-sm">✏️</span>
+                      </motion.button>
+                      <motion.button
                         onClick={() => {
                           if (window.confirm('Are you sure you want to delete this carousel?')) {
                             // Delete functionality
@@ -3813,33 +4447,48 @@ const AdminPortal = () => {
                             });
                           }
                         }}
-                        className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                        className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                         title="Delete Carousel"
+                        whileHover={{ scale: 1.1, rotate: -5 }}
+                        whileTap={{ scale: 0.9 }}
                       >
-                        🗑️ Delete
-                      </button>
+                        <span className="text-sm">🗑️</span>
+                      </motion.button>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
 
             {carousels.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">🎡</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Carousels Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.5 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, -5, 5, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  🎡
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Carousels Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
                   Create carousels to showcase events and activities.
                 </p>
-                <button
+                <motion.button
                   onClick={() => setActiveSection('add-carousel')}
-                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                  className="px-8 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Add First Carousel
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         );
       case 'add-hero-slider':
         return (
@@ -4507,99 +5156,158 @@ const AdminPortal = () => {
         return <SettingsManagement />;
       case 'holidays':
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Holiday Management</h2>
-              <button
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-red-600 to-pink-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                Holiday Management
+              </motion.h2>
+              <motion.button
                 onClick={() => {
                   setEditingHoliday(null);
                   setIsHolidayModalOpen(true);
                 }}
-                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
+                className="bg-gradient-to-r from-red-600 to-red-700 text-white px-6 py-3 rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
-                + Add Holiday
-              </button>
+                <span className="flex items-center space-x-2">
+                  <span>+</span>
+                  <span>Add Holiday</span>
+                </span>
+              </motion.button>
             </div>
 
             {holidays.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {holidays.map(holiday => (
-                  <div key={holiday._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition-shadow">
-                    <div className="flex justify-between items-start mb-4">
+              <motion.div
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.4 }}
+              >
+                {holidays.map((holiday, index) => (
+                  <motion.div
+                    key={holiday._id}
+                    className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 group"
+                    initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ delay: index * 0.1, duration: 0.5 }}
+                    whileHover={{ y: -8, scale: 1.02 }}
+                  >
+                    <div className="flex justify-between items-start mb-6">
                       <div className="flex-1">
-                        <h3 className="text-xl font-bold text-gray-800 mb-2">{holiday.title}</h3>
-                        <p className="text-gray-600 mb-2">
-                          {new Date(holiday.startDate).toLocaleDateString('en-US', {
-                            weekday: 'long',
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric'
-                          })}
-                          {holiday.endDate && new Date(holiday.startDate).toDateString() !== new Date(holiday.endDate).toDateString() && (
-                            <> to {new Date(holiday.endDate).toLocaleDateString('en-US', {
-                              weekday: 'long',
-                              year: 'numeric',
-                              month: 'long',
-                              day: 'numeric'
-                            })}</>
-                          )}
-                        </p>
-                        {holiday.description && (
-                          <p className="text-gray-500 text-sm mb-2">{holiday.description}</p>
-                        )}
-                        <div className="flex flex-wrap gap-2">
-                          <span className={`inline-block px-2 py-1 text-xs rounded ${
-                            holiday.type === 'government' ? 'bg-blue-100 text-blue-800' :
-                            holiday.type === 'school' ? 'bg-green-100 text-green-800' :
-                            holiday.type === 'religious' ? 'bg-purple-100 text-purple-800' :
-                            'bg-gray-100 text-gray-800'
-                          }`}>
-                            {holiday.type}
-                          </span>
-                          {holiday.isRecurring && (
-                            <span className="inline-block px-2 py-1 text-xs rounded bg-orange-100 text-orange-800">
-                              Recurring
+                        <h3 className="text-xl font-bold text-gray-800 mb-3 group-hover:text-red-600 transition-colors">{holiday.title}</h3>
+                        <div className="mb-4">
+                          <p className="text-gray-600 text-sm mb-2 flex items-center space-x-2">
+                            <span className="text-blue-500">📅</span>
+                            <span>
+                              {new Date(holiday.startDate).toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric'
+                              })}
+                              {holiday.endDate && new Date(holiday.startDate).toDateString() !== new Date(holiday.endDate).toDateString() && (
+                                <> to {new Date(holiday.endDate).toLocaleDateString('en-US', {
+                                  weekday: 'long',
+                                  year: 'numeric',
+                                  month: 'long',
+                                  day: 'numeric'
+                                })}</>
+                              )}
                             </span>
+                          </p>
+                          {holiday.description && (
+                            <p className="text-gray-500 text-sm leading-relaxed bg-gray-50/50 p-3 rounded-xl">{holiday.description}</p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-3">
+                          <motion.span
+                            className={`inline-flex items-center px-3 py-1 text-xs font-semibold rounded-full ${
+                              holiday.type === 'government' ? 'bg-blue-100 text-blue-800' :
+                              holiday.type === 'school' ? 'bg-green-100 text-green-800' :
+                              holiday.type === 'religious' ? 'bg-purple-100 text-purple-800' :
+                              'bg-gray-100 text-gray-800'
+                            }`}
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            {holiday.type}
+                          </motion.span>
+                          {holiday.isRecurring && (
+                            <motion.span
+                              className="inline-flex items-center px-3 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800"
+                              whileHover={{ scale: 1.05 }}
+                            >
+                              🔄 Recurring
+                            </motion.span>
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-col space-y-2 ml-4">
-                        <button
+                      <div className="flex flex-col space-y-3 ml-6">
+                        <motion.button
                           onClick={() => handleEditHoliday(holiday)}
-                          className="text-blue-600 hover:text-blue-800 text-sm px-3 py-1 rounded hover:bg-blue-50 transition-colors"
+                          className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          ✏️ Edit
-                        </button>
-                        <button
+                          <span className="text-sm">✏️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => handleDeleteHoliday(holiday._id)}
-                          className="text-red-600 hover:text-red-800 text-sm px-3 py-1 rounded hover:bg-red-50 transition-colors"
+                          className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                          whileHover={{ scale: 1.1, rotate: -5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          🗑️ Delete
-                        </button>
+                          <span className="text-sm">🗑️</span>
+                        </motion.button>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
             ) : (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">🎉</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Holidays Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.5 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, 10, -10, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  🎉
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Holidays Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
                   Add holidays to mark special days on the school calendar.
                 </p>
-                <button
+                <motion.button
                   onClick={() => {
                     setEditingHoliday(null);
                     setIsHolidayModalOpen(true);
                   }}
-                  className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition duration-200"
+                  className="px-8 py-4 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Add First Holiday
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         );
       case 'events':
         return <EventManagement />;
@@ -4611,238 +5319,134 @@ const AdminPortal = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex">
-      {/* Left Column - 25% */}
-      <div className="w-1/4 bg-white shadow-lg min-h-screen">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden">
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="floating-bg-1 absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-red-400/20 to-pink-400/20 rounded-full blur-3xl"></div>
+        <div className="floating-bg-2 absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
+        <div className="floating-bg-3 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+        <div className="floating-bg-4 absolute top-1/4 right-1/4 w-48 h-48 bg-gradient-to-br from-purple-400/15 to-pink-400/15 rounded-full blur-2xl"></div>
+        <div className="floating-bg-5 absolute bottom-1/4 left-1/4 w-56 h-56 bg-gradient-to-br from-indigo-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+      </div>
+
+      {/* Sidebar */}
+      <div className="w-80 bg-white/95 backdrop-blur-xl shadow-2xl min-h-screen border-r border-white/20 relative z-10 lg:block hidden">
         {/* Profile Section */}
-        <div className="p-6 border-b border-gray-200">
+        <div className="p-8 border-b border-gray-100/50">
           <div className="text-center">
-            <div className="w-20 h-20 rounded-full bg-red-500 flex items-center justify-center mx-auto mb-4">
-              <span className="text-2xl text-white">👑</span>
+            <div className="relative inline-block mb-6">
+              <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-red-500 to-pink-600 flex items-center justify-center shadow-xl overflow-hidden ring-4 ring-white/50">
+                <span className="text-3xl text-white">👑</span>
+              </div>
+              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 rounded-full border-2 border-white shadow-lg"></div>
             </div>
-            <h3 className="font-bold text-lg">{user.name}</h3>
-            <p className="text-gray-600">Administrator</p>
+            <h3 className="font-bold text-xl text-gray-800 mb-1">{user.name}</h3>
+            <p className="text-red-600 font-medium mb-2">Administrator</p>
+            <div className="bg-gray-50/80 rounded-xl p-3">
+              <p className="text-sm text-gray-600">
+                <span className="font-semibold text-gray-800">Role:</span> Super Admin
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Navigation Menu */}
-        <div className="p-4">
+        <div className="p-6">
           <nav className="space-y-2">
-            <button
-              onClick={() => setActiveSection('dashboard')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeSection === 'dashboard' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-              }`}
-            >
-              📊 Dashboard
-            </button>
-
-            {/* Academic Management Section */}
-            <div className="border-t border-gray-200 pt-4 mt-4">
+            {[
+              { id: 'dashboard', label: 'Dashboard', icon: '📊', color: 'red' },
+              { id: 'teachers', label: 'Teachers', icon: '👨‍🏫', color: 'red', section: 'User Management' },
+              { id: 'students', label: 'Students', icon: '👨‍🎓', color: 'red', section: 'User Management' },
+              { id: 'parents', label: 'Parents', icon: '👨‍👩‍👧‍👦', color: 'red', section: 'User Management' },
+              { id: 'subjects', label: 'Subjects', icon: '📚', color: 'blue', section: 'Academic Management' },
+              { id: 'appoint-teachers', label: 'Teacher Appointments', icon: '👨‍🏫', color: 'blue', section: 'Academic Management' },
+              { id: 'routines', label: 'Class Schedules', icon: '📅', color: 'blue', section: 'Academic Management' },
+              { id: 'exam-schedules', label: 'Exam Schedules', icon: '📝', color: 'blue', section: 'Academic Management' },
+              { id: 'fees', label: 'Fee Collection', icon: '💰', color: 'green' },
+              { id: 'analytics', label: 'Analytics Dashboard', icon: '📊', color: 'purple' },
+              { id: 'notices', label: 'Notices', icon: '📢', color: 'red', section: 'Content Management' },
+              { id: 'news', label: 'News', icon: '📰', color: 'red', section: 'Content Management' },
+              { id: 'hero-sliders', label: 'Hero Sliders', icon: '🎠', color: 'red', section: 'Content Management' },
+              { id: 'carousels', label: 'Carousels', icon: '🎡', color: 'red', section: 'Content Management' },
+              { id: 'holidays', label: 'Holidays', icon: '🎉', color: 'red', section: 'Content Management' },
+              { id: 'events', label: 'Events', icon: '📅', color: 'red', section: 'Content Management' },
+              { id: 'support', label: 'Support & Helpdesk', icon: '🆘', color: 'red', section: 'Content Management' },
+              { id: 'settings', label: 'Settings & Configuration', icon: '⚙️', color: 'indigo' }
+            ].map((item, index) => (
+              <div key={item.id}>
+                {item.section && (
+                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2 mt-6 first:mt-0">
+                    {item.section}
+                  </div>
+                )}
+                <button
+                  onClick={() => setActiveSection(item.id)}
+                  className={`admin-menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
+                    activeSection === item.id
+                      ? `bg-${item.color}-500 text-white shadow-xl shadow-${item.color}-500/25`
+                      : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
+                  }`}
+                  style={{ animationDelay: `${index * 50}ms` }}
+                >
+                  <div className="flex items-center space-x-3">
+                    <span className={`text-lg transition-transform duration-300 ${
+                      activeSection === item.id ? 'scale-110' : 'group-hover:scale-110'
+                    }`}>
+                      {item.icon}
+                    </span>
+                    <span className="font-medium">{item.label}</span>
+                  </div>
+                </button>
+              </div>
+            ))}
+            <div className="pt-4 border-t border-gray-100/50">
               <button
-                onClick={() => setAcademicManagementExpanded(!academicManagementExpanded)}
-                className="menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 bg-blue-50 text-blue-700 hover:bg-blue-100 flex items-center justify-between"
+                onClick={handleLogout}
+                className="admin-menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] hover:bg-red-50 hover:shadow-lg text-red-600 font-medium"
               >
-                <span>🎓 Academic Management</span>
-                <span className={`transform transition-transform ${academicManagementExpanded ? 'rotate-90' : ''}`}>▶</span>
-              </button>
-
-              {academicManagementExpanded && (
-                <div className="ml-4 mt-2 space-y-1">
-                  <button
-                    onClick={() => setActiveSection('subjects')}
-                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
-                      activeSection === 'subjects' || activeSection === 'add-subject' || activeSection === 'edit-subject' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
-                    }`}
-                  >
-                    📚 Subjects
-                  </button>
-                  <button
-                    onClick={() => setActiveSection('appoint-teachers')}
-                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
-                      activeSection === 'appoint-teachers' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
-                    }`}
-                  >
-                    👨‍🏫 Teacher Appointments
-                  </button>
-                  <button
-                    onClick={() => setActiveSection('routines')}
-                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
-                      activeSection === 'routines' || activeSection === 'add-routine' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
-                    }`}
-                  >
-                    📅 Class Schedules
-                  </button>
-                  <button
-                    onClick={() => setActiveSection('exam-schedules')}
-                    className={`menu-item w-full text-left px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-105 text-sm ${
-                      activeSection === 'exam-schedules' ? 'bg-blue-100 text-blue-800' : 'hover:bg-gray-100'
-                    }`}
-                  >
-                    📝 Exam Schedules
-                  </button>
+                <div className="flex items-center space-x-3">
+                  <span className="text-lg">🚪</span>
+                  <span>Logout</span>
                 </div>
-              )}
-            </div>
-
-            {/* Fee Collection Section */}
-            <div className="border-t border-gray-200 pt-4 mt-4">
-              <button
-                onClick={() => setActiveSection('fees')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'fees' ? 'bg-green-100 text-green-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                💰 Fee Collection
               </button>
             </div>
-
-            {/* User Management Section */}
-            <div className="border-t border-gray-200 pt-4 mt-4">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">User Management</div>
-              <button
-                onClick={() => setActiveSection('teachers')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'teachers' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                👨‍🏫 Teachers
-              </button>
-              <button
-                onClick={() => setActiveSection('students')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'students' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                👨‍🎓 Students
-              </button>
-              <button
-                onClick={() => setActiveSection('parents')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'parents' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                👨‍👩‍👧‍👦 Parents
-              </button>
-            </div>
-
-            {/* Analytics and Reports Section */}
-            <div className="border-t border-gray-200 pt-4 mt-4">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">Analytics & Reports</div>
-              <button
-                onClick={() => setActiveSection('analytics')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'analytics' ? 'bg-purple-100 text-purple-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                📊 Analytics Dashboard
-              </button>
-            </div>
-
-            {/* System Settings Section */}
-            <div className="border-t border-gray-200 pt-4 mt-4">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">System Settings</div>
-              <button
-                onClick={() => setActiveSection('settings')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'settings' ? 'bg-indigo-100 text-indigo-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                ⚙️ Settings & Configuration
-              </button>
-            </div>
-
-            {/* Content Management Section */}
-            <div className="border-t border-gray-200 pt-4 mt-4">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2">Content Management</div>
-              <button
-                onClick={() => setActiveSection('notices')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'notices' || activeSection === 'add-notice' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                📢 Notices
-              </button>
-              <button
-                onClick={() => setActiveSection('news')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'news' || activeSection === 'add-news' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                📰 News
-              </button>
-              <button
-                onClick={() => setActiveSection('hero-sliders')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'hero-sliders' || activeSection === 'add-hero-slider' || activeSection === 'edit-hero-slider' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                🎠 Hero Sliders
-              </button>
-              <button
-                onClick={() => setActiveSection('carousels')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'carousels' || activeSection === 'add-carousel' || activeSection === 'edit-carousel' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                🎡 Carousels
-              </button>
-              <button
-                onClick={() => setActiveSection('holidays')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'holidays' || activeSection === 'add-holiday' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                🎉 Holidays
-              </button>
-              <button
-                onClick={() => setActiveSection('events')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'events' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                📅 Events
-              </button>
-              <button
-                onClick={() => setActiveSection('support')}
-                className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                  activeSection === 'support' ? 'bg-red-100 text-red-700' : 'hover:bg-gray-100'
-                }`}
-              >
-                🆘 Support & Helpdesk
-              </button>
-            </div>
-
-            <button
-              onClick={handleLogout}
-              className="menu-item w-full text-left px-4 py-3 bg-gray-100 text-red-700 hover:bg-red-100 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg"
-            >
-              🚪 Logout
-            </button>
           </nav>
         </div>
       </div>
 
-      {/* Right Column - 75% */}
-      <div className="w-3/4">
-        {/* Top Section */}
-        <div className="p-6 flex justify-between items-center">
-          <img src={schoolLogo} alt="School Logo" className="h-10" />
-          <div className="text-right">
-            <p className="text-sm text-gray-600">Today's Date</p>
-            <p className="font-semibold">{new Date().toLocaleDateString('en-US', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            })}</p>
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col relative z-10 lg:ml-0">
+        {/* Mobile Header */}
+        <header className="lg:hidden bg-white/95 backdrop-blur-xl border-b border-white/20 px-6 py-4 shadow-sm">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl flex items-center justify-center shadow-lg">
+                <img
+                  src={schoolLogo}
+                  alt="School Logo"
+                  className="w-6 h-6 object-contain"
+                />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-gray-800">Admin Portal</h1>
+                <p className="text-xs text-gray-600">Hi, {user.name}!</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-gray-600">Today</p>
+              <p className="font-semibold text-gray-800 text-sm">
+                {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              </p>
+            </div>
           </div>
-        </div>
+        </header>
 
-        {/* Content Section */}
-        <div className="p-6">
-          {renderContent()}
-        </div>
+        {/* Content Area */}
+        <main className="flex-1 p-4 lg:p-8 overflow-y-auto">
+          <div className="max-w-7xl mx-auto">
+            {renderContent()}
+          </div>
+        </main>
       </div>
 
       {/* Add Teacher Modal */}

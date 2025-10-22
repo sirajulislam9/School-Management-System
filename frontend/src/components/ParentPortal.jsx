@@ -9,6 +9,7 @@ import ParentAttendanceView from './ParentAttendanceView';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import schoolLogo from '../assets/school-logo.png';
+import { motion } from 'framer-motion';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -146,21 +147,86 @@ const ParentPortal = () => {
 
   // GSAP animations
   useEffect(() => {
-    gsap.from('.parent-card', {
-      opacity: 0,
-      y: 50,
-      duration: 0.8,
-      stagger: 0.2,
-      ease: 'power2.out'
+    gsap.fromTo('.parent-card',
+      {
+        opacity: 0,
+        y: 30,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'back.out(1.7)',
+        delay: 0.2
+      }
+    );
+
+    gsap.fromTo('.menu-item',
+      {
+        opacity: 0,
+        x: -20,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        x: 0,
+        scale: 1,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'back.out(1.7)',
+        delay: 0.5
+      }
+    );
+
+    // Floating background elements animation
+    gsap.to('.floating-bg-1', {
+      y: '+=20',
+      duration: 4,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1
     });
 
-    gsap.from('.parent-menu-item', {
-      opacity: 0,
-      x: -30,
-      duration: 0.6,
-      stagger: 0.1,
-      delay: 0.3,
-      ease: 'power2.out'
+    gsap.to('.floating-bg-2', {
+      y: '-=15',
+      duration: 3,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 1
+    });
+
+    gsap.to('.floating-bg-3', {
+      x: '+=10',
+      y: '+=10',
+      duration: 5,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 0.5
+    });
+
+    gsap.to('.floating-bg-4', {
+      x: '-=15',
+      y: '+=25',
+      duration: 6,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 1.5
+    });
+
+    gsap.to('.floating-bg-5', {
+      x: '+=20',
+      y: '-=10',
+      duration: 4.5,
+      ease: 'power1.inOut',
+      yoyo: true,
+      repeat: -1,
+      delay: 2
     });
   }, []);
 
@@ -214,38 +280,67 @@ const ParentPortal = () => {
   if (loading) return <div className="text-center mt-10">Loading...</div>;
 
   return (
-    <div className="min-h-screen flex">
+    <motion.div
+      className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6 }}
+    >
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="floating-bg-1 absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-green-400/20 to-teal-400/20 rounded-full blur-3xl"></div>
+        <div className="floating-bg-2 absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-pink-400/20 rounded-full blur-3xl"></div>
+        <div className="floating-bg-3 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+        <div className="floating-bg-4 absolute top-1/4 right-1/4 w-48 h-48 bg-gradient-to-br from-purple-400/15 to-pink-400/15 rounded-full blur-2xl"></div>
+        <div className="floating-bg-5 absolute bottom-1/4 left-1/4 w-56 h-56 bg-gradient-to-br from-indigo-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+      </div>
+
       {/* Left Sidebar */}
-      <div className="w-1/4 bg-white shadow-lg min-h-screen">
+      <div className="w-80 bg-white/95 backdrop-blur-xl shadow-2xl min-h-screen border-r border-white/20 relative z-10 lg:block hidden">
         {/* Profile Section */}
-        <div className="p-6 border-b border-gray-200">
+        <div className="p-8 border-b border-gray-100/50">
           <div className="text-center">
-            <div className="w-20 h-20 rounded-full bg-green-500 flex items-center justify-center mx-auto mb-4">
-              <span className="text-2xl text-white">👨‍👩‍👧‍👦</span>
+            <div className="relative inline-block mb-6">
+              <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-green-500 to-teal-600 flex items-center justify-center shadow-xl overflow-hidden ring-4 ring-white/50">
+                <span className="text-3xl text-white">👨‍👩‍👧‍👦</span>
+              </div>
+              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 rounded-full border-2 border-white shadow-lg"></div>
             </div>
-            <h3 className="font-bold text-lg">{user.name}</h3>
-            <p className="text-gray-600">Parent</p>
+            <h3 className="font-bold text-xl text-gray-800 mb-1">{user.name}</h3>
+            <p className="text-green-600 font-medium mb-2">Parent</p>
+            <div className="bg-gray-50/80 rounded-xl p-3">
+              <p className="text-sm text-gray-600">
+                <span className="font-semibold text-gray-800">Role:</span> Parent
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Children Selection */}
         {children.length > 0 && (
-          <div className="p-4 border-b border-gray-200">
-            <h4 className="font-semibold text-gray-700 mb-3">Select Child</h4>
-            <div className="space-y-2">
+          <div className="p-6 border-b border-gray-100/50">
+            <h4 className="font-semibold text-gray-700 mb-4">Select Child</h4>
+            <div className="space-y-3">
               {children.map((child) => (
                 <button
                   key={child._id}
                   onClick={() => handleChildChange(child)}
-                  className={`w-full text-left px-3 py-2 rounded-lg transition duration-200 ${
+                  className={`w-full text-left px-4 py-3 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
                     selectedChild?.user._id === child.user._id
-                      ? 'bg-green-100 text-green-700'
-                      : 'hover:bg-gray-100'
+                      ? 'bg-gradient-to-r from-green-500 to-teal-600 text-white shadow-xl shadow-green-500/25'
+                      : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
                   }`}
                 >
-                  <div className="font-medium">{child.name}</div>
-                  <div className="text-sm text-gray-500">
-                    Class {child.class} - {child.section} | Roll {child.rollNumber}
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
+                      <span className="text-sm">👨‍🎓</span>
+                    </div>
+                    <div>
+                      <div className="font-medium">{child.name}</div>
+                      <div className="text-sm opacity-80">
+                        Class {child.class} - {child.section} | Roll {child.rollNumber}
+                      </div>
+                    </div>
                   </div>
                 </button>
               ))}
@@ -254,119 +349,126 @@ const ParentPortal = () => {
         )}
 
         {/* Navigation Menu */}
-        <div className="p-4">
+        <div className="p-6">
           <nav className="space-y-2">
-            <button
-              onClick={() => setActiveTab('overview')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'overview' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📊 Overview
-            </button>
-            <button
-              onClick={() => setActiveTab('attendance')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'attendance' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📅 Attendance
-            </button>
-            <button
-              onClick={() => setActiveTab('grades')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'grades' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📈 Grades
-            </button>
-            <button
-              onClick={() => setActiveTab('assignments')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'assignments' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📝 Assignments
-            </button>
-            <button
-              onClick={() => setActiveTab('fees')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'fees' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              💰 Fees
-            </button>
-            <button
-              onClick={() => setActiveTab('routine')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'routine' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📅 Routine
-            </button>
-            <button
-              onClick={() => setActiveTab('messages')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'messages' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              💬 Messages
-            </button>
-            <button
-              onClick={() => setActiveTab('notifications')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'notifications' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              🔔 Notifications
-            </button>
-            <button
-              onClick={() => setActiveTab('news')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'news' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              📰 Notices
-            </button>
-            <button
-              onClick={() => setActiveTab('settings')}
-              className={`menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 ${
-                activeTab === 'settings' ? 'bg-green-100 text-green-700 shadow-lg' : 'hover:bg-gray-100 hover:shadow-md'
-              }`}
-            >
-              ⚙️ Settings
-            </button>
-            <button
-              onClick={handleLogout}
-              className="menu-item w-full text-left px-4 py-3 rounded-xl transition-all duration-300 transform hover:scale-105 hover:bg-red-100 text-red-600 hover:shadow-md"
-            >
-              🚪 Logout
-            </button>
+            {[
+              { id: 'overview', label: 'Overview', icon: '📊' },
+              { id: 'attendance', label: 'Attendance', icon: '📅' },
+              { id: 'grades', label: 'Grades', icon: '📈' },
+              { id: 'assignments', label: 'Assignments', icon: '📝' },
+              { id: 'fees', label: 'Fees', icon: '💰' },
+              { id: 'routine', label: 'Routine', icon: '📅' },
+              { id: 'messages', label: 'Messages', icon: '💬' },
+              { id: 'notifications', label: 'Notifications', icon: '🔔' },
+              { id: 'news', label: 'Notices', icon: '📰' },
+              { id: 'settings', label: 'Settings', icon: '⚙️' }
+            ].map((item, index) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
+                  activeTab === item.id
+                    ? 'bg-gradient-to-r from-green-500 to-teal-600 text-white shadow-xl shadow-green-500/25'
+                    : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
+                }`}
+                style={{ animationDelay: `${index * 50}ms` }}
+              >
+                <div className="flex items-center space-x-3">
+                  <span className={`text-lg transition-transform duration-300 ${
+                    activeTab === item.id ? 'scale-110' : 'group-hover:scale-110'
+                  }`}>
+                    {item.icon}
+                  </span>
+                  <span className="font-medium">{item.label}</span>
+                </div>
+              </button>
+            ))}
+            <div className="pt-4 border-t border-gray-100/50">
+              <button
+                onClick={handleLogout}
+                className="menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] hover:bg-red-50 hover:shadow-lg text-red-600 font-medium"
+              >
+                <div className="flex items-center space-x-3">
+                  <span className="text-lg">🚪</span>
+                  <span>Logout</span>
+                </div>
+              </button>
+            </div>
           </nav>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="w-3/4">
-        {/* Header with Logo and Date */}
-        <div className="bg-white shadow-sm p-6 border-b border-gray-200 flex justify-between items-center">
-          <img src={schoolLogo} alt="School Logo" className="h-10" />
-          <p className="text-sm text-gray-600">{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-        </div>
-
-        {/* Content */}
-        <div className="p-6">
-          {selectedChild ? (
-            <>
-              {/* Child Info Header */}
-              <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 mb-8 parent-card">
-                <h2 className="text-2xl font-heading font-bold mb-4">{selectedChild.name}</h2>
-                <div className="flex items-center space-x-6 text-sm text-gray-600 font-sans">
-                  <span>Student ID: {selectedChild.studentId}</span>
-                  <span>Class: {selectedChild.class} - {selectedChild.section}</span>
-                  <span>Roll: {selectedChild.rollNumber}</span>
-                </div>
+      <div className="flex-1 flex flex-col relative z-10 lg:ml-0">
+        {/* Mobile Header */}
+        <header className="lg:hidden bg-white/95 backdrop-blur-xl border-b border-white/20 px-6 py-4 shadow-sm">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-teal-600 rounded-xl flex items-center justify-center shadow-lg">
+                <img
+                  src={schoolLogo}
+                  alt="School Logo"
+                  className="w-6 h-6 object-contain"
+                />
               </div>
+              <div>
+                <h1 className="text-lg font-bold text-gray-800">Parent Portal</h1>
+                <p className="text-xs text-gray-600">Hi, {user.name}!</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-gray-600">Today</p>
+              <p className="font-semibold text-gray-800 text-sm">
+                {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        {/* Content Area */}
+        <main className="flex-1 p-4 lg:p-8 overflow-y-auto">
+          <div className="max-w-7xl mx-auto">
+            {selectedChild ? (
+              <>
+                {/* Child Info Header */}
+                <div className="bg-gradient-to-r from-green-600 via-teal-600 to-cyan-700 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden mb-8">
+                  <div className="absolute inset-0 bg-black/10"></div>
+                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+                  <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+                  <div className="relative z-10">
+                    <div className="flex items-center space-x-4 mb-4">
+                      <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                        <span className="text-3xl">👨‍👩‍👧‍👦</span>
+                      </div>
+                      <div>
+                        <h2 className="text-4xl font-bold mb-2">Hello, {user.name}!</h2>
+                        <p className="text-green-100 text-lg">Welcome to your child's academic dashboard</p>
+                      </div>
+                    </div>
+                    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                      <p className="text-white/90 italic text-lg font-medium">
+                        "The best inheritance a parent can give to their children is a few minutes of their time each day."
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Child Info Card */}
+                <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-2xl border border-white/20 mb-8">
+                  <div className="flex items-center space-x-6">
+                    <div className="w-20 h-20 bg-gradient-to-br from-green-500 to-teal-500 rounded-2xl flex items-center justify-center shadow-lg">
+                      <span className="text-3xl text-white">👨‍🎓</span>
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-gray-800 mb-2">{selectedChild.name}</h2>
+                      <div className="flex items-center space-x-6 text-sm text-gray-600">
+                        <span>Student ID: {selectedChild.studentId}</span>
+                        <span>Class: {selectedChild.class} - {selectedChild.section}</span>
+                        <span>Roll: {selectedChild.rollNumber}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
               {/* Tab Content */}
               {activeTab === 'overview' && (
@@ -957,17 +1059,20 @@ const ParentPortal = () => {
               )}
             </>
           ) : (
-            <div className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-dashed border-gray-300 parent-card">
-              <div className="text-5xl mb-4">👨‍👩‍👧‍👦</div>
-              <h3 className="text-xl font-heading font-bold text-gray-600 mb-2">No Children Found</h3>
-              <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4 font-sans">
+            <div className="text-center py-12 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-2xl">
+              <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                <span className="text-4xl">👨‍👩‍👧‍👦</span>
+              </div>
+              <h3 className="text-xl font-bold text-gray-600 mb-2">No Children Found</h3>
+              <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
                 Your children haven't been registered yet. Please contact school administration.
               </p>
             </div>
           )}
-        </div>
+          </div>
+        </main>
       </div>
-    </div>
+    </motion.div>
   );
 };
 

@@ -58,7 +58,7 @@ router.get('/', auth, async (req, res) => {
         .populate('class', 'name')
         .populate('subject', 'name')
         .populate('teacher', 'name email')
-        .populate('submissions.student', 'name');
+        .populate('submissions.student', 'name studentId');
       res.json(assignments);
     } catch (populateError) {
       console.error('Assignments populate error:', populateError);

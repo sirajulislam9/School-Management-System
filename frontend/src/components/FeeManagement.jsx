@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { motion } from 'framer-motion';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const FeeManagement = () => {
   const [fees, setFees] = useState([]);
@@ -121,6 +126,41 @@ const FeeManagement = () => {
 
   useEffect(() => {
     fetchData();
+
+    // GSAP animations
+    gsap.fromTo('.fee-card',
+      {
+        opacity: 0,
+        y: 30,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'back.out(1.7)',
+        delay: 0.2
+      }
+    );
+
+    gsap.fromTo('.fee-header',
+      {
+        opacity: 0,
+        x: -20,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        x: 0,
+        scale: 1,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'back.out(1.7)',
+        delay: 0.5
+      }
+    );
   }, []);
 
   // Update filtered students when class is selected
@@ -426,292 +466,449 @@ const FeeManagement = () => {
   if (loading) return <div className="text-center mt-10">Loading...</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold">Fee Management</h2>
-        <div className="flex space-x-2">
-          <button
-            onClick={() => setShowFeeModal(true)}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+    <motion.div
+      className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6 }}
+    >
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-green-400/20 to-teal-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-blue-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-purple-400/10 rounded-full blur-3xl"></div>
+      </div>
+
+      <div className="flex-1 relative z-10 p-4 lg:p-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex justify-between items-center mb-8">
+            <motion.h2
+              className="fee-header text-4xl font-bold bg-gradient-to-r from-green-600 to-teal-600 bg-clip-text text-transparent"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 }}
+            >
+              💰 Fee Management
+            </motion.h2>
+            <motion.div
+              className="flex space-x-4"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.3 }}
+            >
+              <motion.button
+                onClick={() => setShowFeeModal(true)}
+                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                ➕ Add Fee
+              </motion.button>
+              <motion.button
+                onClick={() => setShowBulkModal(true)}
+                className="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                📦 Bulk Create Fees
+              </motion.button>
+            </motion.div>
+          </div>
+
+          {/* Tabs */}
+          <motion.div
+            className="flex space-x-1 bg-white/90 backdrop-blur-xl p-2 rounded-3xl shadow-xl border border-white/20 mb-8"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
           >
-            + Add Fee
-          </button>
-          <button
-            onClick={() => setShowBulkModal(true)}
-            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+            <motion.button
+              onClick={() => setActiveTab('fees')}
+              className={`px-6 py-3 rounded-2xl transition-all duration-300 font-medium ${
+                activeTab === 'fees'
+                  ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-500/25'
+                  : 'hover:bg-white/80 text-gray-700 hover:shadow-md'
+              }`}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              📄 Fee Records
+            </motion.button>
+            <motion.button
+              onClick={() => setActiveTab('overdue')}
+              className={`px-6 py-3 rounded-2xl transition-all duration-300 font-medium ${
+                activeTab === 'overdue'
+                  ? 'bg-gradient-to-r from-red-600 to-red-700 text-white shadow-lg shadow-red-500/25'
+                  : 'hover:bg-white/80 text-gray-700 hover:shadow-md'
+              }`}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              ⏰ Overdue Fees
+            </motion.button>
+            <motion.button
+              onClick={() => setActiveTab('analytics')}
+              className={`px-6 py-3 rounded-2xl transition-all duration-300 font-medium ${
+                activeTab === 'analytics'
+                  ? 'bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-lg shadow-purple-500/25'
+                  : 'hover:bg-white/80 text-gray-700 hover:shadow-md'
+              }`}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              📊 Analytics
+            </motion.button>
+          </motion.div>
+
+          {/* Filters */}
+          <motion.div
+            className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 mb-8"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
           >
-            + Bulk Create Fees
-          </button>
-        </div>
-      </div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📊 Status</label>
+                <select
+                  value={filters.status}
+                  onChange={(e) => setFilters({...filters, status: e.target.value})}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                >
+                  <option value="">All Status</option>
+                  <option value="pending">⏳ Pending</option>
+                  <option value="paid">✅ Paid</option>
+                  <option value="overdue">🚨 Overdue</option>
+                  <option value="waived">🆓 Waived</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">🏫 Class</label>
+                <select
+                  value={filters.class}
+                  onChange={(e) => setFilters({...filters, class: e.target.value})}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                >
+                  <option value="">All Classes</option>
+                  {classes.map(cls => (
+                    <option key={cls._id} value={cls._id}>{cls.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📅 Academic Year</label>
+                <select
+                  value={filters.academicYear}
+                  onChange={(e) => setFilters({...filters, academicYear: e.target.value})}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                >
+                  <option value="">All Years</option>
+                  <option value="2024">2024</option>
+                  <option value="2025">2025</option>
+                  <option value="2026">2026</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📚 Semester</label>
+                <select
+                  value={filters.semester}
+                  onChange={(e) => setFilters({...filters, semester: e.target.value})}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                >
+                  <option value="">All Semesters</option>
+                  <option value="spring">🌸 Spring</option>
+                  <option value="summer">☀️ Summer</option>
+                  <option value="fall">🍂 Fall</option>
+                  <option value="winter">❄️ Winter</option>
+                </select>
+              </div>
+            </div>
+          </motion.div>
 
-      {/* Tabs */}
-      <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
-        <button
-          onClick={() => setActiveTab('fees')}
-          className={`px-4 py-2 rounded-md transition-colors ${
-            activeTab === 'fees' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'
-          }`}
-        >
-          Fee Records
-        </button>
-        <button
-          onClick={() => setActiveTab('overdue')}
-          className={`px-4 py-2 rounded-md transition-colors ${
-            activeTab === 'overdue' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'
-          }`}
-        >
-          Overdue Fees
-        </button>
-        <button
-          onClick={() => setActiveTab('analytics')}
-          className={`px-4 py-2 rounded-md transition-colors ${
-            activeTab === 'analytics' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'
-          }`}
-        >
-          Analytics
-        </button>
-      </div>
-
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-lg shadow">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-            <select
-              value={filters.status}
-              onChange={(e) => setFilters({...filters, status: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="paid">Paid</option>
-              <option value="overdue">Overdue</option>
-              <option value="waived">Waived</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-            <select
-              value={filters.class}
-              onChange={(e) => setFilters({...filters, class: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Classes</option>
-              {classes.map(cls => (
-                <option key={cls._id} value={cls._id}>{cls.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
-            <select
-              value={filters.academicYear}
-              onChange={(e) => setFilters({...filters, academicYear: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Years</option>
-              <option value="2024">2024</option>
-              <option value="2025">2025</option>
-              <option value="2026">2026</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Semester</label>
-            <select
-              value={filters.semester}
-              onChange={(e) => setFilters({...filters, semester: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Semesters</option>
-              <option value="spring">Spring</option>
-              <option value="summer">Summer</option>
-              <option value="fall">Fall</option>
-              <option value="winter">Winter</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Content based on active tab */}
-      {activeTab === 'fees' && (
-        <div className="grid grid-cols-1 gap-4">
-          {filteredFees.map(fee => (
-            <div key={fee._id} className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition-shadow">
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <div className="flex items-center space-x-4 mb-3">
-                    <h3 className="text-lg font-semibold">{fee.student?.name || 'Unknown Student'}</h3>
-                    <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(fee.status)}`}>
-                      {fee.status}
-                    </span>
-                    <span className={`px-2 py-1 rounded text-xs font-medium ${getFeeTypeColor(fee.feeType)}`}>
-                      {fee.feeType}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600">
-                    <div>
-                      <p className="font-medium">Class</p>
-                      <p>{fee.class.name}</p>
+          {/* Content based on active tab */}
+          {activeTab === 'fees' && (
+            <div className="grid grid-cols-1 gap-6">
+              {filteredFees.map((fee, index) => (
+                <motion.div
+                  key={fee._id}
+                  className="fee-card bg-white/95 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20 hover:shadow-3xl transition-all duration-300"
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ scale: 1.01, y: -5 }}
+                >
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-4 mb-4">
+                        <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                          <span className="text-white text-lg">👨‍🎓</span>
+                        </div>
+                        <div>
+                          <h3 className="text-xl font-bold text-gray-800">{fee.student?.name || 'Unknown Student'}</h3>
+                          <div className="flex items-center space-x-3 mt-1">
+                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(fee.status)}`}>
+                              {fee.status}
+                            </span>
+                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${getFeeTypeColor(fee.feeType)}`}>
+                              {fee.feeType}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-sm">
+                        <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-4">
+                          <p className="font-semibold text-gray-700 mb-1">🏫 Class</p>
+                          <p className="text-gray-800">{fee.class.name}</p>
+                        </div>
+                        <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-4">
+                          <p className="font-semibold text-gray-700 mb-1">💵 Amount</p>
+                          <p className="text-2xl font-bold text-green-600">${fee.totalAmount}</p>
+                        </div>
+                        <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-4">
+                          <p className="font-semibold text-gray-700 mb-1">📅 Due Date</p>
+                          <p className="text-gray-800">{new Date(fee.dueDate).toLocaleDateString()}</p>
+                        </div>
+                        <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-4">
+                          <p className="font-semibold text-gray-700 mb-1">📚 Academic Year</p>
+                          <p className="text-gray-800">{fee.academicYear} - {fee.semester}</p>
+                        </div>
+                      </div>
+                      {fee.invoiceNumber && (
+                        <div className="mt-4 bg-blue-50/80 backdrop-blur-sm rounded-2xl p-3">
+                          <p className="text-sm text-blue-700">📄 Invoice: {fee.invoiceNumber}</p>
+                        </div>
+                      )}
+                      {fee.description && (
+                        <div className="mt-4 bg-gray-50/80 backdrop-blur-sm rounded-2xl p-4">
+                          <p className="font-semibold text-gray-700 mb-2">📝 Description:</p>
+                          <p className="text-gray-600">{fee.description}</p>
+                        </div>
+                      )}
+                      {fee.status === 'paid' && fee.paymentDate && (
+                        <div className="mt-4 bg-green-50/80 backdrop-blur-sm rounded-2xl p-4">
+                          <p className="font-semibold text-green-800 mb-3">✅ Payment Details:</p>
+                          <div className="grid grid-cols-2 gap-4 text-sm text-green-700">
+                            <div className="flex items-center space-x-2">
+                              <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                              <span>Paid on: {new Date(fee.paymentDate).toLocaleDateString()}</span>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                              <span>Method: {fee.paymentMethod}</span>
+                            </div>
+                            {fee.transactionId && (
+                              <div className="flex items-center space-x-2">
+                                <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                <span>Transaction: {fee.transactionId}</span>
+                              </div>
+                            )}
+                            {fee.receiptNumber && (
+                              <div className="flex items-center space-x-2">
+                                <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                <span>Receipt: {fee.receiptNumber}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div>
-                      <p className="font-medium">Amount</p>
-                      <p className="text-lg font-bold text-green-600">${fee.totalAmount}</p>
-                    </div>
-                    <div>
-                      <p className="font-medium">Due Date</p>
-                      <p>{new Date(fee.dueDate).toLocaleDateString()}</p>
-                    </div>
-                    <div>
-                      <p className="font-medium">Academic Year</p>
-                      <p>{fee.academicYear} - {fee.semester}</p>
-                    </div>
-                  </div>
-                  {fee.invoiceNumber && (
-                    <div className="mt-2 text-sm text-gray-500">
-                      <p>Invoice: {fee.invoiceNumber}</p>
-                    </div>
-                  )}
-                  {fee.description && (
-                    <div className="mt-3">
-                      <p className="font-medium text-gray-700">Description:</p>
-                      <p className="text-gray-600">{fee.description}</p>
-                    </div>
-                  )}
-                  {fee.status === 'paid' && fee.paymentDate && (
-                    <div className="mt-3 p-3 bg-green-50 rounded">
-                      <p className="font-medium text-green-800">Payment Details:</p>
-                      <div className="grid grid-cols-2 gap-4 text-sm text-green-700 mt-1">
-                        <p>Paid on: {new Date(fee.paymentDate).toLocaleDateString()}</p>
-                        <p>Method: {fee.paymentMethod}</p>
-                        {fee.transactionId && <p>Transaction: {fee.transactionId}</p>}
-                        {fee.receiptNumber && <p>Receipt: {fee.receiptNumber}</p>}
+                    <div className="flex flex-col space-y-3 ml-6">
+                      <motion.button
+                        onClick={() => {
+                          setSelectedInvoice(fee);
+                          setShowInvoiceModal(true);
+                        }}
+                        className="px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white text-sm rounded-2xl hover:from-blue-600 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all duration-300"
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                      >
+                        👁️ View Invoice
+                      </motion.button>
+                      {fee.status === 'pending' && (
+                        <motion.button
+                          onClick={() => {
+                            setPaymentForm({...paymentForm, feeId: fee._id});
+                            setShowPaymentModal(true);
+                          }}
+                          className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white text-sm rounded-2xl hover:from-green-600 hover:to-green-700 shadow-lg hover:shadow-xl transition-all duration-300"
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          💳 Record Payment
+                        </motion.button>
+                      )}
+                      {fee.status !== 'paid' && fee.status !== 'overdue' && (
+                        <select
+                          value={fee.status}
+                          onChange={(e) => handleStatusChange(fee._id, e.target.value)}
+                          className="px-3 py-2 border border-gray-300 rounded-2xl text-sm bg-white/70 backdrop-blur-sm"
+                        >
+                          <option value="pending">⏳ Pending</option>
+                          <option value="waived">🆓 Waived</option>
+                        </select>
+                      )}
+                      <div className="flex space-x-2">
+                        {fee.status !== 'paid' && (
+                          <motion.button
+                            onClick={() => {
+                              setEditingFee(fee);
+                              setFeeForm({
+                                student: fee.student._id,
+                                class: fee.class._id,
+                                feeItems: fee.feeItems || [{ feeType: 'tuition', amount: '' }],
+                                dueDate: fee.dueDate ? fee.dueDate.split('T')[0] : '',
+                                payableDate: fee.payableDate ? fee.payableDate.split('T')[0] : '',
+                                memoNumber: fee.memoNumber || '',
+                                description: fee.description || '',
+                                academicYear: fee.academicYear || new Date().getFullYear().toString(),
+                                semester: fee.semester || 'fall'
+                              });
+                              setShowEditFeeModal(true);
+                            }}
+                            className="px-3 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white text-xs rounded-2xl hover:from-blue-600 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all duration-300"
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                          >
+                            ✏️ Edit
+                          </motion.button>
+                        )}
+                        {!(fee.status === 'overdue' || fee.status === 'paid') && (
+                          <motion.button
+                            onClick={() => {
+                              if (window.confirm('Are you sure you want to delete this fee record?')) {
+                                handleDeleteFee(fee._id);
+                              }
+                            }}
+                            className="px-3 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white text-xs rounded-2xl hover:from-red-600 hover:to-red-700 shadow-lg hover:shadow-xl transition-all duration-300"
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                          >
+                            🗑️ Delete
+                          </motion.button>
+                        )}
                       </div>
                     </div>
-                  )}
-                </div>
-                <div className="flex flex-col space-y-2 ml-4">
-                  <button
-                    onClick={() => {
-                      setSelectedInvoice(fee);
-                      setShowInvoiceModal(true);
-                    }}
-                    className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
-                  >
-                    View Invoice
-                  </button>
-                  {fee.status === 'pending' && (
-                    <button
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'overdue' && (
+            <motion.div
+              className="space-y-6"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.6 }}
+            >
+              <motion.h3
+                className="text-3xl font-bold bg-gradient-to-r from-red-600 to-red-700 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.7 }}
+              >
+                🚨 Overdue Fees
+              </motion.h3>
+              {filteredFees.filter(fee => fee.status === 'overdue' || (fee.status === 'pending' && new Date(fee.dueDate) < new Date())).map((fee, index) => (
+                <motion.div
+                  key={fee._id}
+                  className="bg-gradient-to-r from-red-500/10 to-red-600/10 backdrop-blur-xl border border-red-200/50 rounded-3xl p-6 shadow-xl"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1, duration: 0.4 }}
+                  whileHover={{ scale: 1.01, y: -2 }}
+                >
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center space-x-4">
+                      <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-red-600 rounded-2xl flex items-center justify-center shadow-lg">
+                        <span className="text-white text-lg">⚠️</span>
+                      </div>
+                      <div>
+                        <h4 className="text-xl font-bold text-red-800">{fee.student?.name || 'Unknown Student'}</h4>
+                        <p className="text-red-600 font-medium">{fee.class.name} - <span className="text-2xl font-bold">${fee.totalAmount}</span></p>
+                        <div className="flex items-center space-x-2 mt-1">
+                          <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                          <p className="text-sm text-red-500">Due: {new Date(fee.dueDate).toLocaleDateString()}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <motion.button
                       onClick={() => {
                         setPaymentForm({...paymentForm, feeId: fee._id});
                         setShowPaymentModal(true);
                       }}
-                      className="px-3 py-1 bg-green-500 text-white text-sm rounded hover:bg-green-600"
+                      className="px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
                     >
-                      Record Payment
-                    </button>
-                  )}
-                  {fee.status !== 'paid' && fee.status !== 'overdue' && (
-                    <select
-                      value={fee.status}
-                      onChange={(e) => handleStatusChange(fee._id, e.target.value)}
-                      className="px-2 py-1 border border-gray-300 rounded text-sm"
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="waived">Waived</option>
-                    </select>
-                  )}
-                  <div className="flex space-x-1">
-                    {fee.status !== 'paid' && (
-                      <button
-                        onClick={() => {
-                          setEditingFee(fee);
-                          setFeeForm({
-                            student: fee.student._id,
-                            class: fee.class._id,
-                            feeItems: fee.feeItems || [{ feeType: 'tuition', amount: '' }],
-                            dueDate: fee.dueDate ? fee.dueDate.split('T')[0] : '',
-                            payableDate: fee.payableDate ? fee.payableDate.split('T')[0] : '',
-                            memoNumber: fee.memoNumber || '',
-                            description: fee.description || '',
-                            academicYear: fee.academicYear || new Date().getFullYear().toString(),
-                            semester: fee.semester || 'fall'
-                          });
-                          setShowEditFeeModal(true);
-                        }}
-                        className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600"
-                      >
-                        Edit
-                      </button>
-                    )}
-                    {!(fee.status === 'overdue' || fee.status === 'paid') && (
-                      <button
-                        onClick={() => {
-                          if (window.confirm('Are you sure you want to delete this fee record?')) {
-                            handleDeleteFee(fee._id);
-                          }
-                        }}
-                        className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600"
-                      >
-                        Delete
-                      </button>
-                    )}
+                      💰 Collect Payment
+                    </motion.button>
                   </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                </motion.div>
+              ))}
+            </motion.div>
+          )}
 
-      {activeTab === 'overdue' && (
-        <div className="space-y-4">
-          <h3 className="text-xl font-semibold">Overdue Fees</h3>
-          {filteredFees.filter(fee => fee.status === 'overdue' || (fee.status === 'pending' && new Date(fee.dueDate) < new Date())).map(fee => (
-            <div key={fee._id} className="bg-red-50 border border-red-200 p-4 rounded-lg">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h4 className="font-semibold text-red-800">{fee.student?.name || 'Unknown Student'}</h4>
-                  <p className="text-red-600">{fee.class.name} - ${fee.totalAmount}</p>
-                  <p className="text-sm text-red-500">Due: {new Date(fee.dueDate).toLocaleDateString()}</p>
+          {activeTab === 'analytics' && (
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.6 }}
+            >
+              <motion.div
+                className="bg-gradient-to-br from-green-500/10 to-green-600/10 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-green-200/30"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.7, duration: 0.4 }}
+                whileHover={{ scale: 1.02, y: -5 }}
+              >
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">💰</span>
+                  </div>
+                  <h3 className="text-xl font-bold text-green-800">Total Revenue</h3>
                 </div>
-                <button
-                  onClick={() => {
-                    setPaymentForm({...paymentForm, feeId: fee._id});
-                    setShowPaymentModal(true);
-                  }}
-                  className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-                >
-                  Collect Payment
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {activeTab === 'analytics' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white p-6 rounded-lg shadow">
-            <h3 className="text-lg font-semibold mb-4">Total Revenue</h3>
-            <p className="text-3xl font-bold text-green-600">
-              ${fees.filter(f => f.status === 'paid').reduce((sum, fee) => sum + fee.totalAmount, 0)}
-            </p>
-          </div>
-          <div className="bg-white p-6 rounded-lg shadow">
-            <h3 className="text-lg font-semibold mb-4">Pending Amount</h3>
-            <p className="text-3xl font-bold text-yellow-600">
-              ${fees.filter(f => f.status === 'pending').reduce((sum, fee) => sum + fee.totalAmount, 0)}
-            </p>
-          </div>
-          <div className="bg-white p-6 rounded-lg shadow">
-            <h3 className="text-lg font-semibold mb-4">Overdue Amount</h3>
-            <p className="text-3xl font-bold text-red-600">
-              ${fees.filter(f => f.status === 'overdue').reduce((sum, fee) => sum + fee.totalAmount, 0)}
-            </p>
-          </div>
-        </div>
-      )}
+                <p className="text-4xl font-bold text-green-600">
+                  ${fees.filter(f => f.status === 'paid').reduce((sum, fee) => sum + fee.totalAmount, 0)}
+                </p>
+              </motion.div>
+              <motion.div
+                className="bg-gradient-to-br from-yellow-500/10 to-yellow-600/10 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-yellow-200/30"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.8, duration: 0.4 }}
+                whileHover={{ scale: 1.02, y: -5 }}
+              >
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">⏳</span>
+                  </div>
+                  <h3 className="text-xl font-bold text-yellow-800">Pending Amount</h3>
+                </div>
+                <p className="text-4xl font-bold text-yellow-600">
+                  ${fees.filter(f => f.status === 'pending').reduce((sum, fee) => sum + fee.totalAmount, 0)}
+                </p>
+              </motion.div>
+              <motion.div
+                className="bg-gradient-to-br from-red-500/10 to-red-600/10 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-red-200/30"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.9, duration: 0.4 }}
+                whileHover={{ scale: 1.02, y: -5 }}
+              >
+                <div className="flex items-center space-x-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-red-600 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🚨</span>
+                  </div>
+                  <h3 className="text-xl font-bold text-red-800">Overdue Amount</h3>
+                </div>
+                <p className="text-4xl font-bold text-red-600">
+                  ${fees.filter(f => f.status === 'overdue').reduce((sum, fee) => sum + fee.totalAmount, 0)}
+                </p>
+              </motion.div>
+            </motion.div>
+          )}
 
       {/* Edit Fee Modal */}
       {showEditFeeModal && editingFee && (
@@ -1393,7 +1590,9 @@ const FeeManagement = () => {
           </div>
         </div>
       )}
-    </div>
+        </div>
+      </div>
+    </motion.div>
   );
 };
 

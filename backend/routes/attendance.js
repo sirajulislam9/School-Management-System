@@ -338,31 +338,53 @@ router.get('/export/csv', auth, async (req, res) => {
     if (classId) query.class = classId;
     if (subjectId) query.subject = subjectId;
 
-    // If teacher, limit to their subjects
+    // If teacher, limit to their subjects and classes
     if (req.user.role === 'Teacher') {
-      const Teacher = require('../models/Teacher');
-      const teacher = await Teacher.findOne({ user: req.user.id }).populate('classes');
-      if (teacher) {
-        query.class = { $in: teacher.classes.map(c => c._id) };
+      // Get teacher's assigned classes and subjects
+      const classes = await Class.find({
+        'teacherAssignments.teacher': req.user.id
+      }).populate('teacherAssignments.subject');
+
+      if (classes.length === 0) {
+        return res.status(404).json({ error: 'No classes assigned to this teacher' });
       }
+
+      // Get unique subjects and classes for this teacher
+      const teacherSubjectIds = new Set();
+      const teacherClassIds = new Set();
+
+      classes.forEach(cls => {
+        teacherClassIds.add(cls._id.toString());
+        cls.teacherAssignments.forEach(ta => {
+          if (ta.teacher.toString() === req.user.id) {
+            teacherSubjectIds.add(ta.subject._id.toString());
+          }
+        });
+      });
+
+      // Filter reports to only include teacher's subjects and classes
+      query.class = { $in: Array.from(teacherClassIds) };
+      query.subject = { $in: Array.from(teacherSubjectIds) };
     }
 
     const reports = await AttendanceReport.find(query)
       .populate('student', 'name')
       .populate('subject', 'name')
+      .populate('class', 'level section')
       .sort({ student: 1, subject: 1 });
 
     // Generate CSV content
-    let csv = 'Student Name,Subject,Month,Year,Days Present,Total Days,Percentage,Feedback\n';
+    let csv = 'Student Name,Subject,Class,Section,Month,Year,Days Present,Total Days,Percentage,Feedback\n';
 
     reports.forEach(report => {
-      csv += `"${report.student?.name || 'Unknown'}","${report.subject?.name || 'Unknown'}",${report.month},${report.year},${report.totalPresent},${report.totalDays},${report.percentage},"${report.feedback}"\n`;
+      csv += `"${report.student?.name || 'Unknown'}","${report.subject?.name || 'Unknown'}","${report.class?.level || 'Unknown'}","${report.class?.section || 'Unknown'}",${report.month},${report.year},${report.totalPresent},${report.totalDays},${report.percentage},"${report.feedback}"\n`;
     });
 
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="attendance-reports-${month || 'all'}-${year || 'all'}.csv"`);
     res.send(csv);
   } catch (err) {
+    console.error('Error exporting CSV:', err);
     res.status(500).json({ error: err.message });
   }
 });

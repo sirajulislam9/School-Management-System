@@ -41,14 +41,66 @@ const upload = multer({
   }
 });
 
-// Get all students (admin only)
-router.get('/', auth, requireRole('Super Admin'), async (req, res) => {
+// Get all students (admin only) or students by class/section (teachers allowed for their classes)
+router.get('/', auth, async (req, res) => {
   try {
-    const students = await Student.find()
-      .populate('user', 'name email')
-      .populate('subjects.subject')
-      .sort({ createdAt: -1 });
-    res.json(students);
+    const { class: classLevel, section } = req.query;
+
+    if (req.user.role === 'Super Admin') {
+      // Super Admin can see all
+      let query = {};
+      if (classLevel) query.class = classLevel;
+      if (section) query.section = section;
+
+      const students = await Student.find(query)
+        .populate('user', 'name email')
+        .populate('subjects.subject')
+        .sort({ createdAt: -1 });
+      res.json(students);
+    } else if (req.user.role === 'Teacher') {
+      // Teacher can only see students in their assigned classes
+      console.log('Teacher student fetch - Params:', { classLevel, section });
+      console.log('Teacher student fetch - User ID:', req.user.id);
+
+      if (!classLevel || !section) {
+        return res.status(400).json({ error: 'Class and section required for teachers' });
+      }
+
+      // Check if teacher is assigned to this class
+      const classDoc = await Class.findOne({ level: classLevel, section });
+      console.log('Teacher student fetch - Class doc found:', !!classDoc);
+      if (classDoc) {
+        console.log('Teacher student fetch - Class doc:', {
+          level: classDoc.level,
+          section: classDoc.section,
+          teacherAssignments: classDoc.teacherAssignments?.map(ta => ({
+            teacher: ta.teacher.toString(),
+            subject: ta.subject?.name || ta.subject
+          }))
+        });
+      }
+
+      if (!classDoc) {
+        return res.status(404).json({ error: 'Class not found' });
+      }
+
+      const isAssigned = classDoc.teacherAssignments.some(ta =>
+        ta.teacher.toString() === req.user.id
+      );
+      console.log('Teacher student fetch - Is assigned:', isAssigned);
+
+      if (!isAssigned) {
+        return res.status(403).json({ error: 'Not authorized to view students in this class' });
+      }
+
+      const students = await Student.find({ class: classLevel, section, isActive: true })
+        .populate('user', 'name email')
+        .populate('subjects.subject')
+        .sort({ rollNumber: 1 });
+      res.json(students);
+    } else {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

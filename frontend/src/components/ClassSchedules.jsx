@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const ClassSchedules = () => {
   const [routines, setRoutines] = useState([]);
@@ -37,9 +41,44 @@ const ClassSchedules = () => {
 
   useEffect(() => {
     fetchData();
-  }, []);
 
-  const fetchData = async () => {
+    // GSAP animations
+    gsap.fromTo('.schedule-card',
+      {
+        opacity: 0,
+        y: 30,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'back.out(1.7)',
+        delay: 0.2
+      }
+    );
+
+    gsap.fromTo('.schedule-header',
+      {
+        opacity: 0,
+        x: -20,
+        scale: 0.95
+      },
+      {
+        opacity: 1,
+        x: 0,
+        scale: 1,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'back.out(1.7)',
+        delay: 0.5
+      }
+    );
+  }, [fetchData]);
+
+  const fetchData = useCallback(async () => {
     try {
       const token = localStorage.getItem('token');
       console.log('[DEBUG] Fetching data for ClassSchedules...');
@@ -69,7 +108,7 @@ const ClassSchedules = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const detectConflicts = (routinesData) => {
     const conflictList = [];
@@ -630,108 +669,166 @@ const ClassSchedules = () => {
   if (loading) return <div className="text-center mt-10">Loading...</div>;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold text-gray-800">Class Schedule Management</h2>
-        <div className="flex space-x-4">
-          <button
-            onClick={() => setViewMode(viewMode === 'weekly' ? 'daily' : 'weekly')}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-          >
-            {viewMode === 'weekly' ? '📅 Daily View' : '📊 Weekly View'}
-          </button>
-          <button
-            onClick={exportToPDF}
-            className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
-          >
-            📄 Export PDF
-          </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
-          >
-            + Add Routine
-          </button>
-        </div>
+    <motion.div
+      className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6 }}
+    >
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-blue-400/20 to-indigo-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-6 rounded-lg shadow">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-            <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+      <div className="flex-1 relative z-10 p-4 lg:p-8">
+        <div className="max-w-7xl mx-auto">
+          {/* Header */}
+          <div className="flex justify-between items-center mb-8">
+            <motion.h2
+              className="schedule-header text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 }}
             >
-              <option value="">All Classes</option>
-              {classes.map(cls => (
-                <option key={cls._id} value={cls.level}>Class {cls.level}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-            <select
-              value={selectedSection}
-              onChange={(e) => setSelectedSection(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              📅 Class Schedule Management
+            </motion.h2>
+            <motion.div
+              className="flex space-x-4"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.3 }}
             >
-              <option value="">All Sections</option>
-              <option value="A">Section A</option>
-              <option value="B">Section B</option>
-              <option value="C">Section C</option>
-              <option value="D">Section D</option>
-            </select>
-          </div>
-          {viewMode === 'daily' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Day</label>
-              <select
-                value={selectedDay}
-                onChange={(e) => setSelectedDay(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              <motion.button
+                onClick={() => setViewMode(viewMode === 'weekly' ? 'daily' : 'weekly')}
+                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
-                {daysOfWeek.map(day => (
-                  <option key={day} value={day}>{day}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div className="flex items-end">
-            <button
-              onClick={() => {
-                setSelectedClass('');
-                setSelectedSection('');
-                setSelectedDay('Monday');
-              }}
-              className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
-            >
-              Clear Filters
-            </button>
+                {viewMode === 'weekly' ? '📅 Daily View' : '📊 Weekly View'}
+              </motion.button>
+              <motion.button
+                onClick={exportToPDF}
+                className="px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                📄 Export PDF
+              </motion.button>
+              <motion.button
+                onClick={() => setShowAddModal(true)}
+                className="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                ➕ Add Routine
+              </motion.button>
+            </motion.div>
           </div>
+
+          {/* Filters */}
+          <motion.div
+            className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-xl border border-white/20 mb-8"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">🏫 Class</label>
+                <select
+                  value={selectedClass}
+                  onChange={(e) => setSelectedClass(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                >
+                  <option value="">All Classes</option>
+                  {classes.map(cls => (
+                    <option key={cls._id} value={cls.level}>Class {cls.level}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📚 Section</label>
+                <select
+                  value={selectedSection}
+                  onChange={(e) => setSelectedSection(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                >
+                  <option value="">All Sections</option>
+                  <option value="A">Section A</option>
+                  <option value="B">Section B</option>
+                  <option value="C">Section C</option>
+                  <option value="D">Section D</option>
+                </select>
+              </div>
+              {viewMode === 'daily' && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">📅 Day</label>
+                  <select
+                    value={selectedDay}
+                    onChange={(e) => setSelectedDay(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                  >
+                    {daysOfWeek.map(day => (
+                      <option key={day} value={day}>{day}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="flex items-end">
+                <motion.button
+                  onClick={() => {
+                    setSelectedClass('');
+                    setSelectedSection('');
+                    setSelectedDay('Monday');
+                  }}
+                  className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-2xl hover:from-gray-600 hover:to-gray-700 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  🧹 Clear Filters
+                </motion.button>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Conflicts Alert */}
+          {conflicts.length > 0 && (
+            <motion.div
+              className="bg-red-500/10 backdrop-blur-xl border border-red-200/50 rounded-3xl p-6 shadow-xl mb-8"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="w-10 h-10 bg-red-500 rounded-2xl flex items-center justify-center">
+                  <span className="text-white text-lg">⚠️</span>
+                </div>
+                <h3 className="text-xl font-bold text-red-800">Schedule Conflicts Detected</h3>
+              </div>
+              <div className="space-y-3">
+                {conflicts.map((conflict, index) => (
+                  <motion.div
+                    key={index}
+                    className="bg-red-50/80 backdrop-blur-sm border border-red-200/30 rounded-2xl p-4"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                  >
+                    <div className="text-sm text-red-700">
+                      <strong className="text-red-800">{conflict.type === 'teacher_conflict' ? '👨‍🏫 Teacher' : '🏫 Room'} Conflict:</strong>
+                      {conflict.teacher && <span className="font-medium"> {conflict.teacher}</span>}
+                      {conflict.room && <span className="font-medium"> Room {conflict.room}</span>}
+                      <span className="block mt-1">📅 {conflict.day} at {conflict.time}</span>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          )}
         </div>
       </div>
-
-      {/* Conflicts Alert */}
-      {conflicts.length > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <h3 className="text-lg font-semibold text-red-800 mb-2">⚠️ Schedule Conflicts Detected</h3>
-          <div className="space-y-2">
-            {conflicts.map((conflict, index) => (
-              <div key={index} className="text-sm text-red-700">
-                <strong>{conflict.type === 'teacher_conflict' ? 'Teacher' : 'Room'} Conflict:</strong>
-                {conflict.teacher && ` ${conflict.teacher}`}
-                {conflict.room && ` Room ${conflict.room}`}
-                on {conflict.day} at {conflict.time}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Schedule View */}
       {viewMode === 'weekly' ? (
         <WeeklyScheduleView
@@ -932,7 +1029,7 @@ const ClassSchedules = () => {
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 };
 

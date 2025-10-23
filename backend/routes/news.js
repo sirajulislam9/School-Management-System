@@ -1,5 +1,5 @@
 const express = require('express');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, requirePermission } = require('../middleware/auth');
 const News = require('../models/News');
 const multer = require('multer');
 const path = require('path');
@@ -66,7 +66,7 @@ router.get('/', async (req, res) => {
 });
 
 // Get all news for admin (including unpublished)
-router.get('/admin', auth, requireRole('Super Admin'), async (req, res) => {
+router.get('/admin', auth, requirePermission('news', 'read'), async (req, res) => {
   try {
     const news = await News.find()
       .populate('author', 'name')
@@ -78,7 +78,7 @@ router.get('/admin', auth, requireRole('Super Admin'), async (req, res) => {
 });
 
 // Create news (admin only)
-router.post('/', auth, requireRole('Super Admin'), upload.fields([
+router.post('/', auth, requirePermission('news', 'create'), upload.fields([
   { name: 'attachments', maxCount: 10 },
   { name: 'featuredImage', maxCount: 1 }
 ]), async (req, res) => {
@@ -126,7 +126,7 @@ router.post('/', auth, requireRole('Super Admin'), upload.fields([
 });
 
 // Update news (admin only)
-router.put('/:id', auth, requireRole('Super Admin'), async (req, res) => {
+router.put('/:id', auth, requirePermission('news', 'update'), async (req, res) => {
 
   try {
     const updateData = { ...req.body };
@@ -160,7 +160,7 @@ router.put('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 });
 
 // Delete news (admin only)
-router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
+router.delete('/:id', auth, requirePermission('news', 'delete'), async (req, res) => {
 
   try {
     const news = await News.findByIdAndDelete(req.params.id);
@@ -196,7 +196,7 @@ router.get('/:slug', async (req, res) => {
 });
 
 // Upload media for rich text editor (admin only)
-router.post('/upload-media', auth, requireRole('Super Admin'), upload.single('media'), async (req, res) => {
+router.post('/upload-media', auth, requirePermission('news', 'create'), upload.single('media'), async (req, res) => {
 
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });

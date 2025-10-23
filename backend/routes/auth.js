@@ -7,14 +7,31 @@ const { auth, requireRole, requireHierarchy } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.post('/register', async (req, res) => {
-  const { name, email, password, roleName } = req.body;
+router.post('/register', auth, async (req, res) => {
+  const { name, email, password, role } = req.body;
   console.log('Register attempt:', req.body);
+
+  // Only Super Admin can create users
+  if (req.user.role !== 'Super Admin') {
+    return res.status(403).json({ error: 'Only Super Admin can create users' });
+  }
+
   try {
-    // Find the role by name
-    const role = await Role.findOne({ name: roleName });
-    if (!role) {
+    // Validate role
+    if (!['admin', 'academic_manager'].includes(role)) {
       return res.status(400).json({ error: 'Invalid role specified' });
+    }
+
+    // Find the role by name
+    const roleDoc = await Role.findOne({ name: role });
+    if (!roleDoc) {
+      return res.status(400).json({ error: 'Role not found' });
+    }
+
+    // Check if email already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ error: 'Email already exists' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -22,10 +39,21 @@ router.post('/register', async (req, res) => {
       name,
       email,
       password: hashedPassword,
-      role: role._id
+      role: roleDoc._id
     });
     await user.save();
-    res.status(201).json({ message: 'User registered' });
+
+    const populatedUser = await User.findById(user._id).populate('role');
+    res.status(201).json({
+      message: 'User created successfully',
+      user: {
+        _id: populatedUser._id,
+        name: populatedUser.name,
+        email: populatedUser.email,
+        role: populatedUser.role.name,
+        createdAt: populatedUser.createdAt
+      }
+    });
   } catch (err) {
     console.log('Register error:', err);
     res.status(400).json({ error: err.message });
@@ -269,8 +297,12 @@ router.put('/users/:id/role', auth, requireHierarchy(80), async (req, res) => {
   }
 });
 
-// Get all users with roles (for admin management)
-router.get('/users', auth, requireHierarchy(60), async (req, res) => {
+// Get all users with roles (for role management)
+router.get('/users', auth, async (req, res) => {
+  // Only Super Admin can view all users
+  if (req.user.role !== 'Super Admin') {
+    return res.status(403).json({ error: 'Only Super Admin can view users' });
+  }
   try {
     const users = await User.find()
       .select('-password')
@@ -311,7 +343,33 @@ router.get('/users/admins', auth, requireHierarchy(80), async (req, res) => {
   }
 });
 
-// Create admin user (Super Admin only)
+// Delete user (Super Admin only)
+router.delete('/users/:id', auth, async (req, res) => {
+  // Only Super Admin can delete users
+  if (req.user.role !== 'Super Admin') {
+    return res.status(403).json({ error: 'Only Super Admin can delete users' });
+  }
+
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Prevent deleting Super Admin users
+    const userRole = await Role.findById(user.role);
+    if (userRole && userRole.name === 'Super Admin') {
+      return res.status(403).json({ error: 'Cannot delete Super Admin users' });
+    }
+
+    await User.findByIdAndDelete(req.params.id);
+    res.json({ message: 'User deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Create admin user (Super Admin only) - DEPRECATED: Use /register instead
 router.post('/users/admins', auth, requireHierarchy(100), async (req, res) => {
   try {
     const { name, email, password, role, phone, address } = req.body;

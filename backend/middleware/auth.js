@@ -26,12 +26,14 @@ const requirePermission = (resource, action) => {
 
       const hasPermission = await user.hasPermission(resource, action);
       if (!hasPermission) {
+        console.log(`Permission denied: user ${req.user.id} lacks ${resource}.${action} permission`);
         return res.status(403).json({ error: 'Insufficient permissions' });
       }
 
       req.user.fullUser = user; // Attach full user object for further checks
       next();
     } catch (err) {
+      console.error('Permission check failed:', err);
       res.status(500).json({ error: 'Permission check failed' });
     }
   };

@@ -1,5 +1,5 @@
 const express = require('express');
-const { auth } = require('../middleware/auth');
+const { auth, requirePermission } = require('../middleware/auth');
 const Routine = require('../models/Routine');
 
 const router = express.Router();
@@ -224,8 +224,7 @@ router.post('/check-conflicts', auth, async (req, res) => {
 });
 
 // POST /routines - Create a new routine
-router.post('/', auth, async (req, res) => {
-  if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
+router.post('/', auth, requirePermission('routines', 'create'), async (req, res) => {
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room } = req.body;
 
   console.log('[DEBUG] Creating routine with request body:', req.body);
@@ -304,8 +303,7 @@ router.post('/', auth, async (req, res) => {
 });
 
 // PUT /routines/:id - Update a routine
-router.put('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
+router.put('/:id', auth, requirePermission('routines', 'update'), async (req, res) => {
   const { class: classValue, section, dayOfWeek, period, startTime, endTime, subject, teacher, room, isActive } = req.body;
 
   try {
@@ -366,8 +364,7 @@ router.put('/:id', auth, async (req, res) => {
 });
 
 // DELETE /routines/:id - Delete a routine
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
+router.delete('/:id', auth, requirePermission('routines', 'delete'), async (req, res) => {
   try {
     const routine = await Routine.findById(req.params.id);
     if (!routine) return res.status(404).json({ error: 'Routine not found' });

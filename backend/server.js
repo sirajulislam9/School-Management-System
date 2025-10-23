@@ -40,6 +40,38 @@ const connectDB = async () => {
   }
 };
 
+// Load all models to ensure they are registered
+require('./models/Permission');
+require('./models/Role');
+require('./models/User');
+require('./models/Teacher');
+require('./models/Student');
+require('./models/Parent');
+require('./models/Subject');
+require('./models/Class');
+require('./models/Attendance');
+require('./models/Fee');
+require('./models/News');
+require('./models/Notice');
+require('./models/Message');
+require('./models/Settings');
+require('./models/Event');
+require('./models/Holiday');
+require('./models/Routine');
+require('./models/Assignment');
+require('./models/Result');
+require('./models/Grade');
+require('./models/ExamSchedule');
+require('./models/Resource');
+require('./models/Carousel');
+require('./models/HeroSlider');
+require('./models/Notification');
+require('./models/FAQ');
+require('./models/SupportTicket');
+require('./models/RSVP');
+require('./models/AttendanceReport');
+
+connectDB();
 connectDB();
 
 app.use('/api/auth', require('./routes/auth'));
@@ -169,6 +201,13 @@ io.on('connection', (socket) => {
 });
 
 app.get('/', (req, res) => res.send('API running'));
+
+// global error handler (add just before server.listen)
+app.use((err, req, res, next) => {
+  console.error('UNHANDLED ERROR:', err && err.stack ? err.stack : err);
+  // send minimal safe error to client (you can expand during local dev)
+  res.status(err?.status || 500).json({ error: err?.message || 'Internal server error' });
+});
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));

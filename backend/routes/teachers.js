@@ -1,5 +1,5 @@
 const express = require('express');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, requirePermission } = require('../middleware/auth');
 const Teacher = require('../models/Teacher');
 const User = require('../models/User');
 const Subject = require('../models/Subject'); // Make sure Subject model is imported
@@ -44,7 +44,7 @@ const upload = multer({
 });
 
 // GET all teachers for admin view
-router.get('/admin', auth, requireRole('admin', 'super admin'), async (req, res) => {
+router.get('/admin', auth, requirePermission('teachers', 'read'), async (req, res) => {
   try {
     // Ensure you are populating 'subjects' here
     const teachers = await Teacher.find({ isActive: true })
@@ -90,7 +90,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create a new teacher
-router.post('/', auth, requireRole('Super Admin', 'Admin'), upload.single('profilePhoto'), async (req, res) => {
+router.post('/', auth, requirePermission('teachers', 'create'), upload.single('profilePhoto'), async (req, res) => {
   const {
     name, email, password, educationQualification, researchSubject,
     researchProfileLinks, joiningDate, contactNumber, bio, subjects,
@@ -170,7 +170,7 @@ router.post('/', auth, requireRole('Super Admin', 'Admin'), upload.single('profi
 });
 
 // Update teacher (admin only)
-router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto'), async (req, res) => {
+router.put('/:id', auth, requirePermission('teachers', 'update'), upload.single('profilePhoto'), async (req, res) => {
 
   // Prevent updating password and teacherId after account creation
   const {
@@ -311,7 +311,7 @@ router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto
 });
 
 // Delete teacher (admin only)
-router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
+router.delete('/:id', auth, requirePermission('teachers', 'delete'), async (req, res) => {
   try {
     const teacher = await Teacher.findById(req.params.id);
     if (!teacher) {
@@ -339,7 +339,7 @@ router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 });
 
 // Delete teacher by email (admin only)
-router.delete('/by-email/:email', auth, requireRole('Super Admin'), async (req, res) => {
+router.delete('/by-email/:email', auth, requirePermission('teachers', 'delete'), async (req, res) => {
   try {
     // Find user by email
     const user = await User.findOne({ email: req.params.email });

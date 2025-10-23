@@ -12,6 +12,36 @@ async function createRolesAndPermissions() {
       { name: 'users.update', resource: 'users', action: 'update' },
       { name: 'users.delete', resource: 'users', action: 'delete' },
 
+      // Teacher management
+      { name: 'teachers.create', resource: 'teachers', action: 'create' },
+      { name: 'teachers.read', resource: 'teachers', action: 'read' },
+      { name: 'teachers.update', resource: 'teachers', action: 'update' },
+      { name: 'teachers.delete', resource: 'teachers', action: 'delete' },
+
+      // Student management
+      { name: 'students.create', resource: 'students', action: 'create' },
+      { name: 'students.read', resource: 'students', action: 'read' },
+      { name: 'students.update', resource: 'students', action: 'update' },
+      { name: 'students.delete', resource: 'students', action: 'delete' },
+
+      // Parent management
+      { name: 'parents.create', resource: 'parents', action: 'create' },
+      { name: 'parents.read', resource: 'parents', action: 'read' },
+      { name: 'parents.update', resource: 'parents', action: 'update' },
+      { name: 'parents.delete', resource: 'parents', action: 'delete' },
+
+      // Subject management
+      { name: 'subjects.create', resource: 'subjects', action: 'create' },
+      { name: 'subjects.read', resource: 'subjects', action: 'read' },
+      { name: 'subjects.update', resource: 'subjects', action: 'update' },
+      { name: 'subjects.delete', resource: 'subjects', action: 'delete' },
+
+      // Routine management
+      { name: 'routines.create', resource: 'routines', action: 'create' },
+      { name: 'routines.read', resource: 'routines', action: 'read' },
+      { name: 'routines.update', resource: 'routines', action: 'update' },
+      { name: 'routines.delete', resource: 'routines', action: 'delete' },
+
       // Class management
       { name: 'classes.create', resource: 'classes', action: 'create' },
       { name: 'classes.read', resource: 'classes', action: 'read' },
@@ -36,12 +66,60 @@ async function createRolesAndPermissions() {
       { name: 'results.update', resource: 'results', action: 'update' },
       { name: 'results.delete', resource: 'results', action: 'delete' },
 
+      // Notices management
+      { name: 'notices.create', resource: 'notices', action: 'create' },
+      { name: 'notices.read', resource: 'notices', action: 'read' },
+      { name: 'notices.update', resource: 'notices', action: 'update' },
+      { name: 'notices.delete', resource: 'notices', action: 'delete' },
+
+      // News management
+      { name: 'news.create', resource: 'news', action: 'create' },
+      { name: 'news.read', resource: 'news', action: 'read' },
+      { name: 'news.update', resource: 'news', action: 'update' },
+      { name: 'news.delete', resource: 'news', action: 'delete' },
+
+      // Hero sliders management
+      { name: 'hero-sliders.create', resource: 'hero-sliders', action: 'create' },
+      { name: 'hero-sliders.read', resource: 'hero-sliders', action: 'read' },
+      { name: 'hero-sliders.update', resource: 'hero-sliders', action: 'update' },
+      { name: 'hero-sliders.delete', resource: 'hero-sliders', action: 'delete' },
+
+      // Carousels management
+      { name: 'carousels.create', resource: 'carousels', action: 'create' },
+      { name: 'carousels.read', resource: 'carousels', action: 'read' },
+      { name: 'carousels.update', resource: 'carousels', action: 'update' },
+      { name: 'carousels.delete', resource: 'carousels', action: 'delete' },
+
+      // Holidays management
+      { name: 'holidays.create', resource: 'holidays', action: 'create' },
+      { name: 'holidays.read', resource: 'holidays', action: 'read' },
+      { name: 'holidays.update', resource: 'holidays', action: 'update' },
+      { name: 'holidays.delete', resource: 'holidays', action: 'delete' },
+
+      // Events management
+      { name: 'events.create', resource: 'events', action: 'create' },
+      { name: 'events.read', resource: 'events', action: 'read' },
+      { name: 'events.update', resource: 'events', action: 'update' },
+      { name: 'events.delete', resource: 'events', action: 'delete' },
+
+      // Support management
+      { name: 'support.create', resource: 'support', action: 'create' },
+      { name: 'support.read', resource: 'support', action: 'read' },
+      { name: 'support.update', resource: 'support', action: 'update' },
+      { name: 'support.delete', resource: 'support', action: 'delete' },
+
       // Settings management
       { name: 'settings.read', resource: 'settings', action: 'read' },
       { name: 'settings.update', resource: 'settings', action: 'update' },
 
       // Analytics
       { name: 'analytics.read', resource: 'analytics', action: 'read' },
+
+      // Role management
+      { name: 'roles.create', resource: 'roles', action: 'create' },
+      { name: 'roles.read', resource: 'roles', action: 'read' },
+      { name: 'roles.update', resource: 'roles', action: 'update' },
+      { name: 'roles.delete', resource: 'roles', action: 'delete' },
     ];
 
     // Create permissions
@@ -63,6 +141,45 @@ async function createRolesAndPermissions() {
         description: 'Full system access',
         hierarchy: 100,
         permissionNames: permissions.map(p => p.name), // All permissions
+      },
+      {
+        name: 'admin',
+        description: 'User Management and Content Management',
+        hierarchy: 90,
+        permissionNames: [
+          'users.create', 'users.read', 'users.update', 'users.delete',
+          'teachers.create', 'teachers.read', 'teachers.update', 'teachers.delete',
+          'students.create', 'students.read', 'students.update', 'students.delete',
+          'parents.create', 'parents.read', 'parents.update', 'parents.delete',
+          'subjects.create', 'subjects.read', 'subjects.update', 'subjects.delete',
+          'routines.create', 'routines.read', 'routines.update', 'routines.delete',
+          'classes.create', 'classes.read', 'classes.update', 'classes.delete',
+          'attendance.create', 'attendance.read', 'attendance.update', 'attendance.delete',
+          'fees.create', 'fees.read', 'fees.update', 'fees.delete',
+          'results.create', 'results.read', 'results.update', 'results.delete',
+          'notices.create', 'notices.read', 'notices.update', 'notices.delete',
+          'news.create', 'news.read', 'news.update', 'news.delete',
+          'hero-sliders.create', 'hero-sliders.read', 'hero-sliders.update', 'hero-sliders.delete',
+          'carousels.create', 'carousels.read', 'carousels.update', 'carousels.delete',
+          'holidays.create', 'holidays.read', 'holidays.update', 'holidays.delete',
+          'events.create', 'events.read', 'events.update', 'events.delete',
+          'support.create', 'support.read', 'support.update', 'support.delete',
+          'settings.read', 'settings.update',
+          'analytics.read',
+          'roles.create', 'roles.read', 'roles.update', 'roles.delete'
+        ],
+      },
+      {
+        name: 'academic_manager',
+        description: 'Academic Management',
+        hierarchy: 70,
+        permissionNames: [
+          'classes.create', 'classes.read', 'classes.update', 'classes.delete',
+          'attendance.create', 'attendance.read', 'attendance.update', 'attendance.delete',
+          'fees.create', 'fees.read', 'fees.update', 'fees.delete',
+          'results.create', 'results.read', 'results.update', 'results.delete',
+          'users.read'
+        ],
       },
       {
         name: 'Accountant',
@@ -130,7 +247,8 @@ module.exports = createRolesAndPermissions;
 
 // Run if called directly
 if (require.main === module) {
-  mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/school-portal')
+  require('dotenv').config();
+  mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/school-portal')
     .then(() => {
       console.log('Connected to MongoDB');
       return createRolesAndPermissions();

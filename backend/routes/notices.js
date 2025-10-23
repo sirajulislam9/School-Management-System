@@ -1,5 +1,5 @@
 const express = require('express');
-const { auth } = require('../middleware/auth');
+const { auth, requirePermission } = require('../middleware/auth');
 const Notice = require('../models/Notice');
 const multer = require('multer');
 const path = require('path');
@@ -124,8 +124,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', auth, upload.array('attachments', 10), async (req, res) => {
-  if (req.user.role !== 'teacher' && req.user.role !== 'admin' && req.user.role !== 'student') return res.status(403).json({ error: 'Not authorized' });
+router.post('/', auth, requirePermission('notices', 'create'), upload.array('attachments', 10), async (req, res) => {
 
   const { title, content, type, pinned, published, scheduledDate, targetTeacher } = req.body;
 
@@ -182,8 +181,7 @@ router.get('/download/:filename', (req, res) => {
 });
 
 // Update notice
-router.put('/:id', auth, upload.array('attachments', 10), async (req, res) => {
-  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+router.put('/:id', auth, requirePermission('notices', 'update'), upload.array('attachments', 10), async (req, res) => {
 
   const { title, content, type, pinned, published, scheduledDate } = req.body;
 
@@ -231,8 +229,7 @@ router.put('/:id', auth, upload.array('attachments', 10), async (req, res) => {
 });
 
 // Delete notice
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'teacher' && req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+router.delete('/:id', auth, requirePermission('notices', 'delete'), async (req, res) => {
 
   try {
     const notice = await Notice.findByIdAndDelete(req.params.id);

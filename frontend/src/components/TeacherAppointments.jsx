@@ -296,7 +296,7 @@ const TeacherAppointments = () => {
 
           {/* Appointments Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredClasses.map((cls, index) => (
+            {filteredClasses.map((cls) => (
               <motion.div
                 key={cls._id}
                 className="teacher-card bg-white/95 backdrop-blur-xl p-4 rounded-3xl shadow-2xl border border-white/20 hover:shadow-3xl transition-all duration-300"

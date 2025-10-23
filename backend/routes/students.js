@@ -1,5 +1,5 @@
 const express = require('express');
-const { auth, requireRole } = require('../middleware/auth');
+const { auth, requireRole, requirePermission } = require('../middleware/auth');
 const Student = require('../models/Student');
 const User = require('../models/User');
 const Class = require('../models/Class');
@@ -107,7 +107,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Get students by class (admin only)
-router.get('/class/:className', auth, requireRole('Super Admin'), async (req, res) => {
+router.get('/class/:className', auth, requirePermission('students', 'read'), async (req, res) => {
   try {
     const students = await Student.find({
       class: req.params.className,
@@ -123,7 +123,7 @@ router.get('/class/:className', auth, requireRole('Super Admin'), async (req, re
 });
 
 // Get next student ID for a class
-router.get('/next-id/:className', auth, requireRole('Super Admin'), async (req, res) => {
+router.get('/next-id/:className', auth, requirePermission('students', 'create'), async (req, res) => {
   try {
     const studentId = await Student.generateNextId(req.params.className);
     res.json({ studentId });
@@ -133,7 +133,7 @@ router.get('/next-id/:className', auth, requireRole('Super Admin'), async (req, 
 });
 
 // Get single student by ID
-router.get('/:id', auth, requireRole('Super Admin'), async (req, res) => {
+router.get('/:id', auth, requirePermission('students', 'read'), async (req, res) => {
   try {
     const student = await Student.findById(req.params.id)
       .populate('user', 'name email')
@@ -177,7 +177,7 @@ router.get('/student/:studentId', auth, async (req, res) => {
 });
 
 // Create student (admin only)
-router.post('/', auth, requireRole('Super Admin'), upload.single('profilePhoto'), async (req, res) => {
+router.post('/', auth, requirePermission('students', 'create'), upload.single('profilePhoto'), async (req, res) => {
   // Temporarily disable detailed logging for production
   // console.log('=== STUDENT CREATION REQUEST ===');
   // console.log('Headers:', req.headers);
@@ -328,7 +328,7 @@ router.post('/', auth, requireRole('Super Admin'), upload.single('profilePhoto')
 });
 
 // Update student (admin only)
-router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto'), async (req, res) => {
+router.put('/:id', auth, requirePermission('students', 'update'), upload.single('profilePhoto'), async (req, res) => {
 
 
   // Parse subjects array from FormData - handle both old and new formats
@@ -445,7 +445,7 @@ router.put('/:id', auth, requireRole('Super Admin'), upload.single('profilePhoto
 });
 
 // Delete student (admin only)
-router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
+router.delete('/:id', auth, requirePermission('students', 'delete'), async (req, res) => {
 
   try {
     const student = await Student.findById(req.params.id);
@@ -481,7 +481,7 @@ router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 });
 
 // Generate new login code for student
-router.post('/:id/generate-code', auth, requireRole('Super Admin'), async (req, res) => {
+router.post('/:id/generate-code', auth, requirePermission('students', 'update'), async (req, res) => {
 
   try {
     const student = await Student.findById(req.params.id);
@@ -506,7 +506,7 @@ router.post('/:id/generate-code', auth, requireRole('Super Admin'), async (req, 
 });
 
 // Clear all students (admin only)
-router.delete('/clear-all', auth, requireRole('Super Admin'), async (req, res) => {
+router.delete('/clear-all', auth, requirePermission('students', 'delete'), async (req, res) => {
 
   try {
     const result = await Student.deleteMany({});

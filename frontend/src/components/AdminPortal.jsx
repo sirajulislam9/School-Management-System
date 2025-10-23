@@ -16,6 +16,7 @@ import ExamSchedules from './ExamSchedules';
 import FeeManagement from './FeeManagement';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import SettingsManagement from './SettingsManagement';
+import RoleManagement from './RoleManagement';
 import EventManagement from './EventManagement';
 import SupportSystem from './SupportSystem';
 import { gsap } from 'gsap';
@@ -138,6 +139,24 @@ const AdminPortal = () => {
   const [studentSectionFilter, setStudentSectionFilter] = useState('');
   const [noticeTypeFilter, setNoticeTypeFilter] = useState('');
 
+  // Teacher management states
+  const [teacherSearchTerm, setTeacherSearchTerm] = useState('');
+  const [teacherRankFilter, setTeacherRankFilter] = useState('');
+  const [teacherStatusFilter, setTeacherStatusFilter] = useState('');
+  const [selectedTeachers, setSelectedTeachers] = useState([]);
+  const [teacherBulkOperationLoading, setTeacherBulkOperationLoading] = useState(false);
+
+  // Student management states
+  const [studentSearchTerm, setStudentSearchTerm] = useState('');
+  const [selectedStudents, setSelectedStudents] = useState([]);
+  const [studentBulkOperationLoading, setStudentBulkOperationLoading] = useState(false);
+
+  // Parent management states
+  const [parentSearchTerm, setParentSearchTerm] = useState('');
+  const [parentRelationshipFilter, setParentRelationshipFilter] = useState('');
+  const [selectedParents, setSelectedParents] = useState([]);
+  const [parentBulkOperationLoading, setParentBulkOperationLoading] = useState(false);
+
   // Map class levels from student format to subject format
   const mapClassLevel = (classLevel) => {
     const mapping = {
@@ -188,6 +207,11 @@ const AdminPortal = () => {
   // Edit state
   const [editingNoticeId, setEditingNoticeId] = useState(null);
   const [editingNewsId, setEditingNewsId] = useState(null);
+
+  // Scroll to top when active section changes
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeSection]);
 
   useEffect(() => {
     console.log('AdminPortal - Current user:', user);
@@ -300,6 +324,51 @@ const AdminPortal = () => {
   const filteredSubjects = subjects.filter(subject => {
     if (!routineForm.class) return true;
     return subject.applicableClassLevels && subject.applicableClassLevels.includes(routineForm.class);
+  });
+
+  // Filtered teachers for management
+  const filteredTeachers = teachers.filter(teacher => {
+    // Search filter
+    if (teacherSearchTerm && !teacher.name.toLowerCase().includes(teacherSearchTerm.toLowerCase()) &&
+        !teacher.teacherId?.toLowerCase().includes(teacherSearchTerm.toLowerCase()) &&
+        !teacher.subjects?.some(subject => subject.toLowerCase().includes(teacherSearchTerm.toLowerCase()))) {
+      return false;
+    }
+    // Rank filter
+    if (teacherRankFilter && teacher.rank !== teacherRankFilter) return false;
+    // Status filter
+    if (teacherStatusFilter && teacher.isActive !== (teacherStatusFilter === 'active')) return false;
+    return true;
+  });
+
+  // Filtered students for management
+  const filteredStudents = students.filter(student => {
+    // Search filter
+    if (studentSearchTerm && !student.name.toLowerCase().includes(studentSearchTerm.toLowerCase()) &&
+        !student.studentId?.toLowerCase().includes(studentSearchTerm.toLowerCase()) &&
+        !student.email?.toLowerCase().includes(studentSearchTerm.toLowerCase())) {
+      return false;
+    }
+    // Class filter (existing)
+    if (studentClassFilter && mapClassLevel(student.class.toString()) !== studentClassFilter) return false;
+    // Section filter (existing)
+    if (studentSectionFilter && student.section !== studentSectionFilter) return false;
+    return true;
+  });
+
+  // Filtered parents for management
+  const filteredParents = parents.filter(parent => {
+    // Search filter
+    if (parentSearchTerm && !parent.name.toLowerCase().includes(parentSearchTerm.toLowerCase()) &&
+        !parent.parentId?.toLowerCase().includes(parentSearchTerm.toLowerCase()) &&
+        !parent.email?.toLowerCase().includes(parentSearchTerm.toLowerCase())) {
+      return false;
+    }
+    // Relationship filter
+    if (parentRelationshipFilter && parent.relationship !== parentRelationshipFilter) {
+      return false;
+    }
+    return true;
   });
 
   // Enhanced subject filtering for subjects management
@@ -496,6 +565,210 @@ const AdminPortal = () => {
       console.error('Error deleting parent:', error);
       alert('Failed to delete parent. Please try again.');
     }
+  };
+
+  // Teacher management handlers
+  const handleSelectAllTeachers = () => {
+    if (selectedTeachers.length === filteredTeachers.length) {
+      setSelectedTeachers([]);
+    } else {
+      setSelectedTeachers(filteredTeachers.map(t => t._id));
+    }
+  };
+
+  const handleSelectTeacher = (teacherId) => {
+    setSelectedTeachers(prev =>
+      prev.includes(teacherId)
+        ? prev.filter(id => id !== teacherId)
+        : [...prev, teacherId]
+    );
+  };
+
+  const handleBulkTeacherStatusChange = async (isActive) => {
+    if (!window.confirm(`Are you sure you want to ${isActive ? 'activate' : 'deactivate'} ${selectedTeachers.length} teachers?`)) {
+      return;
+    }
+
+    setTeacherBulkOperationLoading(true);
+    try {
+      const updatePromises = selectedTeachers.map(id =>
+        axios.put(`http://localhost:5000/api/teachers/${id}`, { isActive }, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        })
+      );
+
+      await Promise.all(updatePromises);
+
+      // Refresh teachers
+      const response = await axios.get('http://localhost:5000/api/teachers/admin', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      setTeachers(response.data);
+      setSelectedTeachers([]);
+      alert(`${selectedTeachers.length} teachers ${isActive ? 'activated' : 'deactivated'} successfully!`);
+    } catch (error) {
+      console.error('Bulk teacher status change error:', error);
+      alert('Failed to update some teachers. Please try again.');
+    } finally {
+      setTeacherBulkOperationLoading(false);
+    }
+  };
+
+  const clearTeacherFilters = () => {
+    setTeacherSearchTerm('');
+    setTeacherRankFilter('');
+    setTeacherStatusFilter('');
+  };
+
+  // Student management handlers
+  const handleSelectAllStudents = () => {
+    if (selectedStudents.length === filteredStudents.length) {
+      setSelectedStudents([]);
+    } else {
+      setSelectedStudents(filteredStudents.map(s => s._id));
+    }
+  };
+
+  const handleSelectStudent = (studentId) => {
+    setSelectedStudents(prev =>
+      prev.includes(studentId)
+        ? prev.filter(id => id !== studentId)
+        : [...prev, studentId]
+    );
+  };
+
+  const handleBulkStudentStatusChange = async (isActive) => {
+    if (!window.confirm(`Are you sure you want to ${isActive ? 'activate' : 'deactivate'} ${selectedStudents.length} students?`)) {
+      return;
+    }
+
+    setStudentBulkOperationLoading(true);
+    try {
+      const updatePromises = selectedStudents.map(id =>
+        axios.put(`http://localhost:5000/api/students/${id}`, { isActive }, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        })
+      );
+
+      await Promise.all(updatePromises);
+
+      // Refresh students
+      const response = await axios.get('http://localhost:5000/api/students', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      setStudents(response.data);
+      setSelectedStudents([]);
+      alert(`${selectedStudents.length} students ${isActive ? 'activated' : 'deactivated'} successfully!`);
+    } catch (error) {
+      console.error('Bulk student status change error:', error);
+      alert('Failed to update some students. Please try again.');
+    } finally {
+      setStudentBulkOperationLoading(false);
+    }
+  };
+
+  const clearStudentFilters = () => {
+    setStudentSearchTerm('');
+    setStudentClassFilter('');
+    setStudentSectionFilter('');
+  };
+
+  // Parent management handlers
+  const handleSelectAllParents = () => {
+    if (selectedParents.length === filteredParents.length) {
+      setSelectedParents([]);
+    } else {
+      setSelectedParents(filteredParents.map(p => p._id));
+    }
+  };
+
+  const handleSelectParent = (parentId) => {
+    setSelectedParents(prev =>
+      prev.includes(parentId)
+        ? prev.filter(id => id !== parentId)
+        : [...prev, parentId]
+    );
+  };
+
+  const handleBulkParentDelete = async () => {
+    if (!window.confirm(`Are you sure you want to delete ${selectedParents.length} parents? This action cannot be undone.`)) {
+      return;
+    }
+
+    setParentBulkOperationLoading(true);
+    try {
+      const deletePromises = selectedParents.map(id =>
+        axios.delete(`http://localhost:5000/api/parents/${id}`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        })
+      );
+
+      await Promise.all(deletePromises);
+
+      // Refresh parents
+      const response = await axios.get('http://localhost:5000/api/parents', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      setParents(response.data);
+      setSelectedParents([]);
+      alert(`${selectedParents.length} parents deleted successfully!`);
+    } catch (error) {
+      console.error('Bulk parent delete error:', error);
+      alert('Failed to delete some parents. Please try again.');
+    } finally {
+      setParentBulkOperationLoading(false);
+    }
+  };
+
+  const clearParentFilters = () => {
+    setParentSearchTerm('');
+    setParentRelationshipFilter('');
+  };
+
+  // Export functionality
+  const exportToCSV = (data, filename, headers) => {
+    const csvContent = [
+      headers.join(','),
+      ...data.map(item =>
+        headers.map(header => {
+          const value = item[header] || '';
+          // Escape commas and quotes in CSV
+          return `"${String(value).replace(/"/g, '""')}"`;
+        }).join(',')
+      )
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const exportTeachers = () => {
+    const headers = ['name', 'teacherId', 'rank', 'educationQualification', 'researchSubject', 'contactNumber', 'subjects', 'experience', 'isActive'];
+    const filename = `teachers_${new Date().toISOString().split('T')[0]}.csv`;
+    exportToCSV(filteredTeachers, filename, headers);
+  };
+
+  const exportStudents = () => {
+    const headers = ['name', 'studentId', 'class', 'section', 'rollNumber', 'email', 'contactNumber', 'dateOfBirth', 'gender', 'address', 'isActive'];
+    const filename = `students_${new Date().toISOString().split('T')[0]}.csv`;
+    exportToCSV(filteredStudents, filename, headers);
+  };
+
+  const exportParents = () => {
+    const headers = ['name', 'parentId', 'relationship', 'occupation', 'email', 'phone', 'address', 'children'];
+    const filename = `parents_${new Date().toISOString().split('T')[0]}.csv`;
+    const dataWithChildrenCount = filteredParents.map(parent => ({
+      ...parent,
+      children: parent.children?.length || 0
+    }));
+    exportToCSV(dataWithChildrenCount, filename, headers);
   };
 
   const handleSubjectSubmit = async (e) => {
@@ -869,7 +1142,11 @@ const AdminPortal = () => {
           }
         });
         // Refresh notices
-        const response = await axios.get('http://localhost:5000/api/notices');
+        const response = await axios.get('http://localhost:5000/api/notices', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
         setNotices(response.data);
       } catch (err) {
         console.error('Failed to delete notice:', err);
@@ -1096,26 +1373,30 @@ const AdminPortal = () => {
     );
   }
 
-  if (!user || (user.role !== 'Admin' && user.role !== 'Super Admin')) {
+  if (!user) {
     return (
       <div className="text-center mt-10 p-8">
         <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md mx-auto">
           <h2 className="text-xl font-bold text-red-800 mb-4">Access Denied</h2>
           <p className="text-red-600 mb-4">
-            You need to be logged in as an administrator to access this page.
+            You need to be logged in to access this page.
           </p>
-          <div className="text-left bg-gray-50 p-4 rounded mb-4">
-            <h3 className="font-semibold text-gray-800 mb-2">Admin Login Credentials:</h3>
-            <p className="text-sm text-gray-600"><strong>Email:</strong> admin@school.com</p>
-            <p className="text-sm text-gray-600"><strong>Password:</strong> admin123</p>
-          </div>
           <p className="text-sm text-gray-500">
-            Current user: {user ? `${user.name} (${user.role})` : 'Not logged in'}
+            Current user: Not logged in
           </p>
         </div>
       </div>
     );
   }
+
+  // Define role permissions
+  const rolePermissions = {
+    'Super Admin': ['dashboard', 'teachers', 'students', 'parents', 'subjects', 'appoint-teachers', 'routines', 'exam-schedules', 'fees', 'notices', 'news', 'hero-sliders', 'carousels', 'holidays', 'events', 'support', 'analytics', 'settings', 'role-management'],
+    'admin': ['dashboard', 'teachers', 'students', 'parents', 'notices', 'news', 'hero-sliders', 'carousels', 'holidays', 'events', 'support'],
+    'academic_manager': ['dashboard', 'subjects', 'appoint-teachers', 'routines', 'exam-schedules', 'fees']
+  };
+
+  const userPermissions = rolePermissions[user.role] || ['dashboard'];
 
   if (loading) return <div className="text-center mt-10">Loading...</div>;
   if (error) return <div className="text-center mt-10 text-red-500">{error}</div>;
@@ -1375,7 +1656,7 @@ const AdminPortal = () => {
                       {selectedItem.teacherId || `TE-${selectedItem._id?.slice(-4).toUpperCase()}`}
                     </div>
                     {selectedItem.rank && (
-                      <div className="bg-purple-100 text-purple-800 text-sm px-3 py-1 rounded inline-block mb-4">
+                      <div className="bg-purple-100 text-purple-800 text-sm px-3 py-1 rounded inline-block mb-4 mx-2">
                         {selectedItem.rank}
                       </div>
                     )}
@@ -1402,8 +1683,8 @@ const AdminPortal = () => {
                         <p className="font-semibold mb-2">Subjects:</p>
                         <div className="flex flex-wrap gap-2">
                           {selectedItem.subjects.map(subject => (
-                            <span key={subject} className="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
-                              {subject}
+                            <span key={typeof subject === 'object' ? subject._id : subject} className="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                              {typeof subject === 'object' ? subject.name : subject}
                             </span>
                           ))}
                         </div>
@@ -3013,7 +3294,7 @@ const AdminPortal = () => {
         );
       case 'teachers': {
         // Sort teachers by rank priority
-        const sortedTeachers = [...teachers].sort((a, b) => {
+        const sortedTeachers = [...filteredTeachers].sort((a, b) => {
           const rankOrder = {
             'Principal': 1,
             'Vice Principal': 2,
@@ -3027,76 +3308,291 @@ const AdminPortal = () => {
         });
 
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Teachers</h2>
-              <button
-                onClick={() => setIsTeacherModalOpen(true)}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
               >
-                + Add Teacher
-              </button>
+                Manage Teachers
+              </motion.h2>
+              <div className="flex space-x-3">
+                <motion.button
+                  onClick={exportTeachers}
+                  className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.25 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <span className="flex items-center space-x-2">
+                    <span>📊</span>
+                    <span>Export CSV</span>
+                  </span>
+                </motion.button>
+                <motion.button
+                  onClick={() => setIsTeacherModalOpen(true)}
+                  className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <span className="flex items-center space-x-2">
+                    <span>+</span>
+                    <span>Add Teacher</span>
+                  </span>
+                </motion.button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {sortedTeachers.map((teacher) => (
-                <div key={teacher._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+            {/* Advanced Filters */}
+            <motion.div
+              className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 mb-8"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Search Teachers</label>
+                  <input
+                    type="text"
+                    value={teacherSearchTerm}
+                    onChange={(e) => setTeacherSearchTerm(e.target.value)}
+                    placeholder="Name, ID, or subject..."
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Rank</label>
+                  <select
+                    value={teacherRankFilter}
+                    onChange={(e) => setTeacherRankFilter(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
+                  >
+                    <option value="">All Ranks</option>
+                    <option value="Principal">Principal</option>
+                    <option value="Vice Principal">Vice Principal</option>
+                    <option value="Senior Teacher">Senior Teacher</option>
+                    <option value="Associate Teacher">Associate Teacher</option>
+                    <option value="Assistant Teacher">Assistant Teacher</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Status</label>
+                  <select
+                    value={teacherStatusFilter}
+                    onChange={(e) => setTeacherStatusFilter(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
+                  >
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+                <div className="flex space-x-2">
+                  <motion.button
+                    onClick={clearTeacherFilters}
+                    className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 shadow-lg transition-all duration-300"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    Clear All
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Bulk Actions */}
+            {selectedTeachers.length > 0 && (
+              <motion.div
+                className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-3xl p-6 mb-8 shadow-xl"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <span className="text-sm font-semibold text-blue-800">
+                      {selectedTeachers.length} teacher{selectedTeachers.length !== 1 ? 's' : ''} selected
+                    </span>
+                    <motion.button
+                      onClick={handleSelectAllTeachers}
+                      className="text-sm text-blue-600 hover:text-blue-800 underline font-medium"
+                      whileHover={{ scale: 1.05 }}
+                    >
+                      {selectedTeachers.length === filteredTeachers.length ? 'Deselect All' : 'Select All'}
+                    </motion.button>
+                  </div>
+                  <div className="flex space-x-3">
+                    <motion.button
+                      onClick={() => handleBulkTeacherStatusChange(true)}
+                      disabled={teacherBulkOperationLoading}
+                      className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white text-sm rounded-xl hover:from-green-600 hover:to-green-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {teacherBulkOperationLoading ? 'Activating...' : 'Activate Selected'}
+                    </motion.button>
+                    <motion.button
+                      onClick={() => handleBulkTeacherStatusChange(false)}
+                      disabled={teacherBulkOperationLoading}
+                      className="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white text-sm rounded-xl hover:from-red-600 hover:to-red-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {teacherBulkOperationLoading ? 'Deactivating...' : 'Deactivate Selected'}
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Teachers Grid */}
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              {sortedTeachers.map((teacher, index) => (
+                <motion.div
+                  key={teacher._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 group"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
                   <div className="flex flex-col h-full">
-                    <div className="flex-1">
-                      {/* Profile Photo */}
-                      <div className="h-32 bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg flex items-center justify-center mb-4">
-                        {teacher.profilePhoto ? (
-                          <img
-                            src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
-                            alt={teacher.name}
-                            className="w-full h-full object-cover rounded-lg"
-                          />
-                        ) : (
-                          <div className="text-4xl text-blue-400">👨‍🏫</div>
+                    {/* Selection Checkbox */}
+                    <div className="flex items-start mb-4">
+                      <motion.input
+                        type="checkbox"
+                        checked={selectedTeachers.includes(teacher._id)}
+                        onChange={() => handleSelectTeacher(teacher._id)}
+                        className="mt-1 mr-4 w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
+                        whileHover={{ scale: 1.1 }}
+                      />
+                      <div className="flex-1">
+                        {/* Profile Photo */}
+                        <motion.div
+                          className="h-32 bg-gradient-to-br from-blue-100 to-blue-200 rounded-2xl flex items-center justify-center mb-4 shadow-lg overflow-hidden"
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          {teacher.profilePhoto ? (
+                            <img
+                              src={`http://localhost:5000/api/teachers/photo/${teacher.profilePhoto.filename}`}
+                              alt={teacher.name}
+                              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            />
+                          ) : (
+                            <div className="text-5xl text-blue-400">👨‍🏫</div>
+                          )}
+                        </motion.div>
+
+                        <h3 className="font-bold text-xl text-gray-800 mb-2 group-hover:text-blue-600 transition-colors">{teacher.name}</h3>
+                        {teacher.rank && (
+                          <motion.span
+                            className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-purple-100 text-purple-800 mb-3"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            {teacher.rank}
+                          </motion.span>
                         )}
-                      </div>
+                        <div className="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full inline-block mb-3 font-medium">
+                          {teacher.teacherId || `TE-${teacher._id?.slice(-4).toUpperCase()}`}
+                        </div>
 
-                      <h3 className="font-bold text-lg mb-1">{teacher.name}</h3>
-                      {teacher.rank && (
-                        <p className="text-purple-600 font-medium text-sm mb-2">({teacher.rank})</p>
-                      )}
-                      <div className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded inline-block mb-2">
-                        {teacher.teacherId || `TE-${teacher._id?.slice(-4).toUpperCase()}`}
-                      </div>
-                      
-                      <p className="text-blue-600 text-sm mb-2">{teacher.educationQualification}</p>
-                      <p className="text-gray-600 text-sm mb-3">{teacher.researchSubject}</p>
+                        <div className="text-sm text-gray-600 mb-4 space-y-1">
+                          <p className="flex items-center space-x-2">
+                            <span className="text-blue-500">🎓</span>
+                            <span>{teacher.educationQualification}</span>
+                          </p>
+                          <p className="flex items-center space-x-2">
+                            <span className="text-green-500">🔬</span>
+                            <span>{teacher.researchSubject}</span>
+                          </p>
+                          <p className="flex items-center space-x-2">
+                            <span className="text-purple-500">📞</span>
+                            <span>{teacher.contactNumber}</span>
+                          </p>
+                          <p className="flex items-center space-x-2">
+                            <span className="text-orange-500">⭐</span>
+                            <span>{teacher.experience} years experience</span>
+                          </p>
+                        </div>
 
-                      <div className="text-sm text-gray-600">
-                        <p>📞 {teacher.contactNumber}</p>
-                        <p>📚 {teacher.subjects?.join(', ')}</p>
-                        <p>⭐ {teacher.experience} years experience</p>
+                        {teacher.subjects && teacher.subjects.length > 0 && (
+                          <div className="mb-4">
+                            <p className="font-semibold text-gray-700 mb-2 flex items-center space-x-2">
+                              <span className="text-indigo-500">📚</span>
+                              <span>Subjects:</span>
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {teacher.subjects.slice(0, 3).map((subject, idx) => (
+                                <motion.span
+                                  key={typeof subject === 'object' ? subject._id : subject}
+                                  className="px-3 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800"
+                                  whileHover={{ scale: 1.1, rotate: 5 }}
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  transition={{ delay: idx * 0.1 }}
+                                >
+                                  {typeof subject === 'object' ? subject.name : subject}
+                                </motion.span>
+                              ))}
+                              {teacher.subjects.length > 3 && (
+                                <span className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded-full">
+                                  +{teacher.subjects.length - 3} more
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                        Joined: {new Date(teacher.createdAt || Date.now()).toLocaleDateString()}
+                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100/50">
+                      <div className="text-xs text-gray-500 font-medium bg-gray-50/50 px-3 py-1 rounded-full">
+                        Joined: {new Date(teacher.createdAt || Date.now()).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <button
+                      <div className="flex items-center space-x-3">
+                        <motion.button
                           onClick={() => handleViewItem(teacher, 'teacher')}
-                          className="px-2 py-1 bg-purple-500 text-white text-xs rounded hover:bg-purple-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-2xl hover:from-purple-600 hover:to-purple-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="View Teacher"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          👁️ View
-                        </button>
-                        <button
+                          <span className="text-sm">👁️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => {
                             setSelectedTeacher(teacher);
                             setIsEditTeacherModalOpen(true);
                           }}
-                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Edit Teacher"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          ✏️ Edit
-                        </button>
-                        <button
+                          <span className="text-sm">✏️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => {
                             const confirmDeactivate = window.confirm(
                               `Are you sure you want to ${teacher.isActive ? 'deactivate' : 'activate'} ${teacher.name}?`
@@ -3105,167 +3601,474 @@ const AdminPortal = () => {
                               handleTeacherStatusChange(teacher._id, !teacher.isActive);
                             }
                           }}
-                          className={`px-2 py-1 text-white text-xs rounded transition duration-200 ${
+                          className={`p-3 text-white rounded-2xl transition-all duration-300 transform shadow-lg hover:shadow-xl ${
                             teacher.isActive
-                              ? 'bg-yellow-500 hover:bg-yellow-600'
-                              : 'bg-green-500 hover:bg-green-600'
+                              ? 'bg-gradient-to-r from-yellow-500 to-yellow-600 hover:from-yellow-600 hover:to-yellow-700'
+                              : 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700'
                           }`}
                           title={teacher.isActive ? 'Deactivate Teacher' : 'Activate Teacher'}
+                          whileHover={{ scale: 1.1, rotate: teacher.isActive ? -5 : 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          {teacher.isActive ? '🚫 Deactivate' : '✅ Activate'}
-                        </button>
+                          <span className="text-sm">{teacher.isActive ? '🚫' : '✅'}</span>
+                        </motion.button>
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
+
+            {filteredTeachers.length === 0 && teachers.length > 0 && (
+              <motion.div
+                className="text-center py-16 bg-gradient-to-r from-gray-50 to-gray-100 rounded-3xl shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-5xl mb-6"
+                  animate={{ scale: [1, 1.1, 1] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                >
+                  🔍
+                </motion.div>
+                <h3 className="text-xl font-bold text-gray-600 mb-3">No teachers match your filters</h3>
+                <p className="text-gray-500 text-sm mb-6">
+                  Try adjusting your search criteria or clear all filters.
+                </p>
+                <motion.button
+                  onClick={clearTeacherFilters}
+                  className="px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  Clear All Filters
+                </motion.button>
+              </motion.div>
+            )}
 
             {teachers.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">👨‍🏫</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Teachers Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, 10, -10, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  👨‍🏫
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Teachers Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
                   Add your first teacher to get started with faculty management.
                 </p>
-                <button
+                <motion.button
                   onClick={() => setIsTeacherModalOpen(true)}
-                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                  className="px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Add First Teacher
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         );
       }
       case 'parents':
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Parents</h2>
-              <button
-                onClick={() => setIsParentModalOpen(true)}
-                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
               >
-                + Add Parent
-              </button>
+                Manage Parents
+              </motion.h2>
+              <div className="flex space-x-3">
+                <motion.button
+                  onClick={exportParents}
+                  className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.25 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <span className="flex items-center space-x-2">
+                    <span>📊</span>
+                    <span>Export CSV</span>
+                  </span>
+                </motion.button>
+                <motion.button
+                  onClick={() => setIsParentModalOpen(true)}
+                  className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-6 py-3 rounded-2xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <span className="flex items-center space-x-2">
+                    <span>+</span>
+                    <span>Add Parent</span>
+                  </span>
+                </motion.button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {parents.map((parent) => (
-                <div key={parent._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+            {/* Advanced Filters */}
+            <motion.div
+              className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 mb-8"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Search Parents</label>
+                  <input
+                    type="text"
+                    value={parentSearchTerm}
+                    onChange={(e) => setParentSearchTerm(e.target.value)}
+                    placeholder="Name, ID, or email..."
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Relationship</label>
+                  <select
+                    value={parentRelationshipFilter}
+                    onChange={(e) => setParentRelationshipFilter(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
+                  >
+                    <option value="">All Relationships</option>
+                    <option value="Father">Father</option>
+                    <option value="Mother">Mother</option>
+                    <option value="Guardian">Guardian</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div className="flex space-x-2">
+                  <motion.button
+                    onClick={clearParentFilters}
+                    className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 shadow-lg transition-all duration-300"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    Clear All
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Bulk Actions */}
+            {selectedParents.length > 0 && (
+              <motion.div
+                className="bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-3xl p-6 mb-8 shadow-xl"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <span className="text-sm font-semibold text-purple-800">
+                      {selectedParents.length} parent{selectedParents.length !== 1 ? 's' : ''} selected
+                    </span>
+                    <motion.button
+                      onClick={handleSelectAllParents}
+                      className="text-sm text-purple-600 hover:text-purple-800 underline font-medium"
+                      whileHover={{ scale: 1.05 }}
+                    >
+                      {selectedParents.length === filteredParents.length ? 'Deselect All' : 'Select All'}
+                    </motion.button>
+                  </div>
+                  <div className="flex space-x-3">
+                    <motion.button
+                      onClick={handleBulkParentDelete}
+                      disabled={parentBulkOperationLoading}
+                      className="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white text-sm rounded-xl hover:from-red-600 hover:to-red-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {parentBulkOperationLoading ? 'Deleting...' : 'Delete Selected'}
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Parents Grid */}
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              {filteredParents.map((parent, index) => (
+                <motion.div
+                  key={parent._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 group overflow-hidden"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
                   <div className="flex flex-col h-full">
-                    <div className="flex-1">
-                      {/* Profile Photo */}
-                      <div className="h-32 bg-gradient-to-br from-green-100 to-green-200 rounded-lg flex items-center justify-center mb-4">
-                        <div className="text-4xl text-green-400">👨‍👩‍👧‍👦</div>
-                      </div>
+                    {/* Selection Checkbox */}
+                    <div className="flex items-start mb-4">
+                      <motion.input
+                        type="checkbox"
+                        checked={selectedParents.includes(parent._id)}
+                        onChange={() => handleSelectParent(parent._id)}
+                        className="mt-1 mr-4 w-4 h-4 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+                        whileHover={{ scale: 1.1 }}
+                      />
+                      <div className="flex-1">
+                        {/* Profile Photo */}
+                        <motion.div
+                          className="h-32 bg-gradient-to-br from-purple-100 to-pink-100 rounded-2xl flex items-center justify-center mb-4 shadow-lg overflow-hidden"
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          <div className="text-5xl text-purple-400">👨‍👩‍👧‍👦</div>
+                        </motion.div>
 
-                      <h3 className="font-bold text-lg mb-2">{parent.name}</h3>
-                      <div className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mb-2 inline-block">
-                        {parent.parentId || `PA-${parent._id?.slice(-4).toUpperCase()}`}
-                      </div>
-                      <p className="text-gray-600 text-sm mb-2">
-                        {parent.relationship} • {parent.occupation}
-                      </p>
+                        <h3 className="font-bold text-xl text-gray-800 mb-2 group-hover:text-purple-600 transition-colors">{parent.name}</h3>
+                        <div className="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full inline-block mb-3 font-medium">
+                          {parent.parentId || `PA-${parent._id?.slice(-4).toUpperCase()}`}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 mb-4">
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-sm font-semibold bg-purple-100 text-purple-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            {parent.relationship}
+                          </motion.span>
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-sm font-semibold bg-pink-100 text-pink-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            {parent.occupation}
+                          </motion.span>
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            👶 {parent.children?.length || 0} children
+                          </motion.span>
+                        </div>
 
-                      <div className="text-sm text-gray-600">
-                        <p>📧 {parent.email}</p>
-                        <p>📞 {parent.phone}</p>
-                        <p>🏠 {parent.address}</p>
-                        <p>👶 {parent.children?.length || 0} children</p>
+                        <div className="text-sm text-gray-600 mb-4 space-y-1">
+                           <p className="flex items-center space-x-2">
+                             <span className="text-blue-500">📧</span>
+                             <span className="break-words">{parent.email}</span>
+                           </p>
+                           <p className="flex items-center space-x-2">
+                             <span className="text-green-500">📞</span>
+                             <span>{parent.phone}</span>
+                           </p>
+                           <p className="flex items-center space-x-2">
+                             <span className="text-orange-500">🏠</span>
+                             <span className="break-words">{parent.address}</span>
+                           </p>
+                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                        Joined: {new Date(parent.createdAt || Date.now()).toLocaleDateString()}
+                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100/50">
+                      <div className="text-xs text-gray-500 font-medium bg-gray-50/50 px-3 py-1 rounded-full">
+                        Joined: {new Date(parent.createdAt || Date.now()).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <button
+                      <div className="flex items-center space-x-3">
+                        <motion.button
                           onClick={() => handleViewItem(parent, 'parent')}
-                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="View Parent"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          👁️ View
-                        </button>
-                        <button
+                          <span className="text-sm">👁️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => {
                             setSelectedParent(parent);
                             setIsEditParentModalOpen(true);
                           }}
-                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-2xl hover:from-purple-600 hover:to-purple-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Edit Parent"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          ✏️ Edit
-                        </button>
-                        <button
+                          <span className="text-sm">✏️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => {
-                            const confirmDeactivate = window.confirm(
+                            const confirmDelete = window.confirm(
                               `Are you sure you want to delete ${parent.name}?`
                             );
-                            if (confirmDeactivate) {
+                            if (confirmDelete) {
                               handleParentDelete(parent._id);
                             }
                           }}
-                          className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Delete Parent"
+                          whileHover={{ scale: 1.1, rotate: -5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          🗑️ Delete
-                        </button>
+                          <span className="text-sm">🗑️</span>
+                        </motion.button>
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
+
+            {filteredParents.length === 0 && parents.length > 0 && (
+              <motion.div
+                className="text-center py-16 bg-gradient-to-r from-gray-50 to-gray-100 rounded-3xl shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-5xl mb-6"
+                  animate={{ scale: [1, 1.1, 1] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                >
+                  🔍
+                </motion.div>
+                <h3 className="text-xl font-bold text-gray-600 mb-3">No parents match your filters</h3>
+                <p className="text-gray-500 text-sm mb-6">
+                  Try adjusting your search criteria or clear all filters.
+                </p>
+                <motion.button
+                  onClick={clearParentFilters}
+                  className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-2xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  Clear All Filters
+                </motion.button>
+              </motion.div>
+            )}
 
             {parents.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">👨‍👩‍👧‍👦</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Parents Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, 10, -10, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  👨‍👩‍👧‍👦
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Parents Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
                   Add your first parent to get started with parent management.
                 </p>
-                <button
+                <motion.button
                   onClick={() => setIsParentModalOpen(true)}
-                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                  className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-2xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Add First Parent
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         );
       case 'students': {
-        const filteredStudents = students.filter(student => {
-          if (studentClassFilter && mapClassLevel(student.class.toString()) !== studentClassFilter) return false;
-          if (studentSectionFilter && student.section !== studentSectionFilter) return false;
-          return true;
-        });
-
         return (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Manage Students</h2>
-              <button
-                onClick={() => setIsStudentModalOpen(true)}
-                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
               >
-                + Add Student
-              </button>
+                Manage Students
+              </motion.h2>
+              <div className="flex space-x-3">
+                <motion.button
+                  onClick={exportStudents}
+                  className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.25 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <span className="flex items-center space-x-2">
+                    <span>📊</span>
+                    <span>Export CSV</span>
+                  </span>
+                </motion.button>
+                <motion.button
+                  onClick={() => setIsStudentModalOpen(true)}
+                  className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <span className="flex items-center space-x-2">
+                    <span>+</span>
+                    <span>Add Student</span>
+                  </span>
+                </motion.button>
+              </div>
             </div>
 
-            {/* Filters */}
-            <div className="bg-white p-4 rounded-lg shadow mb-6">
-              <div className="flex flex-wrap gap-4 items-end">
+            {/* Advanced Filters */}
+            <motion.div
+              className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 mb-8"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Search Students</label>
+                  <input
+                    type="text"
+                    value={studentSearchTerm}
+                    onChange={(e) => setStudentSearchTerm(e.target.value)}
+                    placeholder="Name, ID, or email..."
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Class</label>
                   <select
                     value={studentClassFilter}
                     onChange={(e) => setStudentClassFilter(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   >
                     <option value="">All Classes</option>
                     {classes.map(cls => (
@@ -3274,11 +4077,11 @@ const AdminPortal = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Section</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Section</label>
                   <select
                     value={studentSectionFilter}
                     onChange={(e) => setStudentSectionFilter(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white/50 backdrop-blur-sm"
                   >
                     <option value="">All Sections</option>
                     <option value="A">Section A</option>
@@ -3287,71 +4090,180 @@ const AdminPortal = () => {
                     <option value="D">Section D</option>
                   </select>
                 </div>
-                <button
-                  onClick={() => { setStudentClassFilter(''); setStudentSectionFilter(''); }}
-                  className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
-                >
-                  Clear Filters
-                </button>
+                <div className="flex space-x-2">
+                  <motion.button
+                    onClick={clearStudentFilters}
+                    className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 shadow-lg transition-all duration-300"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    Clear All
+                  </motion.button>
+                </div>
               </div>
-            </div>
+            </motion.div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredStudents.map((student) => (
-                <div key={student._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
+            {/* Bulk Actions */}
+            {selectedStudents.length > 0 && (
+              <motion.div
+                className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-3xl p-6 mb-8 shadow-xl"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <span className="text-sm font-semibold text-green-800">
+                      {selectedStudents.length} student{selectedStudents.length !== 1 ? 's' : ''} selected
+                    </span>
+                    <motion.button
+                      onClick={handleSelectAllStudents}
+                      className="text-sm text-green-600 hover:text-green-800 underline font-medium"
+                      whileHover={{ scale: 1.05 }}
+                    >
+                      {selectedStudents.length === filteredStudents.length ? 'Deselect All' : 'Select All'}
+                    </motion.button>
+                  </div>
+                  <div className="flex space-x-3">
+                    <motion.button
+                      onClick={() => handleBulkStudentStatusChange(true)}
+                      disabled={studentBulkOperationLoading}
+                      className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white text-sm rounded-xl hover:from-green-600 hover:to-green-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {studentBulkOperationLoading ? 'Activating...' : 'Activate Selected'}
+                    </motion.button>
+                    <motion.button
+                      onClick={() => handleBulkStudentStatusChange(false)}
+                      disabled={studentBulkOperationLoading}
+                      className="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white text-sm rounded-xl hover:from-red-600 hover:to-red-700 disabled:opacity-50 shadow-lg transition-all duration-300"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {studentBulkOperationLoading ? 'Deactivating...' : 'Deactivate Selected'}
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Students Grid */}
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              {filteredStudents.map((student, index) => (
+                <motion.div
+                  key={student._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 group"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
                   <div className="flex flex-col h-full">
-                    <div className="flex-1">
-                      {/* Profile Photo */}
-                      <div className="h-32 bg-gradient-to-br from-green-100 to-green-200 rounded-lg flex items-center justify-center mb-4">
-                        {student.profilePhoto ? (
-                          <img
-                            src={`http://localhost:5000/api/students/photo/${student.profilePhoto.filename}`}
-                            alt={student.name}
-                            className="w-full h-full object-cover rounded-lg"
-                          />
-                        ) : (
-                          <div className="text-4xl text-green-400">👨‍🎓</div>
-                        )}
-                      </div>
+                    {/* Selection Checkbox */}
+                    <div className="flex items-start mb-4">
+                      <motion.input
+                        type="checkbox"
+                        checked={selectedStudents.includes(student._id)}
+                        onChange={() => handleSelectStudent(student._id)}
+                        className="mt-1 mr-4 w-4 h-4 text-green-600 bg-gray-100 border-gray-300 rounded focus:ring-green-500 focus:ring-2"
+                        whileHover={{ scale: 1.1 }}
+                      />
+                      <div className="flex-1">
+                        {/* Profile Photo */}
+                        <motion.div
+                          className="h-32 bg-gradient-to-br from-green-100 to-green-200 rounded-2xl flex items-center justify-center mb-4 shadow-lg overflow-hidden"
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          {student.profilePhoto ? (
+                            <img
+                              src={`http://localhost:5000/api/students/photo/${student.profilePhoto.filename}`}
+                              alt={student.name}
+                              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            />
+                          ) : (
+                            <div className="text-5xl text-green-400">👨‍🎓</div>
+                          )}
+                        </motion.div>
 
-                      <h3 className="font-bold text-lg mb-2">{student.name}</h3>
-                      <div className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mb-2 inline-block">
-                        {student.studentId}
-                      </div>
-                      <p className="text-gray-600 text-sm mb-2">
-                        Class {student.class} - Section {student.section} - Roll {student.rollNumber}
-                      </p>
+                        <h3 className="font-bold text-xl text-gray-800 mb-2 group-hover:text-green-600 transition-colors">{student.name}</h3>
+                        <div className="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full inline-block mb-3 font-medium">
+                          {student.studentId}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 mb-4">
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            Class {student.class}
+                          </motion.span>
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-sm font-semibold bg-blue-100 text-blue-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            Section {student.section}
+                          </motion.span>
+                          <motion.span
+                            className="px-3 py-1 rounded-full text-sm font-semibold bg-purple-100 text-purple-800"
+                            whileHover={{ scale: 1.05 }}
+                          >
+                            Roll {student.rollNumber}
+                          </motion.span>
+                        </div>
 
-                      <div className="text-sm text-gray-600">
-                        <p>📧 {student.email}</p>
-                        <p>📞 {student.contactNumber}</p>
-                        <p>🎂 {new Date(student.dateOfBirth).toLocaleDateString()}</p>
+                        <div className="text-sm text-gray-600 mb-4 space-y-1">
+                          <p className="flex items-center space-x-2">
+                            <span className="text-blue-500">📧</span>
+                            <span>{student.email}</span>
+                          </p>
+                          <p className="flex items-center space-x-2">
+                            <span className="text-green-500">📞</span>
+                            <span>{student.contactNumber}</span>
+                          </p>
+                          <p className="flex items-center space-x-2">
+                            <span className="text-orange-500">🎂</span>
+                            <span>{new Date(student.dateOfBirth).toLocaleDateString()}</span>
+                          </p>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                        Joined: {new Date(student.createdAt || Date.now()).toLocaleDateString()}
+                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100/50">
+                      <div className="text-xs text-gray-500 font-medium bg-gray-50/50 px-3 py-1 rounded-full">
+                        Joined: {new Date(student.createdAt || Date.now()).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <button
+                      <div className="flex items-center space-x-3">
+                        <motion.button
                           onClick={() => handleViewItem(student, 'student')}
-                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="View Student"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          👁️ View
-                        </button>
-                        <button
+                          <span className="text-sm">👁️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => {
                             setSelectedStudent(student);
                             setIsEditStudentModalOpen(true);
                           }}
-                          className="px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition duration-200"
+                          className="p-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-2xl hover:from-green-600 hover:to-green-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           title="Edit Student"
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          ✏️ Edit
-                        </button>
-                        <button
+                          <span className="text-sm">✏️</span>
+                        </motion.button>
+                        <motion.button
                           onClick={() => {
                             const confirmDeactivate = window.confirm(
                               `Are you sure you want to ${student.isActive ? 'deactivate' : 'activate'} ${student.name}?`
@@ -3360,38 +4272,82 @@ const AdminPortal = () => {
                               handleStudentStatusChange(student._id, !student.isActive);
                             }
                           }}
-                          className={`px-2 py-1 text-white text-xs rounded transition duration-200 ${
+                          className={`p-3 text-white rounded-2xl transition-all duration-300 transform shadow-lg hover:shadow-xl ${
                             student.isActive
-                              ? 'bg-yellow-500 hover:bg-yellow-600'
-                              : 'bg-green-500 hover:bg-green-600'
+                              ? 'bg-gradient-to-r from-yellow-500 to-yellow-600 hover:from-yellow-600 hover:to-yellow-700'
+                              : 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700'
                           }`}
                           title={student.isActive ? 'Deactivate Student' : 'Activate Student'}
+                          whileHover={{ scale: 1.1, rotate: student.isActive ? -5 : 5 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          {student.isActive ? '🚫 Deactivate' : '✅ Activate'}
-                        </button>
+                          <span className="text-sm">{student.isActive ? '🚫' : '✅'}</span>
+                        </motion.button>
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
+
+            {filteredStudents.length === 0 && students.length > 0 && (
+              <motion.div
+                className="text-center py-16 bg-gradient-to-r from-gray-50 to-gray-100 rounded-3xl shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-5xl mb-6"
+                  animate={{ scale: [1, 1.1, 1] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                >
+                  🔍
+                </motion.div>
+                <h3 className="text-xl font-bold text-gray-600 mb-3">No students match your filters</h3>
+                <p className="text-gray-500 text-sm mb-6">
+                  Try adjusting your search criteria or clear all filters.
+                </p>
+                <motion.button
+                  onClick={clearStudentFilters}
+                  className="px-8 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  Clear All Filters
+                </motion.button>
+              </motion.div>
+            )}
 
             {students.length === 0 && (
-              <div className="text-center py-12 bg-white rounded-xl border-2 border-dashed border-gray-300">
-                <div className="text-5xl mb-4">👨‍🎓</div>
-                <h3 className="text-xl font-bold text-gray-600 mb-2">No Students Yet</h3>
-                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-4">
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, 10, -10, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  👨‍🎓
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Students Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
                   Add your first student to get started with student management.
                 </p>
-                <button
+                <motion.button
                   onClick={() => setIsStudentModalOpen(true)}
-                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
+                  className="px-8 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Add First Student
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         );
       }
       case 'subjects': {
@@ -5313,6 +6269,8 @@ const AdminPortal = () => {
         return <EventManagement />;
       case 'support':
         return <SupportSystem />;
+      case 'role-management':
+        return <RoleManagement />;
       default:
         return <div>Section not found</div>;
     }
@@ -5353,52 +6311,85 @@ const AdminPortal = () => {
         {/* Navigation Menu */}
         <div className="p-6">
           <nav className="space-y-2">
-            {[
-              { id: 'dashboard', label: 'Dashboard', icon: '📊', color: 'red' },
-              { id: 'teachers', label: 'Teachers', icon: '👨‍🏫', color: 'red', section: 'User Management' },
-              { id: 'students', label: 'Students', icon: '👨‍🎓', color: 'red', section: 'User Management' },
-              { id: 'parents', label: 'Parents', icon: '👨‍👩‍👧‍👦', color: 'red', section: 'User Management' },
-              { id: 'subjects', label: 'Subjects', icon: '📚', color: 'blue', section: 'Academic Management' },
-              { id: 'appoint-teachers', label: 'Teacher Appointments', icon: '👨‍🏫', color: 'blue', section: 'Academic Management' },
-              { id: 'routines', label: 'Class Schedules', icon: '📅', color: 'blue', section: 'Academic Management' },
-              { id: 'exam-schedules', label: 'Exam Schedules', icon: '📝', color: 'blue', section: 'Academic Management' },
-              { id: 'fees', label: 'Fee Collection', icon: '💰', color: 'green' },
-              { id: 'analytics', label: 'Analytics Dashboard', icon: '📊', color: 'purple' },
-              { id: 'notices', label: 'Notices', icon: '📢', color: 'red', section: 'Content Management' },
-              { id: 'news', label: 'News', icon: '📰', color: 'red', section: 'Content Management' },
-              { id: 'hero-sliders', label: 'Hero Sliders', icon: '🎠', color: 'red', section: 'Content Management' },
-              { id: 'carousels', label: 'Carousels', icon: '🎡', color: 'red', section: 'Content Management' },
-              { id: 'holidays', label: 'Holidays', icon: '🎉', color: 'red', section: 'Content Management' },
-              { id: 'events', label: 'Events', icon: '📅', color: 'red', section: 'Content Management' },
-              { id: 'support', label: 'Support & Helpdesk', icon: '🆘', color: 'red', section: 'Content Management' },
-              { id: 'settings', label: 'Settings & Configuration', icon: '⚙️', color: 'indigo' }
-            ].map((item, index) => (
-              <div key={item.id}>
-                {item.section && (
-                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2 mt-6 first:mt-0">
-                    {item.section}
+            {(() => {
+              const menuItems = [
+                { id: 'dashboard', label: 'Dashboard', icon: '📊', color: 'red' },
+                { id: 'teachers', label: 'Teachers', icon: '👨‍🏫', color: 'red', section: 'User Management' },
+                { id: 'students', label: 'Students', icon: '👨‍🎓', color: 'red', section: 'User Management' },
+                { id: 'parents', label: 'Parents', icon: '👨‍👩‍👧‍👦', color: 'red', section: 'User Management' },
+                { id: 'subjects', label: 'Subjects', icon: '📚', color: 'blue', section: 'Academic Management' },
+                { id: 'appoint-teachers', label: 'Teacher Appointments', icon: '👨‍🏫', color: 'blue', section: 'Academic Management' },
+                { id: 'routines', label: 'Class Schedules', icon: '📅', color: 'blue', section: 'Academic Management' },
+                { id: 'exam-schedules', label: 'Exam Schedules', icon: '📝', color: 'blue', section: 'Academic Management' },
+                { id: 'fees', label: 'Fee Collection', icon: '💰', color: 'green', section: 'Academic Management' },
+                { id: 'notices', label: 'Notices', icon: '📢', color: 'red', section: 'Content Management' },
+                { id: 'news', label: 'News', icon: '📰', color: 'red', section: 'Content Management' },
+                { id: 'hero-sliders', label: 'Hero Sliders', icon: '🎠', color: 'red', section: 'Content Management' },
+                { id: 'carousels', label: 'Carousels', icon: '🎡', color: 'red', section: 'Content Management' },
+                { id: 'holidays', label: 'Holidays', icon: '🎉', color: 'red', section: 'Content Management' },
+                { id: 'events', label: 'Events', icon: '📅', color: 'red', section: 'Content Management' },
+                { id: 'support', label: 'Support & Helpdesk', icon: '🆘', color: 'red', section: 'Content Management' },
+                { id: 'role-management', label: 'Role Management', icon: '👥', color: 'purple', section: 'System Management' },
+                { id: 'analytics', label: 'Analytics Dashboard', icon: '📊', color: 'purple', section: 'System Management' },
+                { id: 'settings', label: 'Settings & Configuration', icon: '⚙️', color: 'indigo', section: 'System Management' }
+              ];
+
+              // Filter menu items based on user permissions
+              const filteredMenuItems = menuItems.filter(item => userPermissions.includes(item.id));
+
+              // Sort items by section to group them in specific order
+              const sectionOrder = {
+                '': 1, // Dashboard (no section)
+                'User Management': 2,
+                'Academic Management': 3,
+                'Content Management': 4,
+                'System Management': 5
+              };
+
+              const sortedMenuItems = [...filteredMenuItems].sort((a, b) => {
+                const aSection = a.section || '';
+                const bSection = b.section || '';
+                const aOrder = sectionOrder[aSection] || 999;
+                const bOrder = sectionOrder[bSection] || 999;
+
+                if (aOrder !== bOrder) return aOrder - bOrder;
+                return 0;
+              });
+
+              let currentSection = null;
+              return sortedMenuItems.map((item, index) => {
+                const showSection = item.section && item.section !== currentSection;
+                if (showSection) currentSection = item.section;
+
+                return (
+                  <div key={item.id}>
+                    {showSection && (
+                      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 mb-2 mt-6">
+                        {item.section}
+                      </div>
+                    )}
+                    <button
+                      onClick={() => setActiveSection(item.id)}
+                      className={`admin-menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
+                        activeSection === item.id
+                          ? `bg-${item.color}-500 text-white shadow-xl shadow-${item.color}-500/25`
+                          : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
+                      }`}
+                      style={{ animationDelay: `${index * 50}ms` }}
+                    >
+                      <div className="flex items-center space-x-3">
+                        <span className={`text-lg transition-transform duration-300 ${
+                          activeSection === item.id ? 'scale-110' : 'group-hover:scale-110'
+                        }`}>
+                          {item.icon}
+                        </span>
+                        <span className="font-medium">{item.label}</span>
+                      </div>
+                    </button>
                   </div>
-                )}
-                <button
-                  onClick={() => setActiveSection(item.id)}
-                  className={`admin-menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
-                    activeSection === item.id
-                      ? `bg-${item.color}-500 text-white shadow-xl shadow-${item.color}-500/25`
-                      : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
-                  }`}
-                  style={{ animationDelay: `${index * 50}ms` }}
-                >
-                  <div className="flex items-center space-x-3">
-                    <span className={`text-lg transition-transform duration-300 ${
-                      activeSection === item.id ? 'scale-110' : 'group-hover:scale-110'
-                    }`}>
-                      {item.icon}
-                    </span>
-                    <span className="font-medium">{item.label}</span>
-                  </div>
-                </button>
-              </div>
-            ))}
+                );
+              });
+            })()}
             <div className="pt-4 border-t border-gray-100/50">
               <button
                 onClick={handleLogout}
@@ -5443,7 +6434,7 @@ const AdminPortal = () => {
 
         {/* Content Area */}
         <main className="flex-1 p-4 lg:p-8 overflow-y-auto">
-          <div className="max-w-7xl mx-auto">
+          <div className={activeSection === 'routines' ? 'w-full' : 'max-w-7xl mx-auto'}>
             {renderContent()}
           </div>
         </main>

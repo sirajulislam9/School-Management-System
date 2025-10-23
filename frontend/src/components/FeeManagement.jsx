@@ -1567,6 +1567,11 @@ const FeeManagement = () => {
                 </tfoot>
               </table>
 
+              {/* Amount in Words */}
+              <div className="text-center text-sm mb-4">
+                <p><strong>In Words:</strong> {numberToWords(selectedInvoice.totalAmount)}</p>
+              </div>
+
               {/* Signatures */}
               <div className="flex justify-between mt-8">
                 <div className="text-center">

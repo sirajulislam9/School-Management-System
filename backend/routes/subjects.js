@@ -1,5 +1,5 @@
 const express = require('express');
-const { auth } = require('../middleware/auth');
+const { auth, requirePermission } = require('../middleware/auth');
 const Subject = require('../models/Subject');
 const subjectLists = require('../data/subjects');
 
@@ -67,10 +67,7 @@ router.get('/:id', auth, async (req, res) => {
 });
 
 // Create subject (admin only)
-router.post('/', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.post('/', auth, requirePermission('subjects', 'create'), async (req, res) => {
 
   const { name, type, papers, applicableClassLevels } = req.body;
 
@@ -98,10 +95,7 @@ router.post('/', auth, async (req, res) => {
 });
 
 // Update subject (admin only)
-router.put('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.put('/:id', auth, requirePermission('subjects', 'update'), async (req, res) => {
 
   const { name, type, papers, applicableClassLevels } = req.body;
 
@@ -124,10 +118,7 @@ router.put('/:id', auth, async (req, res) => {
 });
 
 // Clear all subjects (admin only)
-router.delete('/clear-all', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.delete('/clear-all', auth, requirePermission('subjects', 'delete'), async (req, res) => {
 
   try {
     const result = await Subject.deleteMany({});
@@ -141,10 +132,7 @@ router.delete('/clear-all', auth, async (req, res) => {
 });
 
 // Clear duplicate subjects by class (admin only)
-router.delete('/clear-duplicates', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.delete('/clear-duplicates', auth, requirePermission('subjects', 'delete'), async (req, res) => {
 
   try {
     const duplicates = await Subject.aggregate([
@@ -193,10 +181,7 @@ router.delete('/clear-duplicates', auth, async (req, res) => {
 });
 
 // Delete subject (admin only)
-router.delete('/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.delete('/:id', auth, requirePermission('subjects', 'delete'), async (req, res) => {
 
   try {
     const subject = await Subject.findById(req.params.id);
@@ -224,10 +209,7 @@ router.get('/predefined/:level', auth, (req, res) => {
 });
 
 // Seed subjects from predefined data (admin only)
-router.post('/seed', auth, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
+router.post('/seed', auth, requirePermission('subjects', 'create'), async (req, res) => {
 
   try {
     // Create subjects from predefined lists

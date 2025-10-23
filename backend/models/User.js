@@ -31,27 +31,44 @@ userSchema.virtual('roleName').get(async function() {
 
 // Method to check if user has permission
 userSchema.methods.hasPermission = async function(resource, action) {
-  const Role = mongoose.model('Role');
-  const Permission = mongoose.model('Permission');
+  try {
+    const Role = mongoose.model('Role');
+    const Permission = mongoose.model('Permission');
 
-  // Get user's role
-  const role = await Role.findById(this.role).populate('permissions');
-  if (!role) return false;
+    console.log(`Checking permission for user ${this._id}: ${resource}.${action}`);
 
-  // Check if permission is denied
-  const deniedPerm = await Permission.findOne({ resource, action });
-  if (deniedPerm && this.deniedPermissions.includes(deniedPerm._id)) {
-    return false;
+    // Get user's role
+    const role = await Role.findById(this.role).populate('permissions');
+    if (!role) {
+      console.log(`Role not found for user ${this._id}`);
+      return false;
+    }
+
+    console.log(`User role: ${role.name}, permissions count: ${role.permissions.length}`);
+
+    // Check if permission is denied
+    const deniedPerm = await Permission.findOne({ resource, action });
+    if (deniedPerm && this.deniedPermissions.includes(deniedPerm._id)) {
+      console.log(`Permission ${resource}.${action} is explicitly denied for user ${this._id}`);
+      return false;
+    }
+
+    // Check additional permissions
+    const additionalPerm = await Permission.findOne({ resource, action });
+    if (additionalPerm && this.additionalPermissions.includes(additionalPerm._id)) {
+      console.log(`Permission ${resource}.${action} granted via additional permissions for user ${this._id}`);
+      return true;
+    }
+
+    // Check role permissions
+    const hasRolePermission = role.permissions.some(perm => perm.resource === resource && perm.action === action);
+    console.log(`Role permission check for ${resource}.${action}: ${hasRolePermission}`);
+
+    return hasRolePermission;
+  } catch (error) {
+    console.error(`Error checking permission ${resource}.${action} for user ${this._id}:`, error);
+    throw error;
   }
-
-  // Check additional permissions
-  const additionalPerm = await Permission.findOne({ resource, action });
-  if (additionalPerm && this.additionalPermissions.includes(additionalPerm._id)) {
-    return true;
-  }
-
-  // Check role permissions
-  return role.permissions.some(perm => perm.resource === resource && perm.action === action);
 };
 
 module.exports = mongoose.model('User', userSchema);

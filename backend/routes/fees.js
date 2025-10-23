@@ -3,7 +3,7 @@ const router = express.Router();
 const Fee = require('../models/Fee');
 const User = require('../models/User');
 const Class = require('../models/Class');
-const { auth } = require('../middleware/auth');
+const { auth, requirePermission } = require('../middleware/auth');
 
 // Get all fees with filters
 router.get('/', auth, async (req, res) => {
@@ -36,7 +36,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Create a new fee invoice with multiple items
-router.post('/', auth, async (req, res) => {
+router.post('/', auth, requirePermission('fees', 'create'), async (req, res) => {
   try {
     const { student, class: classId, feeItems, dueDate, description, academicYear, semester, payableDate, memoNumber } = req.body;
 
@@ -95,7 +95,7 @@ router.post('/', auth, async (req, res) => {
 });
 
 // Update a fee (including payment and invoice details)
-router.put('/:id', auth, async (req, res) => {
+router.put('/:id', auth, requirePermission('fees', 'update'), async (req, res) => {
   try {
     const { status, paymentDate, paymentMethod, transactionId, receiptNumber, lateFee, discount, notes, feeItems, dueDate, description, payableDate, memoNumber } = req.body;
 
@@ -147,7 +147,7 @@ router.put('/:id', auth, async (req, res) => {
 });
 
 // Delete a fee
-router.delete('/:id', auth, async (req, res) => {
+router.delete('/:id', auth, requirePermission('fees', 'delete'), async (req, res) => {
   try {
     const fee = await Fee.findByIdAndDelete(req.params.id);
     if (!fee) {
@@ -162,7 +162,7 @@ router.delete('/:id', auth, async (req, res) => {
 });
 
 // Bulk create fees for a class (creates individual invoices per student)
-router.post('/bulk', auth, async (req, res) => {
+router.post('/bulk', auth, requirePermission('fees', 'create'), async (req, res) => {
   try {
     const { class: classId, feeType, amount, dueDate, description, academicYear, semester } = req.body;
 

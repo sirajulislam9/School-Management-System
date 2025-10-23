@@ -4,6 +4,8 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+// eslint-disable-next-line no-unused-vars
+import { motion } from 'framer-motion';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -38,6 +40,38 @@ const ClassSchedules = () => {
 
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const periods = [1, 2, 3, 4, 5, 6];
+
+  const fetchData = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('token');
+      console.log('[DEBUG] Fetching data for ClassSchedules...');
+      const [routinesRes, classesRes, subjectsRes] = await Promise.all([
+        axios.get('http://localhost:5000/api/routines', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        axios.get('http://localhost:5000/api/classes', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        axios.get('http://localhost:5000/api/subjects', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+      ]);
+
+      console.log('[DEBUG] Routines data:', routinesRes.data.length, 'routines');
+      console.log('[DEBUG] Classes data:', classesRes.data.length, 'classes');
+      console.log('[DEBUG] Subjects data:', subjectsRes.data.length, 'subjects');
+
+      setRoutines(routinesRes.data);
+      setClasses(classesRes.data);
+      setSubjects(subjectsRes.data);
+      detectConflicts(routinesRes.data);
+    } catch (error) {
+      console.error('[ERROR] Error fetching data:', error);
+      console.error('[ERROR] Response data:', error.response?.data);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -77,38 +111,6 @@ const ClassSchedules = () => {
       }
     );
   }, [fetchData]);
-
-  const fetchData = useCallback(async () => {
-    try {
-      const token = localStorage.getItem('token');
-      console.log('[DEBUG] Fetching data for ClassSchedules...');
-      const [routinesRes, classesRes, subjectsRes] = await Promise.all([
-        axios.get('http://localhost:5000/api/routines', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }),
-        axios.get('http://localhost:5000/api/classes', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }),
-        axios.get('http://localhost:5000/api/subjects', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-      ]);
-
-      console.log('[DEBUG] Routines data:', routinesRes.data.length, 'routines');
-      console.log('[DEBUG] Classes data:', classesRes.data.length, 'classes');
-      console.log('[DEBUG] Subjects data:', subjectsRes.data.length, 'subjects');
-
-      setRoutines(routinesRes.data);
-      setClasses(classesRes.data);
-      setSubjects(subjectsRes.data);
-      detectConflicts(routinesRes.data);
-    } catch (error) {
-      console.error('[ERROR] Error fetching data:', error);
-      console.error('[ERROR] Response data:', error.response?.data);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   const detectConflicts = (routinesData) => {
     const conflictList = [];
@@ -469,7 +471,7 @@ const ClassSchedules = () => {
       const headerRow = document.createElement('tr');
       headerRow.style.backgroundColor = '#f9fafb';
 
-      const headers = ['Period', 'Time', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const headers = ['Period', 'Time', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
       headers.forEach(headerText => {
         const th = document.createElement('th');
         th.textContent = headerText;
@@ -514,7 +516,7 @@ const ClassSchedules = () => {
         row.appendChild(timeCell);
 
         // Day cells
-        const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
         daysOfWeek.forEach(day => {
           const dayCell = document.createElement('td');
           dayCell.style.border = '1px solid #d1d5db';
@@ -670,374 +672,397 @@ const ClassSchedules = () => {
 
   return (
     <motion.div
-      className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden"
+      className="w-full"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.6 }}
     >
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-blue-400/20 to-indigo-400/20 rounded-full blur-3xl"></div>
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-blue-400/10 rounded-full blur-3xl"></div>
+      {/* Header */}
+      <div className="w-full mb-8">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <motion.h2
+            className="schedule-header text-2xl lg:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent"
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.2 }}
+          >
+            📅 Class Schedule Management
+          </motion.h2>
+          <motion.div
+            className="flex flex-wrap gap-2 lg:gap-4 w-full lg:w-auto"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            <motion.button
+              onClick={() => setViewMode(viewMode === 'weekly' ? 'daily' : 'weekly')}
+              className="flex-1 lg:flex-none px-4 lg:px-6 py-2 lg:py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 text-sm lg:text-base"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              {viewMode === 'weekly' ? '📅 Daily View' : '📊 Weekly View'}
+            </motion.button>
+            <motion.button
+              onClick={exportToPDF}
+              className="flex-1 lg:flex-none px-4 lg:px-6 py-2 lg:py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 text-sm lg:text-base"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              📄 Export PDF
+            </motion.button>
+            <motion.button
+              onClick={() => {
+                resetForm();
+                setEditingRoutine(null);
+                setShowAddModal(true);
+              }}
+              className="flex-1 lg:flex-none px-4 lg:px-6 py-2 lg:py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 text-sm lg:text-base"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              ➕ Add Routine
+            </motion.button>
+          </motion.div>
+        </div>
       </div>
 
-      <div className="flex-1 relative z-10 p-4 lg:p-8">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="flex justify-between items-center mb-8">
-            <motion.h2
-              className="schedule-header text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.2 }}
-            >
-              📅 Class Schedule Management
-            </motion.h2>
-            <motion.div
-              className="flex space-x-4"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.3 }}
-            >
-              <motion.button
-                onClick={() => setViewMode(viewMode === 'weekly' ? 'daily' : 'weekly')}
-                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+      {/* Filters */}
+      <div className="w-full mb-8">
+        <motion.div
+          className="bg-white/90 backdrop-blur-xl p-4 lg:p-8 rounded-3xl shadow-xl border border-white/20"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">🏫 Class</label>
+              <select
+                value={selectedClass}
+                onChange={(e) => setSelectedClass(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
               >
-                {viewMode === 'weekly' ? '📅 Daily View' : '📊 Weekly View'}
-              </motion.button>
-              <motion.button
-                onClick={exportToPDF}
-                className="px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                <option value="">All Classes</option>
+                {classes.map(cls => (
+                  <option key={cls._id} value={cls.level}>Class {cls.level}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">📚 Section</label>
+              <select
+                value={selectedSection}
+                onChange={(e) => setSelectedSection(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
               >
-                📄 Export PDF
-              </motion.button>
-              <motion.button
-                onClick={() => setShowAddModal(true)}
-                className="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                ➕ Add Routine
-              </motion.button>
-            </motion.div>
-          </div>
-
-          {/* Filters */}
-          <motion.div
-            className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-xl border border-white/20 mb-8"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <option value="">All Sections</option>
+                <option value="A">Section A</option>
+                <option value="B">Section B</option>
+                <option value="C">Section C</option>
+                <option value="D">Section D</option>
+              </select>
+            </div>
+            {viewMode === 'daily' && (
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">🏫 Class</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📅 Day</label>
                 <select
-                  value={selectedClass}
-                  onChange={(e) => setSelectedClass(e.target.value)}
+                  value={selectedDay}
+                  onChange={(e) => setSelectedDay(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
                 >
-                  <option value="">All Classes</option>
+                  {daysOfWeek.map(day => (
+                    <option key={day} value={day}>{day}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="flex items-end">
+              <motion.button
+                onClick={() => {
+                  setSelectedClass('');
+                  setSelectedSection('');
+                  setSelectedDay('Monday');
+                }}
+                className="w-full lg:w-auto px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-2xl hover:from-gray-600 hover:to-gray-700 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                🧹 Clear Filters
+              </motion.button>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Conflicts Alert */}
+      {conflicts.length > 0 && (
+        <div className="w-full mb-8">
+          <motion.div
+            className="bg-red-500/10 backdrop-blur-xl border border-red-200/50 rounded-3xl p-6 shadow-xl"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.5 }}
+          >
+            <div className="flex items-center space-x-3 mb-4">
+              <div className="w-10 h-10 bg-red-500 rounded-2xl flex items-center justify-center">
+                <span className="text-white text-lg">⚠️</span>
+              </div>
+              <h3 className="text-xl font-bold text-red-800">Schedule Conflicts Detected</h3>
+            </div>
+            <div className="space-y-3">
+              {conflicts.map((conflict, index) => (
+                <motion.div
+                  key={index}
+                  className="bg-red-50/80 backdrop-blur-sm border border-red-200/30 rounded-2xl p-4"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                >
+                  <div className="text-sm text-red-700">
+                    <strong className="text-red-800">{conflict.type === 'teacher_conflict' ? '👨‍🏫 Teacher' : '🏫 Room'} Conflict:</strong>
+                    {conflict.teacher && <span className="font-medium"> {conflict.teacher}</span>}
+                    {conflict.room && <span className="font-medium"> Room {conflict.room}</span>}
+                    <span className="block mt-1">📅 {conflict.day} at {conflict.time}</span>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Schedule View */}
+      <div className="w-full">
+        {viewMode === 'weekly' ? (
+          <WeeklyScheduleView
+            routines={filteredRoutines}
+            selectedClass={selectedClass}
+            selectedSection={selectedSection}
+            classes={classes}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        ) : (
+          <DailyScheduleView
+            routines={filteredRoutines}
+            selectedDay={selectedDay}
+            selectedClass={selectedClass}
+            selectedSection={selectedSection}
+            classes={classes}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
+      </div>
+
+      {/* Add/Edit Modal */}
+      <AddEditModal
+        showAddModal={showAddModal}
+        setShowAddModal={setShowAddModal}
+        editingRoutine={editingRoutine}
+        setEditingRoutine={setEditingRoutine}
+        routineForm={routineForm}
+        setRoutineForm={setRoutineForm}
+        handleFormChange={handleFormChange}
+        handleSubmit={handleSubmit}
+        resetForm={resetForm}
+        classes={classes}
+        getFilteredSubjects={getFilteredSubjects}
+        availableTeachers={availableTeachers}
+        periods={periods}
+        daysOfWeek={daysOfWeek}
+      />
+    </motion.div>
+  );
+};
+
+// Add/Edit Modal Component
+const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditingRoutine, routineForm, handleFormChange, handleSubmit, resetForm, classes, getFilteredSubjects, availableTeachers, periods, daysOfWeek }) => {
+  if (!showAddModal) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-bold text-gray-800">
+              {editingRoutine ? 'Edit Routine' : 'Add New Routine'}
+            </h2>
+            <button
+              onClick={() => {
+                setShowAddModal(false);
+                setEditingRoutine(null);
+                resetForm();
+              }}
+              className="text-gray-500 hover:text-gray-700 text-2xl"
+            >
+              ×
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Class *</label>
+                <select
+                  value={routineForm.class}
+                  onChange={(e) => handleFormChange('class', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="">Select Class</option>
                   {classes.map(cls => (
                     <option key={cls._id} value={cls.level}>Class {cls.level}</option>
                   ))}
                 </select>
               </div>
+
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">📚 Section</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Section *</label>
                 <select
-                  value={selectedSection}
-                  onChange={(e) => setSelectedSection(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
+                  value={routineForm.section}
+                  onChange={(e) => handleFormChange('section', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
                 >
-                  <option value="">All Sections</option>
                   <option value="A">Section A</option>
                   <option value="B">Section B</option>
                   <option value="C">Section C</option>
                   <option value="D">Section D</option>
                 </select>
               </div>
-              {viewMode === 'daily' && (
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">📅 Day</label>
-                  <select
-                    value={selectedDay}
-                    onChange={(e) => setSelectedDay(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm"
-                  >
-                    {daysOfWeek.map(day => (
-                      <option key={day} value={day}>{day}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div className="flex items-end">
-                <motion.button
-                  onClick={() => {
-                    setSelectedClass('');
-                    setSelectedSection('');
-                    setSelectedDay('Monday');
-                  }}
-                  className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-2xl hover:from-gray-600 hover:to-gray-700 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Day of Week *</label>
+                <select
+                  value={routineForm.dayOfWeek}
+                  onChange={(e) => handleFormChange('dayOfWeek', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
                 >
-                  🧹 Clear Filters
-                </motion.button>
+                  {daysOfWeek.map(day => (
+                    <option key={day} value={day}>{day}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Period *</label>
+                <select
+                  value={routineForm.period}
+                  onChange={(e) => handleFormChange('period', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  {periods.map(period => (
+                    <option key={period} value={period}>Period {period}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Subject *</label>
+                <select
+                  value={routineForm.subject}
+                  onChange={(e) => handleFormChange('subject', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                  disabled={!routineForm.class}
+                >
+                  <option value="">
+                    {routineForm.class ? 'Select Subject' : 'Select a class first'}
+                  </option>
+                  {getFilteredSubjects().map(subject => (
+                    <option key={subject._id} value={subject._id}>{subject.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Teacher *</label>
+                <select
+                  value={routineForm.teacher}
+                  onChange={(e) => handleFormChange('teacher', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                  disabled={!routineForm.subject}
+                >
+                  <option value="">
+                    {routineForm.subject ? `Select Teacher (${availableTeachers.length} available)` : 'Select subject first'}
+                  </option>
+                  {availableTeachers.map(teacher => (
+                    <option key={teacher._id} value={teacher.user?._id || teacher._id}>{teacher.name} ({teacher.subjects?.join(', ') || 'No subjects'})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Room *</label>
+                <input
+                  type="text"
+                  value={routineForm.room}
+                  onChange={(e) => handleFormChange('room', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="e.g., Room 101"
+                  required
+                />
               </div>
             </div>
-          </motion.div>
 
-          {/* Conflicts Alert */}
-          {conflicts.length > 0 && (
-            <motion.div
-              className="bg-red-500/10 backdrop-blur-xl border border-red-200/50 rounded-3xl p-6 shadow-xl mb-8"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.5 }}
-            >
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="w-10 h-10 bg-red-500 rounded-2xl flex items-center justify-center">
-                  <span className="text-white text-lg">⚠️</span>
-                </div>
-                <h3 className="text-xl font-bold text-red-800">Schedule Conflicts Detected</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Start Time *</label>
+                <input
+                  type="time"
+                  value={routineForm.startTime}
+                  onChange={(e) => handleFormChange('startTime', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
               </div>
-              <div className="space-y-3">
-                {conflicts.map((conflict, index) => (
-                  <motion.div
-                    key={index}
-                    className="bg-red-50/80 backdrop-blur-sm border border-red-200/30 rounded-2xl p-4"
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                  >
-                    <div className="text-sm text-red-700">
-                      <strong className="text-red-800">{conflict.type === 'teacher_conflict' ? '👨‍🏫 Teacher' : '🏫 Room'} Conflict:</strong>
-                      {conflict.teacher && <span className="font-medium"> {conflict.teacher}</span>}
-                      {conflict.room && <span className="font-medium"> Room {conflict.room}</span>}
-                      <span className="block mt-1">📅 {conflict.day} at {conflict.time}</span>
-                    </div>
-                  </motion.div>
-                ))}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">End Time *</label>
+                <input
+                  type="time"
+                  value={routineForm.endTime}
+                  onChange={(e) => handleFormChange('endTime', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
               </div>
-            </motion.div>
-          )}
+            </div>
+
+            <div className="flex justify-end space-x-4 pt-6 border-t">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddModal(false);
+                  setEditingRoutine(null);
+                  resetForm();
+                }}
+                className="px-6 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+              >
+                {editingRoutine ? 'Update Routine' : 'Create Routine'}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
-      {/* Schedule View */}
-      {viewMode === 'weekly' ? (
-        <WeeklyScheduleView
-          routines={filteredRoutines}
-          selectedClass={selectedClass}
-          selectedSection={selectedSection}
-          classes={classes}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
-      ) : (
-        <DailyScheduleView
-          routines={filteredRoutines}
-          selectedDay={selectedDay}
-          selectedClass={selectedClass}
-          selectedSection={selectedSection}
-          classes={classes}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
-      )}
-
-      {/* Add/Edit Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-800">
-                  {editingRoutine ? 'Edit Routine' : 'Add New Routine'}
-                </h2>
-                <button
-                  onClick={() => {
-                    setShowAddModal(false);
-                    setEditingRoutine(null);
-                    resetForm();
-                  }}
-                  className="text-gray-500 hover:text-gray-700 text-2xl"
-                >
-                  ×
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class *</label>
-                    <select
-                      value={routineForm.class}
-                      onChange={(e) => handleFormChange('class', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    >
-                      <option value="">Select Class</option>
-                      {classes.map(cls => (
-                        <option key={cls._id} value={cls.level}>Class {cls.level}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section *</label>
-                    <select
-                      value={routineForm.section}
-                      onChange={(e) => handleFormChange('section', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    >
-                      <option value="A">Section A</option>
-                      <option value="B">Section B</option>
-                      <option value="C">Section C</option>
-                      <option value="D">Section D</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Day of Week *</label>
-                    <select
-                      value={routineForm.dayOfWeek}
-                      onChange={(e) => handleFormChange('dayOfWeek', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    >
-                      {daysOfWeek.map(day => (
-                        <option key={day} value={day}>{day}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Period *</label>
-                    <select
-                      value={routineForm.period}
-                      onChange={(e) => handleFormChange('period', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    >
-                      {periods.map(period => (
-                        <option key={period} value={period}>Period {period}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Subject *</label>
-                    <select
-                      value={routineForm.subject}
-                      onChange={(e) => handleFormChange('subject', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                      disabled={!routineForm.class}
-                    >
-                      <option value="">
-                        {routineForm.class ? 'Select Subject' : 'Select a class first'}
-                      </option>
-                      {getFilteredSubjects().map(subject => (
-                        <option key={subject._id} value={subject._id}>{subject.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Teacher *</label>
-                    <select
-                      value={routineForm.teacher}
-                      onChange={(e) => handleFormChange('teacher', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                      disabled={!routineForm.subject}
-                    >
-                      <option value="">
-                        {routineForm.subject ? `Select Teacher (${availableTeachers.length} available)` : 'Select subject first'}
-                      </option>
-                      {availableTeachers.map(teacher => (
-                        <option key={teacher._id} value={teacher.user?._id || teacher._id}>{teacher.name} ({teacher.subjects?.join(', ') || 'No subjects'})</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Room *</label>
-                    <input
-                      type="text"
-                      value={routineForm.room}
-                      onChange={(e) => handleFormChange('room', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="e.g., Room 101"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Start Time *</label>
-                    <input
-                      type="time"
-                      value={routineForm.startTime}
-                      onChange={(e) => handleFormChange('startTime', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">End Time *</label>
-                    <input
-                      type="time"
-                      value={routineForm.endTime}
-                      onChange={(e) => handleFormChange('endTime', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end space-x-4 pt-6 border-t">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddModal(false);
-                      setEditingRoutine(null);
-                      resetForm();
-                    }}
-                    className="px-6 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                  >
-                    {editingRoutine ? 'Update Routine' : 'Create Routine'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
-    </motion.div>
+    </div>
   );
 };
 
-// Weekly Schedule View Component
+// WeeklyScheduleView Component
 const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes, onEdit, onDelete }) => {
-  const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const periods = [1, 2, 3, 4, 5, 6];
-
 
   const getClassesToShow = () => {
     if (selectedClass) {
@@ -1058,16 +1083,117 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
   return (
     <div className="space-y-6">
       {getClassesToShow().map(cls => (
-        <div key={cls._id} className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-xl font-bold mb-4">Class {cls.level} - Weekly Schedule</h3>
-          <div className="overflow-x-auto">
+        <div key={cls._id} className="bg-white p-4 lg:p-6 rounded-lg shadow overflow-hidden">
+          <h3 className="text-lg lg:text-xl font-bold mb-4">Class {cls.level} - Weekly Schedule</h3>
+          <div className="overflow-x-auto -mx-4 lg:mx-0">
+            <div className="min-w-full px-4 lg:px-0">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th className="border border-gray-300 px-4 py-2 bg-gray-50">Period</th>
+                    <th className="border border-gray-300 px-4 py-2 bg-gray-50">Time</th>
+                    {daysOfWeek.map(day => (
+                      <th key={day} className="border border-gray-300 px-4 py-2 bg-gray-50">{day}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {periods.map(period => {
+                    const periodTimes = {
+                      1: '09:00-09:45',
+                      2: '09:46-10:30',
+                      3: '10:31-11:15',
+                      4: '11:16-12:00',
+                      5: '12:46-13:30',
+                      6: '13:31-14:15'
+                    };
+
+                    return (
+                      <tr key={period}>
+                        <td className="border border-gray-300 px-4 py-2 text-center font-medium">
+                          Period {period}
+                        </td>
+                        <td className="border border-gray-300 px-4 py-2 text-center text-sm">
+                          {periodTimes[period]}
+                        </td>
+                        {daysOfWeek.map(day => {
+                          const routine = getRoutineForSlot(cls.level, selectedSection || 'A', day, period);
+                          return (
+                            <td key={day} className="border border-gray-300 px-2 py-2">
+                              {routine ? (
+                                <div className="p-2 rounded text-sm">
+                                  <div className="font-medium">{routine.subject.name}</div>
+                                  <div className="text-gray-600">{routine.teacher.name}</div>
+                                  <div className="text-gray-500">Room {routine.room}</div>
+                                  <div className="flex space-x-1 mt-1">
+                                    <button
+                                      onClick={() => onEdit(routine)}
+                                      className="text-blue-600 hover:text-blue-800 text-xs"
+                                    >
+                                      ✏️
+                                    </button>
+                                    <button
+                                      onClick={() => onDelete(routine._id)}
+                                      className="text-red-600 hover:text-red-800 text-xs"
+                                    >
+                                      🗑️
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="text-gray-400 text-sm text-center">-</div>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// DailyScheduleView Component
+const DailyScheduleView = ({ routines, selectedDay, selectedClass, selectedSection, classes, onEdit, onDelete }) => {
+  const periods = [1, 2, 3, 4, 5, 6];
+
+  const getClassesToShow = () => {
+    if (selectedClass) {
+      return classes.filter(cls => cls.level === selectedClass);
+    }
+    return classes.slice(0, 5);
+  };
+
+  const getRoutineForSlot = (classLevel, section, period) => {
+    return routines.find(r =>
+      r.classLevel === classLevel &&
+      r.section === section &&
+      r.dayOfWeek === selectedDay &&
+      r.period === period
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white p-4 lg:p-6 rounded-lg shadow overflow-hidden">
+        <h3 className="text-lg lg:text-xl font-bold mb-4">{selectedDay} Schedule</h3>
+        <div className="overflow-x-auto -mx-4 lg:mx-0">
+          <div className="min-w-full px-4 lg:px-0">
             <table className="w-full border-collapse">
               <thead>
                 <tr>
                   <th className="border border-gray-300 px-4 py-2 bg-gray-50">Period</th>
                   <th className="border border-gray-300 px-4 py-2 bg-gray-50">Time</th>
-                  {daysOfWeek.map(day => (
-                    <th key={day} className="border border-gray-300 px-4 py-2 bg-gray-50">{day}</th>
+                  {getClassesToShow().map(cls => (
+                    <th key={cls._id} className="border border-gray-300 px-4 py-2 bg-gray-50">
+                      Class {cls.level}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -1090,12 +1216,12 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
                       <td className="border border-gray-300 px-4 py-2 text-center text-sm">
                         {periodTimes[period]}
                       </td>
-                      {daysOfWeek.map(day => {
-                        const routine = getRoutineForSlot(cls.level, selectedSection || 'A', day, period);
+                      {getClassesToShow().map(cls => {
+                        const routine = getRoutineForSlot(cls.level, selectedSection || 'A', period);
                         return (
-                          <td key={day} className="border border-gray-300 px-2 py-2">
+                          <td key={cls._id} className="border border-gray-300 px-2 py-2">
                             {routine ? (
-                              <div className="bg-blue-50 p-2 rounded text-sm">
+                              <div className="bg-green-50 p-2 rounded text-sm">
                                 <div className="font-medium">{routine.subject.name}</div>
                                 <div className="text-gray-600">{routine.teacher.name}</div>
                                 <div className="text-gray-500">Room {routine.room}</div>
@@ -1127,107 +1253,10 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
             </table>
           </div>
         </div>
-      ))}
-    </div>
-  );
-};
-
-// Daily Schedule View Component
-const DailyScheduleView = ({ routines, selectedDay, selectedClass, selectedSection, classes, onEdit, onDelete }) => {
-  const periods = [1, 2, 3, 4, 5, 6];
-
-
-  const getClassesToShow = () => {
-    if (selectedClass) {
-      return classes.filter(cls => cls.level === selectedClass);
-    }
-    return classes.slice(0, 5); // Show first 5 classes if no filter
-  };
-
-  const getRoutineForSlot = (classLevel, section, period) => {
-    return routines.find(r =>
-      r.classLevel === classLevel &&
-      r.section === section &&
-      r.dayOfWeek === selectedDay &&
-      r.period === period
-    );
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="bg-white p-6 rounded-lg shadow">
-        <h3 className="text-xl font-bold mb-4">{selectedDay} Schedule</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className="border border-gray-300 px-4 py-2 bg-gray-50">Period</th>
-                <th className="border border-gray-300 px-4 py-2 bg-gray-50">Time</th>
-                {getClassesToShow().map(cls => (
-                  <th key={cls._id} className="border border-gray-300 px-4 py-2 bg-gray-50">
-                    Class {cls.level}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {periods.map(period => {
-                const periodTimes = {
-                  1: '09:00-09:45',
-                  2: '09:46-10:30',
-                  3: '10:31-11:15',
-                  4: '11:16-12:00',
-                  5: '12:46-13:30',
-                  6: '13:31-14:15'
-                };
-
-                return (
-                  <tr key={period}>
-                    <td className="border border-gray-300 px-4 py-2 text-center font-medium">
-                      Period {period}
-                    </td>
-                    <td className="border border-gray-300 px-4 py-2 text-center text-sm">
-                      {periodTimes[period]}
-                    </td>
-                    {getClassesToShow().map(cls => {
-                      const routine = getRoutineForSlot(cls.level, selectedSection || 'A', period);
-                      return (
-                        <td key={cls._id} className="border border-gray-300 px-2 py-2">
-                          {routine ? (
-                            <div className="bg-green-50 p-2 rounded text-sm">
-                              <div className="font-medium">{routine.subject.name}</div>
-                              <div className="text-gray-600">{routine.teacher.name}</div>
-                              <div className="text-gray-500">Room {routine.room}</div>
-                              <div className="flex space-x-1 mt-1">
-                                <button
-                                  onClick={() => onEdit(routine)}
-                                  className="text-blue-600 hover:text-blue-800 text-xs"
-                                >
-                                  ✏️
-                                </button>
-                                <button
-                                  onClick={() => onDelete(routine._id)}
-                                  className="text-red-600 hover:text-red-800 text-xs"
-                                >
-                                  🗑️
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="text-gray-400 text-sm text-center">-</div>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
   );
 };
+
 
 export default ClassSchedules;

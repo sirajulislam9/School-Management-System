@@ -881,33 +881,62 @@ const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditin
   if (!showAddModal) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
+    <motion.div
+      className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+    >
+      <motion.div
+        className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.9, y: 20 }}
+        transition={{ duration: 0.3 }}
+      >
+        <div className="p-8">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-800">
-              {editingRoutine ? 'Edit Routine' : 'Add New Routine'}
-            </h2>
-            <button
+            <motion.h2
+              className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.1 }}
+            >
+              {editingRoutine ? '✏️ Edit Routine' : '➕ Add New Routine'}
+            </motion.h2>
+            <motion.button
               onClick={() => {
                 setShowAddModal(false);
                 setEditingRoutine(null);
                 resetForm();
               }}
-              className="text-gray-500 hover:text-gray-700 text-2xl"
+              className="text-gray-500 hover:text-gray-700 text-2xl hover:bg-gray-100 rounded-full w-10 h-10 flex items-center justify-center transition-all duration-200"
+              whileHover={{ scale: 1.1, rotate: 90 }}
+              whileTap={{ scale: 0.9 }}
             >
-              ×
-            </button>
+              ✕
+            </motion.button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <motion.form
+            onSubmit={handleSubmit}
+            className="space-y-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.2 }}
+          >
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 gap-6"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+            >
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Class *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">🏫 Class *</label>
                 <select
                   value={routineForm.class}
                   onChange={(e) => handleFormChange('class', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                 >
                   <option value="">Select Class</option>
@@ -918,11 +947,11 @@ const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditin
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Section *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📚 Section *</label>
                 <select
                   value={routineForm.section}
                   onChange={(e) => handleFormChange('section', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                 >
                   <option value="A">Section A</option>
@@ -933,11 +962,11 @@ const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditin
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Day of Week *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📅 Day of Week *</label>
                 <select
                   value={routineForm.dayOfWeek}
                   onChange={(e) => handleFormChange('dayOfWeek', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                 >
                   {daysOfWeek.map(day => (
@@ -947,11 +976,11 @@ const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditin
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Period *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">⏰ Period *</label>
                 <select
                   value={routineForm.period}
                   onChange={(e) => handleFormChange('period', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                 >
                   {periods.map(period => (
@@ -961,11 +990,11 @@ const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditin
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Subject *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">📖 Subject *</label>
                 <select
                   value={routineForm.subject}
                   onChange={(e) => handleFormChange('subject', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                   disabled={!routineForm.class}
                 >
@@ -979,11 +1008,11 @@ const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditin
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Teacher *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">👨‍🏫 Teacher *</label>
                 <select
                   value={routineForm.teacher}
                   onChange={(e) => handleFormChange('teacher', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                   disabled={!routineForm.subject}
                 >
@@ -997,65 +1026,82 @@ const AddEditModal = ({ showAddModal, setShowAddModal, editingRoutine, setEditin
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Room *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">🏢 Room *</label>
                 <input
                   type="text"
                   value={routineForm.room}
                   onChange={(e) => handleFormChange('room', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   placeholder="e.g., Room 101"
                   required
                 />
               </div>
-            </div>
+            </motion.div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 gap-6"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Start Time *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">🕐 Start Time *</label>
                 <input
                   type="time"
                   value={routineForm.startTime}
                   onChange={(e) => handleFormChange('startTime', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">End Time *</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">🕐 End Time *</label>
                 <input
                   type="time"
                   value={routineForm.endTime}
                   onChange={(e) => handleFormChange('endTime', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   required
                 />
               </div>
-            </div>
+            </motion.div>
 
-            <div className="flex justify-end space-x-4 pt-6 border-t">
-              <button
+            <motion.div
+              className="flex justify-end space-x-4 pt-6 border-t border-gray-200"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+            >
+              <motion.button
                 type="button"
                 onClick={() => {
                   setShowAddModal(false);
                   setEditingRoutine(null);
                   resetForm();
                 }}
-                className="px-6 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                className="px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-all duration-200 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
                 Cancel
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="submit"
-                className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
-                {editingRoutine ? 'Update Routine' : 'Create Routine'}
-              </button>
-            </div>
-          </form>
+                <span className="flex items-center space-x-2">
+                  <span>{editingRoutine ? '✏️' : '➕'}</span>
+                  <span>{editingRoutine ? 'Update Routine' : 'Create Routine'}</span>
+                </span>
+              </motion.button>
+            </motion.div>
+          </motion.form>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };
 

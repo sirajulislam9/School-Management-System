@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { motion } from 'framer-motion';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -314,60 +315,113 @@ const ExamSchedules = () => {
   if (loading) return <div className="text-center mt-10">Loading exam schedules...</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Exam Schedule Management</h2>
-        <div className="flex space-x-2">
-          <button
-            onClick={() => setViewMode(viewMode === 'calendar' ? 'list' : 'calendar')}
-            className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600"
-          >
-            {viewMode === 'calendar' ? '📋 List View' : '📅 Calendar View'}
-          </button>
-          <button
-            onClick={() => setShowForm(true)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            + Add Exam Schedule
-          </button>
-        </div>
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6 }}
+      className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex relative overflow-hidden"
+    >
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-blue-400/20 to-indigo-400/20 rounded-full blur-3xl"></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-purple-400/10 rounded-full blur-3xl"></div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-lg shadow">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Class</label>
+      <div className="flex-1 relative z-10 p-4 lg:p-8">
+        <div className="max-w-7xl mx-auto space-y-6">
+          <div className="flex justify-between items-center">
+            <motion.h2
+              className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 }}
+            >
+              📝 Exam Schedule Management
+            </motion.h2>
+            <motion.div
+              className="flex space-x-3"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.3 }}
+            >
+              <motion.button
+                onClick={() => setViewMode(viewMode === 'calendar' ? 'list' : 'calendar')}
+                className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-2xl hover:from-gray-600 hover:to-gray-700 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <span className="flex items-center space-x-2">
+                  <span>{viewMode === 'calendar' ? '📋' : '📅'}</span>
+                  <span>{viewMode === 'calendar' ? 'List View' : 'Calendar View'}</span>
+                </span>
+              </motion.button>
+              <motion.button
+                onClick={() => setShowForm(true)}
+                className="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white px-6 py-3 rounded-2xl hover:from-indigo-700 hover:to-indigo-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <span className="flex items-center space-x-2">
+                  <span>+</span>
+                  <span>Add Exam Schedule</span>
+                </span>
+              </motion.button>
+            </motion.div>
+          </div>
+
+          {/* Filters */}
+          <motion.div
+            className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+          >
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.5 }}
+          >
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Class</label>
             <select
               value={filters.class}
               onChange={(e) => setFilters({...filters, class: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
             >
               <option value="">All Classes</option>
               {classes.map(cls => (
                 <option key={cls._id} value={cls._id}>{cls.name}</option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Subject</label>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.6 }}
+          >
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Subject</label>
             <select
               value={filters.subject}
               onChange={(e) => setFilters({...filters, subject: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
             >
               <option value="">All Subjects</option>
               {subjects.map(subject => (
                 <option key={subject._id} value={subject._id}>{subject.name}</option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Type</label>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.7 }}
+          >
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Type</label>
             <select
               value={filters.examType}
               onChange={(e) => setFilters({...filters, examType: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
             >
               <option value="">All Types</option>
               <option value="midterm">Midterm</option>
@@ -375,13 +429,17 @@ const ExamSchedules = () => {
               <option value="quiz">Quiz</option>
               <option value="practical">Practical</option>
             </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Status</label>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.8 }}
+          >
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by Status</label>
             <select
               value={filters.status}
               onChange={(e) => setFilters({...filters, status: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
             >
               <option value="">All Status</option>
               <option value="scheduled">Scheduled</option>
@@ -389,147 +447,201 @@ const ExamSchedules = () => {
               <option value="completed">Completed</option>
               <option value="cancelled">Cancelled</option>
             </select>
-          </div>
-        </div>
-        {(filters.class || filters.subject || filters.examType || filters.status) && (
-          <button
-            onClick={() => setFilters({ class: '', subject: '', examType: '', status: '' })}
-            className="mt-4 px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
-          >
-            Clear All Filters
-          </button>
-        )}
-      </div>
-
-      {/* Calendar View */}
-      {viewMode === 'calendar' && (
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-8 rounded-3xl shadow-2xl border border-white/30">
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
-            <FullCalendar
-              plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-              initialView="dayGridMonth"
-              events={calendarEvents}
-              eventClick={handleEventClick}
-              height={700}
-              headerToolbar={{
-                left: 'prev,next today',
-                center: 'title',
-                right: 'dayGridMonth,timeGridWeek,timeGridDay'
-              }}
-              buttonText={{
-                today: 'Today',
-                month: 'Month',
-                week: 'Week',
-                day: 'Day'
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* List View */}
-      {viewMode === 'list' && (
-        <div className="grid grid-cols-1 gap-4">
-          {filteredSchedules.map(schedule => (
-            <div key={schedule._id} className="bg-white p-4 rounded-lg shadow hover:shadow-lg transition duration-200">
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <div className="flex items-center gap-4 mb-2">
-                    <h3 className="font-bold text-lg">{schedule.subject.name}</h3>
-                    <span className={`px-2 py-1 rounded text-xs font-medium ${
-                      schedule.examType === 'midterm' ? 'bg-blue-100 text-blue-800' :
-                      schedule.examType === 'final' ? 'bg-red-100 text-red-800' :
-                      schedule.examType === 'quiz' ? 'bg-green-100 text-green-800' :
-                      'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {schedule.examType}
-                    </span>
-                    <span className={`px-2 py-1 rounded text-xs font-medium ${
-                      schedule.status === 'scheduled' ? 'bg-gray-100 text-gray-800' :
-                      schedule.status === 'ongoing' ? 'bg-blue-100 text-blue-800' :
-                      schedule.status === 'completed' ? 'bg-green-100 text-green-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>
-                      {schedule.status}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600">
-                    <div>
-                      <p className="font-semibold">Class:</p>
-                      <p>{schedule.class.name} - {schedule.class.level}</p>
-                    </div>
-                    <div>
-                      <p className="font-semibold">Date:</p>
-                      <p>{new Date(schedule.date).toLocaleDateString()}</p>
-                    </div>
-                    <div>
-                      <p className="font-semibold">Time:</p>
-                      <p>{schedule.startTime} - {schedule.endTime}</p>
-                    </div>
-                    <div>
-                      <p className="font-semibold">Room:</p>
-                      <p>{schedule.room}</p>
-                    </div>
-                    <div>
-                      <p className="font-semibold">Proctor:</p>
-                      <p>{schedule.proctor.name}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-col space-y-2 ml-4">
-                  <select
-                    value={schedule.status}
-                    onChange={(e) => handleStatusChange(schedule._id, e.target.value)}
-                    className="px-2 py-1 border border-gray-300 rounded text-xs"
-                  >
-                    <option value="scheduled">Scheduled</option>
-                    <option value="ongoing">Ongoing</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
-                  <button
-                    onClick={() => handleEdit(schedule)}
-                    className="px-2 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600"
-                  >
-                    ✏️ Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(schedule._id)}
-                    className="px-2 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600"
-                  >
-                    🗑️ Delete
-                  </button>
-                </div>
-              </div>
+          </motion.div>
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* Form Modal */}
-      {showForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold">
-                {editingSchedule ? 'Edit Exam Schedule' : 'Add New Exam Schedule'}
-              </h3>
-              <button
-                onClick={resetForm}
-                className="text-gray-500 hover:text-gray-700"
+            {(filters.class || filters.subject || filters.examType || filters.status) && (
+              <motion.button
+                onClick={() => setFilters({ class: '', subject: '', examType: '', status: '' })}
+                className="mt-6 px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
-                ✕
-              </button>
-            </div>
+                Clear All Filters
+              </motion.button>
+            )}
+          </motion.div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Subject *</label>
+          {/* Calendar View */}
+          {viewMode === 'calendar' && (
+            <motion.div
+              className="bg-gradient-to-br from-indigo-50 to-purple-50 p-8 rounded-3xl shadow-2xl border border-white/30"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              <div className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
+                <FullCalendar
+                  plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                  initialView="dayGridMonth"
+                  events={calendarEvents}
+                  eventClick={handleEventClick}
+                  height={700}
+                  headerToolbar={{
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                  }}
+                  buttonText={{
+                    today: 'Today',
+                    month: 'Month',
+                    week: 'Week',
+                    day: 'Day'
+                  }}
+                />
+              </div>
+            </motion.div>
+          )}
+
+          {/* List View */}
+          {viewMode === 'list' && (
+            <motion.div
+              className="grid grid-cols-1 gap-6"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              {filteredSchedules.map((schedule, index) => (
+                <motion.div
+                  key={schedule._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-4 mb-4">
+                        <h3 className="font-bold text-xl text-gray-800">{schedule.subject.name}</h3>
+                        <motion.span
+                          className={`px-3 py-1 rounded-full text-sm font-medium ${
+                            schedule.examType === 'midterm' ? 'bg-blue-100 text-blue-800' :
+                            schedule.examType === 'final' ? 'bg-red-100 text-red-800' :
+                            schedule.examType === 'quiz' ? 'bg-green-100 text-green-800' :
+                            'bg-yellow-100 text-yellow-800'
+                          }`}
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          {schedule.examType}
+                        </motion.span>
+                        <motion.span
+                          className={`px-3 py-1 rounded-full text-sm font-medium ${
+                            schedule.status === 'scheduled' ? 'bg-gray-100 text-gray-800' :
+                            schedule.status === 'ongoing' ? 'bg-blue-100 text-blue-800' :
+                            schedule.status === 'completed' ? 'bg-green-100 text-green-800' :
+                            'bg-red-100 text-red-800'
+                          }`}
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          {schedule.status}
+                        </motion.span>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
+                        <div className="bg-indigo-50 p-3 rounded-xl">
+                          <p className="font-semibold text-indigo-800">Class:</p>
+                          <p className="text-indigo-600">{schedule.class.name} - {schedule.class.level}</p>
+                        </div>
+                        <div className="bg-purple-50 p-3 rounded-xl">
+                          <p className="font-semibold text-purple-800">Date:</p>
+                          <p className="text-purple-600">{new Date(schedule.date).toLocaleDateString()}</p>
+                        </div>
+                        <div className="bg-green-50 p-3 rounded-xl">
+                          <p className="font-semibold text-green-800">Time:</p>
+                          <p className="text-green-600">{schedule.startTime} - {schedule.endTime}</p>
+                        </div>
+                        <div className="bg-orange-50 p-3 rounded-xl">
+                          <p className="font-semibold text-orange-800">Room:</p>
+                          <p className="text-orange-600">{schedule.room}</p>
+                        </div>
+                        <div className="bg-pink-50 p-3 rounded-xl">
+                          <p className="font-semibold text-pink-800">Proctor:</p>
+                          <p className="text-pink-600">{schedule.proctor.name}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-col space-y-3 ml-6">
+                      <select
+                        value={schedule.status}
+                        onChange={(e) => handleStatusChange(schedule._id, e.target.value)}
+                        className="px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white/50 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="scheduled">Scheduled</option>
+                        <option value="ongoing">Ongoing</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                      <motion.button
+                        onClick={() => handleEdit(schedule)}
+                        className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                        whileHover={{ scale: 1.1, rotate: 5 }}
+                        whileTap={{ scale: 0.9 }}
+                      >
+                        <span className="text-sm">✏️</span>
+                      </motion.button>
+                      <motion.button
+                        onClick={() => handleDelete(schedule._id)}
+                        className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                        whileHover={{ scale: 1.1, rotate: -5 }}
+                        whileTap={{ scale: 0.9 }}
+                      >
+                        <span className="text-sm">🗑️</span>
+                      </motion.button>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+          )}
+
+          {/* Form Modal */}
+          {showForm && (
+            <motion.div
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <motion.div
+                className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden"
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                transition={{ duration: 0.3 }}
+              >
+                {/* Header */}
+                <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-6 text-white">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h3 className="text-2xl font-bold">
+                        {editingSchedule ? 'Edit Exam Schedule' : 'Add New Exam Schedule'}
+                      </h3>
+                      <p className="text-indigo-100 mt-1">Schedule exams with conflict detection</p>
+                    </div>
+                    <motion.button
+                      onClick={resetForm}
+                      className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                    >
+                      <span className="text-2xl">✕</span>
+                    </motion.button>
+                  </div>
+                </div>
+
+                <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+
+                <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.1 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Subject *</label>
                   <select
                     value={formData.subject}
                     onChange={(e) => setFormData({...formData, subject: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                     required
                   >
                     <option value="">Select Subject</option>
@@ -537,10 +649,14 @@ const ExamSchedules = () => {
                       <option key={subject._id} value={subject._id}>{subject.name}</option>
                     ))}
                   </select>
-                </div>
+                </motion.div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Class *</label>
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.2 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Class *</label>
                   <select
                     value={formData.class}
                     onChange={(e) => {
@@ -548,10 +664,10 @@ const ExamSchedules = () => {
                       // Check conflicts when class changes
                       setTimeout(checkConflicts, 100);
                     }}
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                    className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 transition-all duration-200 bg-white/50 backdrop-blur-sm ${
                       classConflicts.length > 0
-                        ? 'border-red-300 focus:ring-red-500'
-                        : 'border-gray-300 focus:ring-blue-500'
+                        ? 'border-red-300 focus:ring-red-500 bg-red-50/50'
+                        : 'border-gray-200 focus:ring-indigo-500'
                     }`}
                     required
                   >
@@ -561,14 +677,23 @@ const ExamSchedules = () => {
                     ))}
                   </select>
                   {classConflicts.length > 0 && (
-                    <p className="text-red-500 text-xs mt-1">
-                      ⚠️ {classConflicts[0].message}
-                    </p>
+                    <motion.p
+                      className="text-red-500 text-sm mt-2 flex items-center space-x-2"
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      <span>⚠️</span>
+                      <span>{classConflicts[0].message}</span>
+                    </motion.p>
                   )}
-                </div>
+                </motion.div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Date *</label>
                   <input
                     type="date"
                     value={formData.date}
@@ -577,17 +702,21 @@ const ExamSchedules = () => {
                       // Check conflicts when date changes
                       setTimeout(checkConflicts, 100);
                     }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                     required
                   />
-                </div>
+                </motion.div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Exam Type *</label>
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.4 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Exam Type *</label>
                   <select
                     value={formData.examType}
                     onChange={(e) => setFormData({...formData, examType: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                     required
                   >
                     <option value="midterm">Midterm</option>
@@ -595,10 +724,14 @@ const ExamSchedules = () => {
                     <option value="quiz">Quiz</option>
                     <option value="practical">Practical</option>
                   </select>
-                </div>
+                </motion.div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Start Time *</label>
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.5 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Start Time *</label>
                   <input
                     type="time"
                     value={formData.startTime}
@@ -607,13 +740,17 @@ const ExamSchedules = () => {
                       // Check conflicts when time changes
                       setTimeout(checkConflicts, 100);
                     }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                     required
                   />
-                </div>
+                </motion.div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">End Time *</label>
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.6 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">End Time *</label>
                   <input
                     type="time"
                     value={formData.endTime}
@@ -622,13 +759,17 @@ const ExamSchedules = () => {
                       // Check conflicts when time changes
                       setTimeout(checkConflicts, 100);
                     }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                     required
                   />
-                </div>
+                </motion.div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Room *</label>
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.7 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Room *</label>
                   <input
                     type="text"
                     value={formData.room}
@@ -638,22 +779,31 @@ const ExamSchedules = () => {
                       setTimeout(checkConflicts, 100);
                     }}
                     placeholder="e.g., Room 101"
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                    className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 transition-all duration-200 bg-white/50 backdrop-blur-sm ${
                       roomConflicts.length > 0
-                        ? 'border-red-300 focus:ring-red-500'
-                        : 'border-gray-300 focus:ring-blue-500'
+                        ? 'border-red-300 focus:ring-red-500 bg-red-50/50'
+                        : 'border-gray-200 focus:ring-indigo-500'
                     }`}
                     required
                   />
                   {roomConflicts.length > 0 && (
-                    <p className="text-red-500 text-xs mt-1">
-                      ⚠️ {roomConflicts[0].message}
-                    </p>
+                    <motion.p
+                      className="text-red-500 text-sm mt-2 flex items-center space-x-2"
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      <span>⚠️</span>
+                      <span>{roomConflicts[0].message}</span>
+                    </motion.p>
                   )}
-                </div>
+                </motion.div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Proctor *</label>
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.8 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Proctor *</label>
                   <select
                     value={formData.proctor}
                     onChange={(e) => {
@@ -661,10 +811,10 @@ const ExamSchedules = () => {
                       // Check conflicts when proctor changes
                       setTimeout(checkConflicts, 100);
                     }}
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                    className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 transition-all duration-200 bg-white/50 backdrop-blur-sm ${
                       proctorConflicts.length > 0
-                        ? 'border-red-300 focus:ring-red-500'
-                        : 'border-gray-300 focus:ring-blue-500'
+                        ? 'border-red-300 focus:ring-red-500 bg-red-50/50'
+                        : 'border-gray-200 focus:ring-indigo-500'
                     }`}
                     required
                   >
@@ -676,55 +826,106 @@ const ExamSchedules = () => {
                     ))}
                   </select>
                   {proctorConflicts.length > 0 && (
-                    <p className="text-red-500 text-xs mt-1">
-                      ⚠️ {proctorConflicts[0].message}
-                    </p>
+                    <motion.p
+                      className="text-red-500 text-sm mt-2 flex items-center space-x-2"
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      <span>⚠️</span>
+                      <span>{proctorConflicts[0].message}</span>
+                    </motion.p>
                   )}
-                </div>
+                </motion.div>
               </div>
 
               {/* Conflict Summary */}
               {(roomConflicts.length > 0 || proctorConflicts.length > 0 || classConflicts.length > 0) && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
-                  <h4 className="text-red-800 font-semibold mb-2">⚠️ Conflicts Detected</h4>
-                  <div className="space-y-1">
+                <motion.div
+                  className="bg-red-50/80 backdrop-blur-sm border border-red-200 rounded-2xl p-6 mb-6"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                >
+                  <h4 className="text-red-800 font-bold mb-3 flex items-center space-x-2">
+                    <span className="text-xl">⚠️</span>
+                    <span>Conflicts Detected</span>
+                  </h4>
+                  <div className="space-y-2">
                     {roomConflicts.map((conflict, index) => (
-                      <p key={index} className="text-red-700 text-sm">• {conflict.message}</p>
+                      <motion.p
+                        key={index}
+                        className="text-red-700 text-sm flex items-center space-x-2"
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                      >
+                        <span>•</span>
+                        <span>{conflict.message}</span>
+                      </motion.p>
                     ))}
                     {proctorConflicts.map((conflict, index) => (
-                      <p key={index} className="text-red-700 text-sm">• {conflict.message}</p>
+                      <motion.p
+                        key={index}
+                        className="text-red-700 text-sm flex items-center space-x-2"
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                      >
+                        <span>•</span>
+                        <span>{conflict.message}</span>
+                      </motion.p>
                     ))}
                     {classConflicts.map((conflict, index) => (
-                      <p key={index} className="text-red-700 text-sm">• {conflict.message}</p>
+                      <motion.p
+                        key={index}
+                        className="text-red-700 text-sm flex items-center space-x-2"
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                      >
+                        <span>•</span>
+                        <span>{conflict.message}</span>
+                      </motion.p>
                     ))}
                   </div>
-                  <p className="text-red-600 text-sm mt-2">
+                  <p className="text-red-600 text-sm mt-4 font-medium">
                     Please resolve these conflicts before saving the exam schedule.
                   </p>
-                </div>
+                </motion.div>
               )}
 
-              <div className="flex justify-end space-x-3 pt-4">
-                <button
+              <motion.div
+                className="flex justify-end space-x-4 pt-6 border-t border-gray-100"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.9 }}
+              >
+                <motion.button
                   type="button"
                   onClick={resetForm}
-                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                  className="px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-all duration-200 font-medium"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Cancel
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   type="submit"
                   disabled={roomConflicts.length > 0 || proctorConflicts.length > 0 || classConflicts.length > 0}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 transition-all duration-200 font-medium shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   {editingSchedule ? 'Update Schedule' : 'Create Schedule'}
-                </button>
-              </div>
-            </form>
-          </div>
+                </motion.button>
+              </motion.div>
+                </form>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
         </div>
-      )}
-    </div>
+      </div>
+    </motion.div>
   );
 };
 

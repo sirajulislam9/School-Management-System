@@ -1,5 +1,6 @@
 import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
+import { motion } from 'framer-motion';
 import { AuthContext } from '../context/AuthContextValue';
 
 const SupportTickets = () => {
@@ -169,26 +170,60 @@ const SupportTickets = () => {
   if (loading) return <div className="text-center py-8">Loading tickets...</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Support Tickets</h2>
-        <button
-          onClick={() => setShowCreateForm(true)}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6 }}
+    >
+      <motion.div
+        className="flex justify-between items-center"
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: 0.2 }}
+      >
+        <motion.h2
+          className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent"
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.3 }}
         >
-          + New Ticket
-        </button>
-      </div>
+          Support Tickets
+        </motion.h2>
+        <motion.button
+          onClick={() => setShowCreateForm(true)}
+          className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.4 }}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+        >
+          <span className="flex items-center space-x-2">
+            <span>+</span>
+            <span>New Ticket</span>
+          </span>
+        </motion.button>
+      </motion.div>
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-lg shadow">
-        <div className="flex flex-wrap gap-4 items-end">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+      <motion.div
+        className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
+      >
+        <div className="flex flex-wrap gap-6 items-end">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.6 }}
+          >
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Status</label>
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
             >
               <option value="">All Status</option>
               <option value="open">Open</option>
@@ -196,13 +231,17 @@ const SupportTickets = () => {
               <option value="resolved">Resolved</option>
               <option value="closed">Closed</option>
             </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.7 }}
+          >
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Category</label>
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
             >
               <option value="">All Categories</option>
               <option value="technical">Technical</option>
@@ -211,126 +250,200 @@ const SupportTickets = () => {
               <option value="billing">Billing</option>
               <option value="other">Other</option>
             </select>
-          </div>
-          <button
+          </motion.div>
+          <motion.button
             onClick={() => { setFilterStatus(''); setFilterCategory(''); }}
-            className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600"
+            className="px-6 py-3 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.8 }}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
           >
             Clear Filters
-          </button>
+          </motion.button>
         </div>
-      </div>
+      </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <motion.div
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.6 }}
+      >
         {/* Tickets List */}
-        <div className="space-y-4">
-          {tickets.map(ticket => (
-            <div
+        <motion.div
+          className="space-y-6"
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.7 }}
+        >
+          {tickets.map((ticket, index) => (
+            <motion.div
               key={ticket._id}
-              className={`bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-lg transition-shadow ${
-                selectedTicket && selectedTicket._id === ticket._id ? 'ring-2 ring-blue-500' : ''
+              className={`bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 cursor-pointer hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 ${
+                selectedTicket && selectedTicket._id === ticket._id ? 'ring-2 ring-blue-500 shadow-blue-500/25' : ''
               }`}
               onClick={() => setSelectedTicket(ticket)}
+              initial={{ opacity: 0, y: 30, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: index * 0.1, duration: 0.5 }}
+              whileHover={{ y: -8, scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
             >
-              <div className="flex justify-between items-start mb-2">
-                <h3 className="font-semibold text-lg">{ticket.title}</h3>
-                <div className="flex gap-2">
-                  <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(ticket.status)}`}>
+              <div className="flex justify-between items-start mb-4">
+                <h3 className="font-bold text-lg text-gray-800">{ticket.title}</h3>
+                <div className="flex gap-3">
+                  <motion.span
+                    className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(ticket.status)}`}
+                    whileHover={{ scale: 1.05 }}
+                  >
                     {ticket.status.replace('_', ' ')}
-                  </span>
-                  <span className={`px-2 py-1 rounded text-xs font-medium ${getPriorityColor(ticket.priority)}`}>
+                  </motion.span>
+                  <motion.span
+                    className={`px-3 py-1 rounded-full text-xs font-semibold ${getPriorityColor(ticket.priority)}`}
+                    whileHover={{ scale: 1.05 }}
+                  >
                     {ticket.priority}
-                  </span>
+                  </motion.span>
                 </div>
               </div>
-              <p className="text-gray-600 text-sm mb-2 line-clamp-2">{ticket.description}</p>
-              <div className="flex justify-between items-center text-xs text-gray-500">
-                <span>{ticket.category}</span>
-                <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
+              <p className="text-gray-600 text-sm mb-4 leading-relaxed line-clamp-2">{ticket.description}</p>
+              <div className="flex justify-between items-center text-xs text-gray-500 mb-3">
+                <span className="bg-gray-50 px-3 py-1 rounded-full">{ticket.category}</span>
+                <span className="bg-gray-50 px-3 py-1 rounded-full">{new Date(ticket.createdAt).toLocaleDateString()}</span>
               </div>
               {ticket.messages && ticket.messages.length > 0 && (
-                <div className="mt-2 text-xs text-gray-500">
-                  {ticket.messages.length} message{ticket.messages.length !== 1 ? 's' : ''}
+                <div className="mt-3 text-xs text-gray-500 bg-blue-50 px-3 py-2 rounded-xl inline-block">
+                  💬 {ticket.messages.length} message{ticket.messages.length !== 1 ? 's' : ''}
                 </div>
               )}
-            </div>
+            </motion.div>
           ))}
 
           {tickets.length === 0 && (
-            <div className="text-center py-8 bg-white rounded-lg border-2 border-dashed border-gray-300">
-              <div className="text-4xl mb-4">🎫</div>
-              <h3 className="text-lg font-semibold text-gray-600 mb-2">No tickets found</h3>
-              <p className="text-gray-500 text-sm">Create your first support ticket to get started.</p>
-            </div>
+            <motion.div
+              className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.8 }}
+            >
+              <motion.div
+                className="text-6xl mb-6"
+                animate={{ rotate: [0, 5, -5, 0] }}
+                transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+              >
+                🎫
+              </motion.div>
+              <h3 className="text-2xl font-bold text-gray-600 mb-3">No tickets found</h3>
+              <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
+                Create your first support ticket to get started.
+              </p>
+            </motion.div>
           )}
-        </div>
+        </motion.div>
 
         {/* Ticket Details */}
-        <div className="bg-white rounded-lg shadow">
+        <motion.div
+          className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-xl border border-white/20"
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.7 }}
+        >
           {selectedTicket ? (
-            <div className="p-6">
-              <div className="flex justify-between items-start mb-4">
+            <div className="p-8">
+              <div className="flex justify-between items-start mb-6">
                 <div>
-                  <h3 className="text-xl font-bold mb-2">{selectedTicket.title}</h3>
-                  <div className="flex gap-2 mb-2">
-                    <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(selectedTicket.status)}`}>
+                  <h3 className="text-2xl font-bold mb-3 text-gray-800">{selectedTicket.title}</h3>
+                  <div className="flex gap-3 mb-4">
+                    <motion.span
+                      className={`px-4 py-2 rounded-full text-sm font-semibold ${getStatusColor(selectedTicket.status)}`}
+                      whileHover={{ scale: 1.05 }}
+                    >
                       {selectedTicket.status.replace('_', ' ')}
-                    </span>
-                    <span className={`px-2 py-1 rounded text-xs font-medium ${getPriorityColor(selectedTicket.priority)}`}>
+                    </motion.span>
+                    <motion.span
+                      className={`px-4 py-2 rounded-full text-sm font-semibold ${getPriorityColor(selectedTicket.priority)}`}
+                      whileHover={{ scale: 1.05 }}
+                    >
                       {selectedTicket.priority}
-                    </span>
-                    <span className="px-2 py-1 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                    </motion.span>
+                    <motion.span
+                      className="px-4 py-2 rounded-full text-sm font-semibold bg-gray-100 text-gray-800"
+                      whileHover={{ scale: 1.05 }}
+                    >
                       {selectedTicket.category}
-                    </span>
+                    </motion.span>
                   </div>
                 </div>
-                {user.role === 'admin' && (
-                  <select
+                {user.role === 'admin' || user.role === 'Super Admin' && (
+                  <motion.select
                     value={selectedTicket.status}
                     onChange={(e) => handleUpdateTicketStatus(selectedTicket._id, e.target.value)}
-                    className="px-3 py-1 border border-gray-300 rounded text-sm"
+                    className="px-4 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
                   >
                     <option value="open">Open</option>
                     <option value="in_progress">In Progress</option>
                     <option value="resolved">Resolved</option>
                     <option value="closed">Closed</option>
-                  </select>
+                  </motion.select>
                 )}
               </div>
 
-              <div className="mb-4">
-                <p className="text-gray-700">{selectedTicket.description}</p>
-              </div>
+              <motion.div
+                className="mb-6 p-4 bg-gray-50/50 rounded-xl"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.8 }}
+              >
+                <p className="text-gray-700 leading-relaxed">{selectedTicket.description}</p>
+              </motion.div>
 
               {/* Messages */}
-              <div className="space-y-4 mb-4 max-h-96 overflow-y-auto">
-                {selectedTicket.messages && selectedTicket.messages.map(message => (
-                  <div key={message._id} className="border-l-4 border-blue-500 pl-4 py-2">
-                    <div className="flex justify-between items-start mb-1">
-                      <span className="font-medium text-sm">{message.sender.name}</span>
-                      <span className="text-xs text-gray-500">
+              <motion.div
+                className="space-y-4 mb-6 max-h-96 overflow-y-auto bg-gray-50/30 rounded-xl p-4"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.9 }}
+              >
+                {selectedTicket.messages && selectedTicket.messages.map((message, index) => (
+                  <motion.div
+                    key={message._id}
+                    className="border-l-4 border-blue-500 pl-6 py-4 bg-white/50 rounded-xl shadow-sm"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="font-semibold text-sm text-gray-800">{message.sender.name}</span>
+                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
                         {new Date(message.timestamp).toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-gray-700 text-sm">{message.message}</p>
+                    <p className="text-gray-700 text-sm leading-relaxed">{message.message}</p>
                     {message.attachments && message.attachments.length > 0 && (
-                      <div className="mt-2 space-y-1">
+                      <div className="mt-3 space-y-2">
                         {message.attachments.map((attachment, idx) => (
-                          <a
+                          <motion.a
                             key={idx}
                             href={`http://localhost:5000/api/support/download/${attachment.filename}`}
-                            className="text-blue-600 hover:text-blue-800 text-xs underline"
+                            className="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-800 text-sm underline bg-blue-50 px-3 py-2 rounded-lg transition-all duration-200"
                             target="_blank"
                             rel="noopener noreferrer"
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
                           >
-                            📎 {attachment.originalName}
-                          </a>
+                            <span>📎</span>
+                            <span>{attachment.originalName}</span>
+                          </motion.a>
                         ))}
                       </div>
                     )}
-                  </div>
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
 
               {/* Reply Form */}
               {selectedTicket.status !== 'closed' && (
@@ -378,58 +491,111 @@ const SupportTickets = () => {
               )}
             </div>
           ) : (
-            <div className="p-6 text-center text-gray-500">
-              <div className="text-4xl mb-4">📋</div>
-              <p>Select a ticket to view details</p>
-            </div>
+            <motion.div
+              className="p-8 text-center text-gray-500"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.8 }}
+            >
+              <motion.div
+                className="text-6xl mb-6"
+                animate={{ rotate: [0, -5, 5, 0] }}
+                transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+              >
+                📋
+              </motion.div>
+              <h3 className="text-xl font-semibold text-gray-600 mb-3">No ticket selected</h3>
+              <p className="text-gray-500">Select a ticket from the list to view its details and conversation.</p>
+            </motion.div>
           )}
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
       {/* Create Ticket Modal */}
       {showCreateForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold">Create New Ticket</h3>
-              <button
+        <motion.div
+          className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div
+            className="bg-white/95 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            transition={{ duration: 0.3 }}
+          >
+            <div className="flex justify-between items-center mb-6">
+              <motion.h3
+                className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.1 }}
+              >
+                Create New Support Ticket
+              </motion.h3>
+              <motion.button
                 onClick={() => setShowCreateForm(false)}
-                className="text-gray-500 hover:text-gray-700"
+                className="text-gray-500 hover:text-gray-700 text-2xl hover:bg-gray-100 rounded-full w-10 h-10 flex items-center justify-center transition-all duration-200"
+                whileHover={{ scale: 1.1, rotate: 90 }}
+                whileTap={{ scale: 0.9 }}
               >
                 ✕
-              </button>
+              </motion.button>
             </div>
 
-            <form onSubmit={handleCreateTicket} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+            <motion.form
+              onSubmit={handleCreateTicket}
+              className="space-y-6"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.2 }}
+            >
+              <motion.div
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+              >
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Ticket Title</label>
                 <input
                   type="text"
                   value={newTicket.title}
                   onChange={(e) => setNewTicket({...newTicket, title: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  placeholder="Brief description of your issue"
                   required
                 />
-              </div>
+              </motion.div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+              <motion.div
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.4 }}
+              >
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Description</label>
                 <textarea
                   value={newTicket.description}
                   onChange={(e) => setNewTicket({...newTicket, description: e.target.value})}
-                  rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  rows={5}
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200 resize-none"
+                  placeholder="Provide detailed information about your issue..."
                   required
                 />
-              </div>
+              </motion.div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <motion.div
+                className="grid grid-cols-2 gap-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+              >
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Category</label>
                   <select
                     value={newTicket.category}
                     onChange={(e) => setNewTicket({...newTicket, category: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   >
                     <option value="technical">Technical</option>
                     <option value="academic">Academic</option>
@@ -440,11 +606,11 @@ const SupportTickets = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Priority</label>
                   <select
                     value={newTicket.priority}
                     onChange={(e) => setNewTicket({...newTicket, priority: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -452,55 +618,84 @@ const SupportTickets = () => {
                     <option value="urgent">Urgent</option>
                   </select>
                 </div>
-              </div>
+              </motion.div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Attachments (Optional)</label>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.6 }}
+              >
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Attachments (Optional)</label>
                 <input
                   type="file"
                   multiple
                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif"
                   onChange={handleFileSelect}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-3 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-gradient-to-r file:from-blue-500 file:to-blue-600 file:text-white hover:file:from-blue-600 hover:file:to-blue-700 transition-all duration-200"
                 />
                 {selectedFiles.length > 0 && (
-                  <div className="mt-2 space-y-1">
+                  <motion.div
+                    className="mt-4 space-y-3"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.7 }}
+                  >
                     {selectedFiles.map((file, index) => (
-                      <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                      <motion.div
+                        key={index}
+                        className="flex items-center justify-between bg-gray-50 p-3 rounded-xl"
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                      >
                         <span className="text-sm text-gray-600">{file.name}</span>
-                        <button
+                        <motion.button
                           type="button"
                           onClick={() => removeFile(index)}
-                          className="text-red-500 hover:text-red-700 text-sm"
+                          className="text-red-500 hover:text-red-700 text-sm bg-red-50 hover:bg-red-100 px-2 py-1 rounded-lg transition-all duration-200"
+                          whileHover={{ scale: 1.1 }}
+                          whileTap={{ scale: 0.9 }}
                         >
                           ✕
-                        </button>
-                      </div>
+                        </motion.button>
+                      </motion.div>
                     ))}
-                  </div>
+                  </motion.div>
                 )}
-              </div>
+              </motion.div>
 
-              <div className="flex justify-end space-x-3">
-                <button
+              <motion.div
+                className="flex justify-end space-x-4 pt-4"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.8 }}
+              >
+                <motion.button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
-                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+                  className="px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-all duration-200 transform hover:scale-105"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
                   Cancel
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
-                  Create Ticket
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+                  <span className="flex items-center space-x-2">
+                    <span>🎫</span>
+                    <span>Create Ticket</span>
+                  </span>
+                </motion.button>
+              </motion.div>
+            </motion.form>
+          </motion.div>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 };
 

@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { motion } from 'framer-motion';
+import AddEventForm from './AddEventForm';
+import EditEventForm from './EditEventForm';
 
 const EventManagement = () => {
   const [events, setEvents] = useState([]);
@@ -10,23 +13,6 @@ const EventManagement = () => {
   const [rsvps, setRsvps] = useState([]);
   const [showRsvpModal, setShowRsvpModal] = useState(false);
 
-  // Form states
-  const [eventForm, setEventForm] = useState({
-    title: '',
-    description: '',
-    type: 'event',
-    date: '',
-    startTime: '',
-    endTime: '',
-    location: '',
-    capacity: '',
-    targetAudience: [],
-    allowRSVP: true,
-    tags: '',
-    notes: ''
-  });
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [editingEventId, setEditingEventId] = useState(null);
 
   // Filters
   const [typeFilter, setTypeFilter] = useState('');
@@ -64,64 +50,10 @@ const EventManagement = () => {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    const formData = new FormData();
-    Object.keys(eventForm).forEach(key => {
-      if (key === 'targetAudience') {
-        formData.append(key, eventForm[key].join(','));
-      } else if (key === 'tags') {
-        formData.append(key, eventForm[key]);
-      } else {
-        formData.append(key, eventForm[key]);
-      }
-    });
-
-    selectedFiles.forEach(file => {
-      formData.append('attachments', file);
-    });
-
-    try {
-      const token = localStorage.getItem('token');
-      const url = editingEventId
-        ? `http://localhost:5000/api/events/${editingEventId}`
-        : 'http://localhost:5000/api/events';
-      const method = editingEventId ? 'put' : 'post';
-
-      await axios[method](url, formData, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      });
-
-      fetchEvents();
-      resetForm();
-      setActiveSection('list');
-      alert(editingEventId ? 'Event updated successfully!' : 'Event created successfully!');
-    } catch (err) {
-      alert(`Failed to ${editingEventId ? 'update' : 'create'} event: ${err.response?.data?.error || err.message}`);
-    }
-  };
 
   const handleEdit = (event) => {
-    setEventForm({
-      title: event.title,
-      description: event.description,
-      type: event.type,
-      date: new Date(event.date).toISOString().split('T')[0],
-      startTime: event.startTime,
-      endTime: event.endTime,
-      location: event.location,
-      capacity: event.capacity || '',
-      targetAudience: event.targetAudience || [],
-      allowRSVP: event.allowRSVP,
-      tags: event.tags ? event.tags.join(', ') : '',
-      notes: event.notes || ''
-    });
-    setEditingEventId(event._id);
-    setActiveSection('form');
+    setSelectedEvent(event);
+    setActiveSection('edit-event');
   };
 
   const handleDelete = async (eventId) => {
@@ -145,41 +77,6 @@ const EventManagement = () => {
     setShowRsvpModal(true);
   };
 
-  const resetForm = () => {
-    setEventForm({
-      title: '',
-      description: '',
-      type: 'event',
-      date: '',
-      startTime: '',
-      endTime: '',
-      location: '',
-      capacity: '',
-      targetAudience: [],
-      allowRSVP: true,
-      tags: '',
-      notes: ''
-    });
-    setSelectedFiles([]);
-    setEditingEventId(null);
-  };
-
-  const handleFileSelect = (e) => {
-    setSelectedFiles(Array.from(e.target.files));
-  };
-
-  const removeFile = (index) => {
-    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const handleAudienceToggle = (audience) => {
-    setEventForm(prev => ({
-      ...prev,
-      targetAudience: prev.targetAudience.includes(audience)
-        ? prev.targetAudience.filter(a => a !== audience)
-        : [...prev.targetAudience, audience]
-    }));
-  };
 
   const filteredEvents = events.filter(event => {
     if (typeFilter && event.type !== typeFilter) return false;
@@ -330,12 +227,17 @@ const EventManagement = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-3xl font-bold">Event Management</h2>
-        <button
+        <motion.button
           onClick={() => setActiveSection('form')}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
         >
-          + Create Event
-        </button>
+          <span className="flex items-center space-x-2">
+            <span>+</span>
+            <span>Create Event</span>
+          </span>
+        </motion.button>
       </div>
 
       {activeSection === 'list' && (
@@ -464,12 +366,14 @@ const EventManagement = () => {
               <p className="text-gray-500 text-sm mb-4">
                 {events.length === 0 ? 'Create your first event to get started.' : 'Try adjusting your filters.'}
               </p>
-              <button
+              <motion.button
                 onClick={() => setActiveSection('form')}
-                className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                className="px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
                 Create First Event
-              </button>
+              </motion.button>
             </div>
           )}
         </>
@@ -477,231 +381,8 @@ const EventManagement = () => {
 
       {activeSection === 'calendar' && renderCalendarView()}
 
-      {activeSection === 'form' && (
-        <div>
-          <div className="flex items-center mb-6">
-            <button
-              onClick={() => {
-                setActiveSection('list');
-                resetForm();
-              }}
-              className="mr-4 text-blue-600 hover:text-blue-800"
-            >
-              ← Back
-            </button>
-            <h3 className="text-2xl font-bold">{editingEventId ? 'Edit Event' : 'Create New Event'}</h3>
-          </div>
-
-          <form onSubmit={handleSubmit} className="bg-white p-6 rounded-lg shadow max-w-4xl">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
-                <input
-                  type="text"
-                  value={eventForm.title}
-                  onChange={(e) => setEventForm({...eventForm, title: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Type *</label>
-                <select
-                  value={eventForm.type}
-                  onChange={(e) => setEventForm({...eventForm, type: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="meeting">Meeting</option>
-                  <option value="function">Function</option>
-                  <option value="event">Event</option>
-                  <option value="workshop">Workshop</option>
-                  <option value="seminar">Seminar</option>
-                  <option value="sports">Sports</option>
-                  <option value="cultural">Cultural</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
-                <input
-                  type="date"
-                  value={eventForm.date}
-                  onChange={(e) => setEventForm({...eventForm, date: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Start Time *</label>
-                  <input
-                    type="time"
-                    value={eventForm.startTime}
-                    onChange={(e) => setEventForm({...eventForm, startTime: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">End Time *</label>
-                  <input
-                    type="time"
-                    value={eventForm.endTime}
-                    onChange={(e) => setEventForm({...eventForm, endTime: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Location *</label>
-                <input
-                  type="text"
-                  value={eventForm.location}
-                  onChange={(e) => setEventForm({...eventForm, location: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g., School Auditorium"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Capacity (Optional)</label>
-                <input
-                  type="number"
-                  value={eventForm.capacity}
-                  onChange={(e) => setEventForm({...eventForm, capacity: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Leave empty for unlimited"
-                  min="1"
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
-                <textarea
-                  value={eventForm.description}
-                  onChange={(e) => setEventForm({...eventForm, description: e.target.value})}
-                  rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Target Audience</label>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                  {['students', 'teachers', 'parents', 'staff', 'all'].map(audience => (
-                    <label key={audience} className="flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={eventForm.targetAudience.includes(audience)}
-                        onChange={() => handleAudienceToggle(audience)}
-                        className="mr-2"
-                      />
-                      <span className="text-sm capitalize">{audience}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tags (comma-separated)</label>
-                <input
-                  type="text"
-                  value={eventForm.tags}
-                  onChange={(e) => setEventForm({...eventForm, tags: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g., important, annual, sports"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Allow RSVP</label>
-                <input
-                  type="checkbox"
-                  checked={eventForm.allowRSVP}
-                  onChange={(e) => setEventForm({...eventForm, allowRSVP: e.target.checked})}
-                  className="mr-2"
-                />
-                <span className="text-sm text-gray-600">Enable RSVP functionality for this event</span>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Additional Notes</label>
-                <textarea
-                  value={eventForm.notes}
-                  onChange={(e) => setEventForm({...eventForm, notes: e.target.value})}
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Any additional information or instructions"
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Attachments (Optional)</label>
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
-                  onChange={handleFileSelect}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  Supported: PDF, Word documents, Images (Max 10MB each)
-                </p>
-              </div>
-
-              {selectedFiles.length > 0 && (
-                <div className="md:col-span-2">
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">Selected Files:</h4>
-                  <div className="space-y-2">
-                    {selectedFiles.map((file, index) => (
-                      <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
-                        <div className="flex items-center space-x-2">
-                          <span className="text-sm text-gray-600">📎</span>
-                          <span className="text-sm text-gray-800">{file.name}</span>
-                          <span className="text-xs text-gray-500">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeFile(index)}
-                          className="text-red-500 hover:text-red-700 text-sm"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end space-x-3 mt-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSection('list');
-                  resetForm();
-                }}
-                className="px-6 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-              >
-                {editingEventId ? 'Update Event' : 'Create Event'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {activeSection === 'form' && <AddEventForm onBack={() => setActiveSection('list')} onSuccess={() => setActiveSection('list')} />}
+      {activeSection === 'edit-event' && <EditEventForm event={selectedEvent} onBack={() => setActiveSection('list')} onSuccess={() => setActiveSection('list')} />}
 
       {/* RSVP Modal */}
       {showRsvpModal && selectedEvent && (

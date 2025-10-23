@@ -1,23 +1,17 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { motion } from 'framer-motion';
+import AddFAQForm from './AddFAQForm';
+import EditFAQForm from './EditFAQForm';
 
 const FAQManagement = () => {
   const [faqs, setFaqs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [editingFaq, setEditingFaq] = useState(null);
+  const [activeSection, setActiveSection] = useState('list');
+  const [selectedFaq, setSelectedFaq] = useState(null);
   const [filterCategory, setFilterCategory] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Form states
-  const [faqForm, setFaqForm] = useState({
-    question: '',
-    answer: '',
-    category: 'general',
-    tags: '',
-    isPublished: true,
-    order: 0
-  });
 
   useEffect(() => {
     fetchFAQs();
@@ -37,32 +31,6 @@ const FAQManagement = () => {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      const token = localStorage.getItem('token');
-      const url = editingFaq
-        ? `http://localhost:5000/api/support/faqs/${editingFaq._id}`
-        : 'http://localhost:5000/api/support/faqs';
-
-      const method = editingFaq ? 'put' : 'post';
-
-      const response = await axios[method](url, faqForm, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (editingFaq) {
-        setFaqs(faqs.map(faq => faq._id === editingFaq._id ? response.data : faq));
-      } else {
-        setFaqs([response.data, ...faqs]);
-      }
-
-      resetForm();
-    } catch (error) {
-      console.error('Error saving FAQ:', error);
-      alert('Failed to save FAQ. Please try again.');
-    }
-  };
 
   const handleDelete = async (faqId) => {
     if (!window.confirm('Are you sure you want to delete this FAQ?')) return;
@@ -81,30 +49,10 @@ const FAQManagement = () => {
   };
 
   const handleEdit = (faq) => {
-    setFaqForm({
-      question: faq.question,
-      answer: faq.answer,
-      category: faq.category,
-      tags: faq.tags ? faq.tags.join(', ') : '',
-      isPublished: faq.isPublished,
-      order: faq.order || 0
-    });
-    setEditingFaq(faq);
-    setShowCreateForm(true);
+    setSelectedFaq(faq);
+    setActiveSection('edit-faq');
   };
 
-  const resetForm = () => {
-    setFaqForm({
-      question: '',
-      answer: '',
-      category: 'general',
-      tags: '',
-      isPublished: true,
-      order: 0
-    });
-    setEditingFaq(null);
-    setShowCreateForm(false);
-  };
 
   const filteredFAQs = faqs.filter(faq => {
     if (filterCategory && faq.category !== filterCategory) return false;
@@ -119,12 +67,17 @@ const FAQManagement = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold">FAQ Management</h2>
-        <button
-          onClick={() => setShowCreateForm(true)}
-          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+        <motion.button
+          onClick={() => setActiveSection('add-faq')}
+          className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
         >
-          + Add FAQ
-        </button>
+          <span className="flex items-center space-x-2">
+            <span>+</span>
+            <span>Add FAQ</span>
+          </span>
+        </motion.button>
       </div>
 
       {/* Filters */}
@@ -239,7 +192,7 @@ const FAQManagement = () => {
             </p>
             {faqs.length === 0 && (
               <button
-                onClick={() => setShowCreateForm(true)}
+                onClick={() => setActiveSection('add-faq')}
                 className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200"
               >
                 Add First FAQ
@@ -249,111 +202,39 @@ const FAQManagement = () => {
         )}
       </div>
 
-      {/* Create/Edit FAQ Modal */}
-      {showCreateForm && (
+      {activeSection === 'add-faq' && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold">{editingFaq ? 'Edit FAQ' : 'Create New FAQ'}</h3>
+          <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                Add New FAQ
+              </h3>
               <button
-                onClick={resetForm}
-                className="text-gray-500 hover:text-gray-700"
+                onClick={() => setActiveSection('list')}
+                className="text-gray-500 hover:text-gray-700 text-xl"
               >
                 ✕
               </button>
             </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Question *</label>
-                <input
-                  type="text"
-                  value={faqForm.question}
-                  onChange={(e) => setFaqForm({...faqForm, question: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Answer *</label>
-                <textarea
-                  value={faqForm.answer}
-                  onChange={(e) => setFaqForm({...faqForm, answer: e.target.value})}
-                  rows={6}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                  <select
-                    value={faqForm.category}
-                    onChange={(e) => setFaqForm({...faqForm, category: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  >
-                    <option value="general">General</option>
-                    <option value="technical">Technical</option>
-                    <option value="academic">Academic</option>
-                    <option value="administrative">Administrative</option>
-                    <option value="billing">Billing</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Order</label>
-                  <input
-                    type="number"
-                    value={faqForm.order}
-                    onChange={(e) => setFaqForm({...faqForm, order: parseInt(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    min="0"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tags (comma-separated)</label>
-                <input
-                  type="text"
-                  value={faqForm.tags}
-                  onChange={(e) => setFaqForm({...faqForm, tags: e.target.value})}
-                  placeholder="login, password, account"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                />
-              </div>
-
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isPublished"
-                  checked={faqForm.isPublished}
-                  onChange={(e) => setFaqForm({...faqForm, isPublished: e.target.checked})}
-                  className="mr-2"
-                />
-                <label htmlFor="isPublished" className="text-sm font-medium text-gray-700">
-                  Publish this FAQ
-                </label>
-              </div>
-
-              <div className="flex justify-end space-x-3">
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
-                >
-                  {editingFaq ? 'Update FAQ' : 'Create FAQ'}
-                </button>
-              </div>
-            </form>
+            <AddFAQForm onBack={() => setActiveSection('list')} onSuccess={() => setActiveSection('list')} />
+          </div>
+        </div>
+      )}
+      {activeSection === 'edit-faq' && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                Edit FAQ
+              </h3>
+              <button
+                onClick={() => setActiveSection('list')}
+                className="text-gray-500 hover:text-gray-700 text-xl"
+              >
+                ✕
+              </button>
+            </div>
+            <EditFAQForm faq={selectedFaq} onBack={() => setActiveSection('list')} onSuccess={() => setActiveSection('list')} />
           </div>
         </div>
       )}

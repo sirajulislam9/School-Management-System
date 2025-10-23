@@ -10,6 +10,12 @@ import EditStudentModal from './EditStudentModal';
 import AddParentModal from './AddParentModal';
 import EditParentModal from './EditParentModal';
 import AddHolidayModal from './AddHolidayModal';
+import AddHolidayForm from './AddHolidayForm';
+import EditHolidayForm from './EditHolidayForm';
+import AddNoticeModal from './AddNoticeModal';
+import AddNewsModal from './AddNewsModal';
+import AddHeroSliderForm from './AddHeroSliderForm';
+import EditHeroSliderForm from './EditHeroSliderForm';
 import TeacherAppointments from './TeacherAppointments';
 import ClassSchedules from './ClassSchedules';
 import ExamSchedules from './ExamSchedules';
@@ -131,6 +137,10 @@ const AdminPortal = () => {
   };
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
   const [editingHoliday, setEditingHoliday] = useState(null);
+  const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
+  const [editingNotice, setEditingNotice] = useState(null);
+  const [isNewsModalOpen, setIsNewsModalOpen] = useState(false);
+  const [editingNews, setEditingNews] = useState(null);
 
   // Filter states
   const [newsTypeFilter, setNewsTypeFilter] = useState('');
@@ -178,35 +188,8 @@ const AdminPortal = () => {
     return mapping[classLevel] || classLevel;
   };
 
-  // Notice form state
-  const [noticeForm, setNoticeForm] = useState({
-    title: '',
-    content: '',
-    type: 'academic',
-    pinned: false,
-    scheduledDate: '',
-    published: true
-  });
 
-  // File attachments state
-  const [selectedFiles, setSelectedFiles] = useState([]);
-
-  // News form state
-  const [newsForm, setNewsForm] = useState({
-    title: '',
-    content: '',
-    richContent: '',
-    type: 'general',
-    tags: '',
-    published: false,
-    layout: 'single',
-    scheduledDate: ''
-  });
-  const [selectedFeaturedImage, setSelectedFeaturedImage] = useState(null);
-
-  // Edit state
-  const [editingNoticeId, setEditingNoticeId] = useState(null);
-  const [editingNewsId, setEditingNewsId] = useState(null);
+  // News form state (removed - now handled in modal)
 
   // Scroll to top when active section changes
   useEffect(() => {
@@ -1060,13 +1043,19 @@ const AdminPortal = () => {
     ));
   };
 
-
-
-
-  const handleEditHoliday = (holiday) => {
-    setEditingHoliday(holiday);
-    setIsHolidayModalOpen(true);
+  const handleNoticeAdded = (newNotice) => {
+    setNotices(prev => [newNotice, ...prev]);
   };
+
+  const handleNoticeUpdated = (updatedNotice) => {
+    setNotices(prev => prev.map(notice =>
+      notice._id === updatedNotice._id ? updatedNotice : notice
+    ));
+  };
+
+
+
+
 
   const handleDeleteHoliday = async (holidayId) => {
     if (!window.confirm('Are you sure you want to delete this holiday?')) return;
@@ -1119,17 +1108,8 @@ const AdminPortal = () => {
   // Edit Notice
   const handleEditNotice = (notice) => {
     console.log('handleEditNotice called with notice:', notice);
-    setNoticeForm({
-      title: notice.title,
-      content: notice.content,
-      type: notice.type,
-      pinned: notice.pinned,
-      scheduledDate: notice.scheduledDate ? new Date(notice.scheduledDate).toISOString().slice(0, 16) : '',
-      published: notice.published
-    });
-    setSelectedFiles([]); // Clear files for edit
-    setEditingNoticeId(notice._id);
-    setActiveSection('edit-notice');
+    setEditingNotice(notice);
+    setIsNoticeModalOpen(true);
   };
 
   // Delete Notice
@@ -1157,19 +1137,8 @@ const AdminPortal = () => {
 
   // Edit News
   const handleEditNews = (newsItem) => {
-    setNewsForm({
-      title: newsItem.title,
-      content: newsItem.content,
-      richContent: newsItem.richContent || '',
-      type: newsItem.type,
-      tags: newsItem.tags ? newsItem.tags.join(', ') : '',
-      published: newsItem.published,
-      layout: newsItem.layout || 'single',
-      scheduledDate: newsItem.scheduledDate ? new Date(newsItem.scheduledDate).toISOString().slice(0, 16) : ''
-    });
-    setSelectedFeaturedImage(null); // Clear image for edit
-    setEditingNewsId(newsItem._id);
-    setActiveSection('edit-news');
+    setEditingNews(newsItem);
+    setIsNewsModalOpen(true);
   };
 
   // Delete News
@@ -1195,168 +1164,17 @@ const AdminPortal = () => {
     }
   };
 
-  const handleNoticeSubmit = async (e) => {
-    e.preventDefault();
 
-    // Validate scheduling
-    if (!noticeForm.published && noticeForm.scheduledDate !== undefined && !noticeForm.scheduledDate) {
-      alert('Please select a date and time for scheduling.');
-      return;
-    }
-
-    try {
-      console.log('Submitting notice form:', { noticeForm, editingNoticeId, selectedFiles });
-
-      const formData = new FormData();
-
-      // Add form fields
-      formData.append('title', noticeForm.title);
-      formData.append('content', noticeForm.content);
-      formData.append('type', noticeForm.type);
-      formData.append('pinned', noticeForm.pinned.toString());
-      formData.append('published', noticeForm.published.toString());
-
-      // Add scheduled date if provided
-      if (noticeForm.scheduledDate) {
-        formData.append('scheduledDate', noticeForm.scheduledDate);
-      }
-
-      // Add files only for new notices or if new files are selected
-      if (!editingNoticeId || selectedFiles.length > 0) {
-        selectedFiles.forEach((file) => {
-          formData.append('attachments', file);
-        });
-      }
-
-      const url = editingNoticeId
-        ? `http://localhost:5000/api/notices/${editingNoticeId}`
-        : 'http://localhost:5000/api/notices';
-
-      const method = editingNoticeId ? 'put' : 'post';
-
-      console.log('Making API call:', { method, url });
-
-      const response = await axios[method](url, formData, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      });
-
-      console.log('API response:', response);
-
-      // Refresh notices
-      const noticesResponse = await axios.get('http://localhost:5000/api/notices', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-      setNotices(noticesResponse.data);
-
-      // Reset form and state
-      setNoticeForm({
-        title: '',
-        content: '',
-        type: 'academic',
-        pinned: false,
-        scheduledDate: '',
-        published: true
-      });
-      setSelectedFiles([]);
-      setEditingNoticeId(null);
-      setActiveSection('notices');
-
-      alert(editingNoticeId ? 'Notice updated successfully!' : 'Notice created successfully!');
-    } catch (err) {
-      console.error('Failed to save notice:', err);
-      alert(`Failed to save notice: ${err.response?.data?.error || err.message}`);
-    }
+  const handleNewsAdded = (newNews) => {
+    setNews(prev => [newNews, ...prev]);
   };
 
-  const handleFileSelect = (e) => {
-    const files = Array.from(e.target.files);
-    setSelectedFiles(prev => [...prev, ...files]);
+  const handleNewsUpdated = (updatedNews) => {
+    setNews(prev => prev.map(news =>
+      news._id === updatedNews._id ? updatedNews : news
+    ));
   };
 
-  const removeFile = (index) => {
-    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const handleNewsSubmit = async (e) => {
-    e.preventDefault();
-
-    // Validate scheduling
-    if (!newsForm.published && newsForm.scheduledDate !== undefined && !newsForm.scheduledDate) {
-      alert('Please select a date and time for scheduling.');
-      return;
-    }
-
-    try {
-      console.log('Submitting news form:', { newsForm, editingNewsId, selectedFeaturedImage });
-
-      const formData = new FormData();
-
-      // Add text fields
-      Object.keys(newsForm).forEach(key => {
-        if (key === 'tags') {
-          formData.append(key, newsForm[key].split(',').map(tag => tag.trim()).join(','));
-        } else if (key === 'scheduledDate' && newsForm[key]) {
-          formData.append(key, newsForm[key]);
-        } else if (key !== 'scheduledDate') {
-          formData.append(key, newsForm[key]);
-        }
-      });
-
-      // Add featured image if selected
-      if (selectedFeaturedImage) {
-        formData.append('featuredImage', selectedFeaturedImage);
-      }
-
-      const url = editingNewsId
-        ? `http://localhost:5000/api/news/${editingNewsId}`
-        : 'http://localhost:5000/api/news';
-
-      const method = editingNewsId ? 'put' : 'post';
-
-      console.log('Making API call:', { method, url });
-
-      const response = await axios[method](url, formData, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      });
-
-      console.log('API response:', response);
-
-      // Refresh news
-      const newsResponse = await axios.get('http://localhost:5000/api/news/admin', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-      setNews(newsResponse.data);
-
-      // Reset form and state
-      setNewsForm({
-        title: '',
-        content: '',
-        richContent: '',
-        type: 'general',
-        tags: '',
-        published: false,
-        layout: 'single'
-      });
-      setSelectedFeaturedImage(null);
-      setEditingNewsId(null);
-      setActiveSection('news');
-
-      alert(editingNewsId ? 'News updated successfully!' : 'News created successfully!');
-    } catch (err) {
-      console.error('Failed to save news:', err);
-      alert(`Failed to save news: ${err.response?.data?.error || err.message}`);
-    }
-  };
 
   // Wait for authentication check to complete before showing access denied
   if (!authChecked) {
@@ -2168,7 +1986,10 @@ const AdminPortal = () => {
                 transition={{ delay: 0.3 }}
               >
                 <motion.button
-                  onClick={() => setActiveSection('add-notice')}
+                  onClick={() => {
+                    setEditingNotice(null);
+                    setIsNoticeModalOpen(true);
+                  }}
                   className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-2xl hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
@@ -2348,347 +2169,12 @@ const AdminPortal = () => {
         );
       }
       case 'edit-notice': {
-        return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
-                onClick={() => {
-                  setActiveSection('notices');
-                  setEditingNoticeId(null);
-                  setNoticeForm({
-                    title: '',
-                    content: '',
-                    type: 'academic',
-                    pinned: false,
-                    published: true
-                  });
-                  setSelectedFiles([]);
-                }}
-                className="mr-4 text-blue-600 hover:text-blue-800"
-              >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Edit Notice</h2>
-            </div>
-
-            <form onSubmit={handleNoticeSubmit} className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Title
-                  </label>
-                  <input
-                    type="text"
-                    value={noticeForm.title}
-                    onChange={(e) => setNoticeForm({...noticeForm, title: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Content
-                  </label>
-                  <textarea
-                    value={noticeForm.content}
-                    onChange={(e) => setNoticeForm({...noticeForm, content: e.target.value})}
-                    rows={4}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Type
-                  </label>
-                  <select
-                    value={noticeForm.type}
-                    onChange={(e) => setNoticeForm({...noticeForm, type: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="general">General</option>
-                    <option value="administrative">Administrative</option>
-                    <option value="academic">Academic</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="parent">Parent</option>
-                    <option value="student">Student</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Publishing Options
-                  </label>
-                  <div className="space-y-2">
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="edit-publish-now"
-                        name="edit-publish-option"
-                        checked={noticeForm.published && !noticeForm.scheduledDate}
-                        onChange={() => setNoticeForm({...noticeForm, published: true, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="edit-publish-now" className="text-sm text-gray-700">
-                        Publish immediately
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="edit-schedule-publish"
-                        name="edit-publish-option"
-                        checked={!noticeForm.published && noticeForm.scheduledDate !== undefined}
-                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: noticeForm.scheduledDate || ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="edit-schedule-publish" className="text-sm text-gray-700">
-                        Schedule for later
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="edit-save-draft"
-                        name="edit-publish-option"
-                        checked={!noticeForm.published && !noticeForm.scheduledDate}
-                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="edit-save-draft" className="text-sm text-gray-700">
-                        Save as draft
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {(!noticeForm.published && noticeForm.scheduledDate !== undefined) && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Scheduled Date & Time
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={noticeForm.scheduledDate || ''}
-                      onChange={(e) => setNoticeForm({...noticeForm, scheduledDate: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      min={new Date().toISOString().slice(0, 16)}
-                      required={!noticeForm.published}
-                    />
-                  </div>
-                )}
-
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="edit-pinned"
-                    checked={noticeForm.pinned}
-                    onChange={(e) => setNoticeForm({...noticeForm, pinned: e.target.checked})}
-                    className="mr-2"
-                  />
-                  <label htmlFor="edit-pinned" className="text-sm font-medium text-gray-700">
-                    Pin this notice
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
-                >
-                  Update Notice
-                </button>
-              </div>
-            </form>
-          </div>
-        );
+        // This case should not be reached as we use modal for editing
+        return null;
       }
       case 'add-notice': {
-        return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
-                onClick={() => setActiveSection('notices')}
-                className="mr-4 text-blue-600 hover:text-blue-800"
-              >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Add New Notice</h2>
-            </div>
-
-            <form onSubmit={handleNoticeSubmit} className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Title
-                  </label>
-                  <input
-                    type="text"
-                    value={noticeForm.title}
-                    onChange={(e) => setNoticeForm({...noticeForm, title: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Content
-                  </label>
-                  <textarea
-                    value={noticeForm.content}
-                    onChange={(e) => setNoticeForm({...noticeForm, content: e.target.value})}
-                    rows={4}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Type
-                  </label>
-                  <select
-                    value={noticeForm.type}
-                    onChange={(e) => setNoticeForm({...noticeForm, type: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="general">General</option>
-                    <option value="administrative">Administrative</option>
-                    <option value="academic">Academic</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="parent">Parent</option>
-                    <option value="student">Student</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="pinned"
-                    checked={noticeForm.pinned}
-                    onChange={(e) => setNoticeForm({...noticeForm, pinned: e.target.checked})}
-                    className="mr-2"
-                  />
-                  <label htmlFor="pinned" className="text-sm font-medium text-gray-700">
-                    Pin this notice
-                  </label>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Publishing Options
-                  </label>
-                  <div className="space-y-2">
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="publish-now"
-                        name="publish-option"
-                        checked={noticeForm.published && !noticeForm.scheduledDate}
-                        onChange={() => setNoticeForm({...noticeForm, published: true, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="publish-now" className="text-sm text-gray-700">
-                        Publish immediately
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="schedule-publish"
-                        name="publish-option"
-                        checked={!noticeForm.published && noticeForm.scheduledDate !== undefined}
-                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: noticeForm.scheduledDate || ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="schedule-publish" className="text-sm text-gray-700">
-                        Schedule for later
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="save-draft"
-                        name="publish-option"
-                        checked={!noticeForm.published && !noticeForm.scheduledDate}
-                        onChange={() => setNoticeForm({...noticeForm, published: false, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="save-draft" className="text-sm text-gray-700">
-                        Save as draft
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {(!noticeForm.published && noticeForm.scheduledDate !== undefined) && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Scheduled Date & Time
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={noticeForm.scheduledDate || ''}
-                      onChange={(e) => setNoticeForm({...noticeForm, scheduledDate: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      min={new Date().toISOString().slice(0, 16)}
-                      required={!noticeForm.published}
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Attachments (Optional)
-                  </label>
-                  <input
-                    type="file"
-                    multiple
-                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
-                    onChange={handleFileSelect}
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Supported: PDF, Word documents, Images (Max 10MB each)
-                  </p>
-                </div>
-
-                {selectedFiles.length > 0 && (
-                  <div>
-                    <h4 className="text-sm font-medium text-gray-700 mb-2">Selected Files:</h4>
-                    <div className="space-y-2">
-                      {selectedFiles.map((file, index) => (
-                        <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
-                          <div className="flex items-center space-x-2">
-                            <span className="text-sm text-gray-600">📎</span>
-                            <span className="text-sm text-gray-800">{file.name}</span>
-                            <span className="text-xs text-gray-500">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => removeFile(index)}
-                            className="text-red-500 hover:text-red-700 text-sm"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
-                >
-                  Create Notice
-                </button>
-              </div>
-            </form>
-          </div>
-        );
+        // This case should not be reached as we redirect to modal
+        return null;
       }
       case 'news': {
         const filteredNews = news.filter(item => {
@@ -2713,7 +2199,10 @@ const AdminPortal = () => {
                 Manage News
               </motion.h2>
               <motion.button
-                onClick={() => setActiveSection('add-news')}
+                onClick={() => {
+                  setEditingNews(null);
+                  setIsNewsModalOpen(true);
+                }}
                 className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-2xl hover:from-green-700 hover:to-green-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -2905,393 +2394,7 @@ const AdminPortal = () => {
           </motion.div>
         );
       }
-      case 'add-news':
-        return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
-                onClick={() => setActiveSection('news')}
-                className="mr-4 text-green-600 hover:text-green-800"
-              >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Add New News</h2>
-            </div>
-
-            <form onSubmit={handleNewsSubmit} className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Title
-                  </label>
-                  <input
-                    type="text"
-                    value={newsForm.title}
-                    onChange={(e) => setNewsForm({...newsForm, title: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Featured Image (Optional)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setSelectedFeaturedImage(e.target.files[0])}
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Recommended: 1200x600px, Max 5MB (JPG, PNG, GIF, WebP)
-                  </p>
-                  {selectedFeaturedImage && (
-                    <div className="mt-2 flex items-center space-x-2">
-                      <img
-                        src={URL.createObjectURL(selectedFeaturedImage)}
-                        alt="Preview"
-                        className="w-20 h-12 object-cover rounded border"
-                      />
-                      <span className="text-sm text-gray-600">{selectedFeaturedImage.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFeaturedImage(null)}
-                        className="text-red-500 hover:text-red-700 text-sm"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Content
-                  </label>
-                  <RichTextEditor
-                    value={newsForm.richContent}
-                    onChange={(richContent) => setNewsForm({...newsForm, richContent, content: richContent.replace(/<[^>]*>/g, '')})}
-                    placeholder="Write your news article here..."
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Type
-                    </label>
-                    <select
-                      value={newsForm.type}
-                      onChange={(e) => setNewsForm({...newsForm, type: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    >
-                      <option value="general">General</option>
-                      <option value="academic">Academic</option>
-                      <option value="event">Event</option>
-                      <option value="achievement">Achievement</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Layout
-                    </label>
-                    <select
-                      value={newsForm.layout}
-                      onChange={(e) => setNewsForm({...newsForm, layout: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    >
-                      <option value="single">Single Column</option>
-                      <option value="two-column">Two Columns</option>
-                      <option value="three-column">Three Columns</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Tags (comma-separated)
-                    </label>
-                    <input
-                      type="text"
-                      value={newsForm.tags}
-                      onChange={(e) => setNewsForm({...newsForm, tags: e.target.value})}
-                      placeholder="school, event, achievement"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Publishing Options
-                  </label>
-                  <div className="space-y-2">
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="news-publish-now"
-                        name="news-publish-option"
-                        checked={newsForm.published && !newsForm.scheduledDate}
-                        onChange={() => setNewsForm({...newsForm, published: true, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="news-publish-now" className="text-sm text-gray-700">
-                        Publish immediately
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="news-schedule-publish"
-                        name="news-publish-option"
-                        checked={!newsForm.published && newsForm.scheduledDate !== undefined}
-                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: newsForm.scheduledDate || ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="news-schedule-publish" className="text-sm text-gray-700">
-                        Schedule for later
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="news-save-draft"
-                        name="news-publish-option"
-                        checked={!newsForm.published && !newsForm.scheduledDate}
-                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="news-save-draft" className="text-sm text-gray-700">
-                        Save as draft
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {(!newsForm.published && newsForm.scheduledDate !== undefined) && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Scheduled Date & Time
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={newsForm.scheduledDate || ''}
-                      onChange={(e) => setNewsForm({...newsForm, scheduledDate: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                      min={new Date().toISOString().slice(0, 16)}
-                      required={!newsForm.published}
-                    />
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-200"
-                >
-                  Create News
-                </button>
-              </div>
-            </form>
-          </div>
-        );
-      case 'edit-news':
-        return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
-                onClick={() => {
-                  setActiveSection('news');
-                  setEditingNewsId(null);
-                  setNewsForm({
-                    title: '',
-                    content: '',
-                    richContent: '',
-                    type: 'general',
-                    tags: '',
-                    published: false,
-                    layout: 'single'
-                  });
-                  setSelectedFeaturedImage(null);
-                }}
-                className="mr-4 text-green-600 hover:text-green-800"
-              >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Edit News</h2>
-            </div>
-
-            <form onSubmit={handleNewsSubmit} className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Title
-                  </label>
-                  <input
-                    type="text"
-                    value={newsForm.title}
-                    onChange={(e) => setNewsForm({...newsForm, title: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Featured Image (Optional)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setSelectedFeaturedImage(e.target.files[0])}
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Recommended: 1200x600px, Max 5MB (JPG, PNG, GIF, WebP)
-                  </p>
-                  {selectedFeaturedImage && (
-                    <div className="mt-2 flex items-center space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFeaturedImage(null)}
-                        className="text-red-500 hover:text-red-700 text-sm"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Content
-                  </label>
-                  <RichTextEditor
-                    value={newsForm.richContent}
-                    onChange={(richContent) => setNewsForm({...newsForm, richContent, content: richContent.replace(/<[^>]*>/g, '')})}
-                    placeholder="Write your news article here..."
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Type
-                    </label>
-                    <select
-                      value={newsForm.type}
-                      onChange={(e) => setNewsForm({...newsForm, type: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    >
-                      <option value="general">General</option>
-                      <option value="academic">Academic</option>
-                      <option value="event">Event</option>
-                      <option value="achievement">Achievement</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Layout
-                    </label>
-                    <select
-                      value={newsForm.layout}
-                      onChange={(e) => setNewsForm({...newsForm, layout: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    >
-                      <option value="single">Single Column</option>
-                      <option value="two-column">Two Columns</option>
-                      <option value="three-column">Three Columns</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Tags (comma-separated)
-                    </label>
-                    <input
-                      type="text"
-                      value={newsForm.tags}
-                      onChange={(e) => setNewsForm({...newsForm, tags: e.target.value})}
-                      placeholder="school, event, achievement"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Publishing Options
-                  </label>
-                  <div className="space-y-2">
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="edit-news-publish-now"
-                        name="edit-news-publish-option"
-                        checked={newsForm.published && !newsForm.scheduledDate}
-                        onChange={() => setNewsForm({...newsForm, published: true, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="edit-news-publish-now" className="text-sm text-gray-700">
-                        Publish immediately
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="edit-news-schedule-publish"
-                        name="edit-news-publish-option"
-                        checked={!newsForm.published && newsForm.scheduledDate !== undefined}
-                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: newsForm.scheduledDate || ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="edit-news-schedule-publish" className="text-sm text-gray-700">
-                        Schedule for later
-                      </label>
-                    </div>
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        id="edit-news-save-draft"
-                        name="edit-news-publish-option"
-                        checked={!newsForm.published && !newsForm.scheduledDate}
-                        onChange={() => setNewsForm({...newsForm, published: false, scheduledDate: ''})}
-                        className="mr-2"
-                      />
-                      <label htmlFor="edit-news-save-draft" className="text-sm text-gray-700">
-                        Save as draft
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {(!newsForm.published && newsForm.scheduledDate !== undefined) && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Scheduled Date & Time
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={newsForm.scheduledDate || ''}
-                      onChange={(e) => setNewsForm({...newsForm, scheduledDate: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                      min={new Date().toISOString().slice(0, 16)}
-                      required={!newsForm.published}
-                    />
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-200"
-                >
-                  Update News
-                </button>
-              </div>
-            </form>
-          </div>
-        );
+      // Removed add-news and edit-news cases - now handled by modal
       case 'teachers': {
         // Sort teachers by rank priority
         const sortedTeachers = [...filteredTeachers].sort((a, b) => {
@@ -4799,97 +3902,249 @@ const AdminPortal = () => {
       }
       case 'add-subject':
         return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex items-center mb-8">
+              <motion.button
                 onClick={() => setActiveSection('subjects')}
-                className="mr-4 text-purple-600 hover:text-purple-800"
+                className="mr-4 p-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-2xl hover:from-purple-600 hover:to-purple-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                whileHover={{ scale: 1.1, rotate: 5 }}
+                whileTap={{ scale: 0.9 }}
               >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Add New Subject</h2>
+                <span className="text-lg">←</span>
+              </motion.button>
+              <motion.h2
+                className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                Add New Subject
+              </motion.h2>
             </div>
 
-            <form onSubmit={handleSubjectSubmit} className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Subject Name *
+            <motion.form
+              onSubmit={handleSubjectSubmit}
+              className="bg-white/95 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.4 }}
+            >
+              <div className="space-y-8">
+                {/* Subject Name */}
+                <motion.div
+                  className="space-y-3"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.5 }}
+                >
+                  <label className="block text-lg font-semibold text-gray-800 mb-2">
+                    📚 Subject Name *
                   </label>
-                  <input
-                    type="text"
-                    value={subjectForm.name}
-                    onChange={(e) => setSubjectForm({...subjectForm, name: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                    required
-                    placeholder="e.g., Mathematics, Physics, Chemistry"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Type *
-                  </label>
-                  <select
-                    value={subjectForm.type}
-                    onChange={(e) => setSubjectForm({...subjectForm, type: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  >
-                    <option value="main">Main Subject</option>
-                    <option value="optional">Optional Subject</option>
-                  </select>
-                </div>
-
-                {subjectForm.applicableClassLevels.includes('HSC') && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Papers (Required for H.S.C)
-                    </label>
+                  <div className="relative">
                     <input
                       type="text"
-                      value={subjectForm.papers}
-                      onChange={(e) => setSubjectForm({...subjectForm, papers: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      placeholder="e.g., 1st, 2nd"
-                      required={subjectForm.applicableClassLevels.includes('HSC')}
+                      value={subjectForm.name}
+                      onChange={(e) => setSubjectForm({...subjectForm, name: e.target.value})}
+                      className="w-full px-6 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-4 focus:ring-purple-500/20 focus:border-purple-500 bg-white/50 backdrop-blur-sm text-lg transition-all duration-300"
+                      required
+                      placeholder="e.g., Mathematics, Physics, Chemistry"
                     />
+                    <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                      <span className="text-purple-400 text-xl">✨</span>
+                    </div>
                   </div>
+                </motion.div>
+
+                {/* Type Selection */}
+                <motion.div
+                  className="space-y-3"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.6 }}
+                >
+                  <label className="block text-lg font-semibold text-gray-800 mb-2">
+                    🎯 Subject Type *
+                  </label>
+                  <div className="grid grid-cols-2 gap-4">
+                    {[
+                      { value: 'main', label: 'Main Subject', icon: '📖', color: 'blue' },
+                      { value: 'optional', label: 'Optional Subject', icon: '🎨', color: 'green' }
+                    ].map((type) => (
+                      <motion.label
+                        key={type.value}
+                        className={`relative cursor-pointer p-6 rounded-2xl border-2 transition-all duration-300 ${
+                          subjectForm.type === type.value
+                            ? `border-${type.color}-500 bg-${type.color}-50 shadow-xl`
+                            : 'border-gray-200 bg-white/50 hover:border-gray-300 hover:shadow-lg'
+                        }`}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                      >
+                        <input
+                          type="radio"
+                          value={type.value}
+                          checked={subjectForm.type === type.value}
+                          onChange={(e) => setSubjectForm({...subjectForm, type: e.target.value})}
+                          className="sr-only"
+                        />
+                        <div className="flex items-center space-x-4">
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                            subjectForm.type === type.value
+                              ? `bg-${type.color}-500 text-white`
+                              : 'bg-gray-100 text-gray-500'
+                          }`}>
+                            <span className="text-2xl">{type.icon}</span>
+                          </div>
+                          <div>
+                            <div className={`font-bold text-lg ${
+                              subjectForm.type === type.value ? `text-${type.color}-700` : 'text-gray-700'
+                            }`}>
+                              {type.label}
+                            </div>
+                            <div className="text-sm text-gray-500">
+                              {type.value === 'main' ? 'Core curriculum subject' : 'Elective subject'}
+                            </div>
+                          </div>
+                        </div>
+                        {subjectForm.type === type.value && (
+                          <motion.div
+                            className="absolute top-2 right-2 w-6 h-6 bg-green-500 rounded-full flex items-center justify-center"
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                          >
+                            <span className="text-white text-sm">✓</span>
+                          </motion.div>
+                        )}
+                      </motion.label>
+                    ))}
+                  </div>
+                </motion.div>
+
+                {/* Papers Field - Only for Year 12/13 */}
+                {(subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')) && (
+                  <motion.div
+                    className="space-y-3"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.7 }}
+                  >
+                    <label className="block text-lg font-semibold text-gray-800 mb-2">
+                      📄 Papers (Required for Year 12/13) *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={subjectForm.papers}
+                        onChange={(e) => setSubjectForm({...subjectForm, papers: e.target.value})}
+                        className="w-full px-6 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-4 focus:ring-purple-500/20 focus:border-purple-500 bg-white/50 backdrop-blur-sm text-lg transition-all duration-300"
+                        required={subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')}
+                        placeholder="e.g., 1st Paper, 2nd Paper"
+                      />
+                      <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                        <span className="text-purple-400 text-xl">📝</span>
+                      </div>
+                    </div>
+                  </motion.div>
                 )}
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Applicable Class Levels *
+                {/* Class Levels Selection */}
+                <motion.div
+                  className="space-y-3"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.8 }}
+                >
+                  <label className="block text-lg font-semibold text-gray-800 mb-4">
+                    🏫 Applicable Class Levels *
                   </label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map(level => (
-                      <label key={level} className="flex items-center">
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map((level, index) => (
+                      <motion.label
+                        key={level}
+                        className={`relative cursor-pointer p-4 rounded-2xl border-2 transition-all duration-300 ${
+                          subjectForm.applicableClassLevels.includes(level)
+                            ? 'border-purple-500 bg-purple-50 shadow-xl'
+                            : 'border-gray-200 bg-white/50 hover:border-gray-300 hover:shadow-lg'
+                        }`}
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: 0.9 + index * 0.05 }}
+                      >
                         <input
                           type="checkbox"
                           checked={subjectForm.applicableClassLevels.includes(level)}
                           onChange={() => handleClassLevelToggle(level)}
-                          className="mr-2"
+                          className="sr-only"
                         />
-                        <span className="text-sm">{level}</span>
-                      </label>
+                        <div className="text-center">
+                          <div className={`w-8 h-8 mx-auto mb-2 rounded-lg flex items-center justify-center ${
+                            subjectForm.applicableClassLevels.includes(level)
+                              ? 'bg-purple-500 text-white'
+                              : 'bg-gray-100 text-gray-500'
+                          }`}>
+                            <span className="text-sm font-bold">
+                              {level === 'Reception' ? 'R' : level.replace('Year ', '')}
+                            </span>
+                          </div>
+                          <div className={`font-medium text-sm ${
+                            subjectForm.applicableClassLevels.includes(level) ? 'text-purple-700' : 'text-gray-700'
+                          }`}>
+                            {level}
+                          </div>
+                        </div>
+                        {subjectForm.applicableClassLevels.includes(level) && (
+                          <motion.div
+                            className="absolute -top-1 -right-1 w-5 h-5 bg-green-500 rounded-full flex items-center justify-center"
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                          >
+                            <span className="text-white text-xs">✓</span>
+                          </motion.div>
+                        )}
+                      </motion.label>
                     ))}
                   </div>
-                </div>
+                </motion.div>
 
-                <button
-                  type="submit"
-                  className="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-200"
+                {/* Submit Button */}
+                <motion.div
+                  className="pt-6"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 1.2 }}
                 >
-                  Create Subject
-                </button>
+                  <motion.button
+                    type="submit"
+                    className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-4 px-8 rounded-2xl hover:from-purple-700 hover:to-indigo-700 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-[1.02] text-lg font-bold"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    <span className="flex items-center justify-center space-x-3">
+                      <span>✨</span>
+                      <span>Create Subject</span>
+                      <span>🚀</span>
+                    </span>
+                  </motion.button>
+                </motion.div>
               </div>
-            </form>
-          </div>
+            </motion.form>
+          </motion.div>
         );
       case 'edit-subject':
         return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex items-center mb-8">
+              <motion.button
                 onClick={() => {
                   setActiveSection('subjects');
                   setEditingSubjectId(null);
@@ -4900,85 +4155,230 @@ const AdminPortal = () => {
                     applicableClassLevels: []
                   });
                 }}
-                className="mr-4 text-purple-600 hover:text-purple-800"
+                className="mr-4 p-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-2xl hover:from-purple-600 hover:to-purple-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                whileHover={{ scale: 1.1, rotate: 5 }}
+                whileTap={{ scale: 0.9 }}
               >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Edit Subject</h2>
+                <span className="text-lg">←</span>
+              </motion.button>
+              <motion.h2
+                className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                Edit Subject
+              </motion.h2>
             </div>
 
-            <form onSubmit={handleSubjectSubmit} className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Subject Name *
+            <motion.form
+              onSubmit={handleSubjectSubmit}
+              className="bg-white/95 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.4 }}
+            >
+              <div className="space-y-8">
+                {/* Subject Name */}
+                <motion.div
+                  className="space-y-3"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.5 }}
+                >
+                  <label className="block text-lg font-semibold text-gray-800 mb-2">
+                    📚 Subject Name *
                   </label>
-                  <input
-                    type="text"
-                    value={subjectForm.name}
-                    onChange={(e) => setSubjectForm({...subjectForm, name: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Type *
-                  </label>
-                  <select
-                    value={subjectForm.type}
-                    onChange={(e) => setSubjectForm({...subjectForm, type: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  >
-                    <option value="main">Main Subject</option>
-                    <option value="optional">Optional Subject</option>
-                  </select>
-                </div>
-
-                {(subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')) && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Papers (Required for Year 12/13)
-                    </label>
+                  <div className="relative">
                     <input
                       type="text"
-                      value={subjectForm.papers}
-                      onChange={(e) => setSubjectForm({...subjectForm, papers: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      required={subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')}
+                      value={subjectForm.name}
+                      onChange={(e) => setSubjectForm({...subjectForm, name: e.target.value})}
+                      className="w-full px-6 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-4 focus:ring-purple-500/20 focus:border-purple-500 bg-white/50 backdrop-blur-sm text-lg transition-all duration-300"
+                      required
                     />
+                    <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                      <span className="text-purple-400 text-xl">✨</span>
+                    </div>
                   </div>
+                </motion.div>
+
+                {/* Type Selection */}
+                <motion.div
+                  className="space-y-3"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.6 }}
+                >
+                  <label className="block text-lg font-semibold text-gray-800 mb-2">
+                    🎯 Subject Type *
+                  </label>
+                  <div className="grid grid-cols-2 gap-4">
+                    {[
+                      { value: 'main', label: 'Main Subject', icon: '📖', color: 'blue' },
+                      { value: 'optional', label: 'Optional Subject', icon: '🎨', color: 'green' }
+                    ].map((type) => (
+                      <motion.label
+                        key={type.value}
+                        className={`relative cursor-pointer p-6 rounded-2xl border-2 transition-all duration-300 ${
+                          subjectForm.type === type.value
+                            ? `border-${type.color}-500 bg-${type.color}-50 shadow-xl`
+                            : 'border-gray-200 bg-white/50 hover:border-gray-300 hover:shadow-lg'
+                        }`}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                      >
+                        <input
+                          type="radio"
+                          value={type.value}
+                          checked={subjectForm.type === type.value}
+                          onChange={(e) => setSubjectForm({...subjectForm, type: e.target.value})}
+                          className="sr-only"
+                        />
+                        <div className="flex items-center space-x-4">
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                            subjectForm.type === type.value
+                              ? `bg-${type.color}-500 text-white`
+                              : 'bg-gray-100 text-gray-500'
+                          }`}>
+                            <span className="text-2xl">{type.icon}</span>
+                          </div>
+                          <div>
+                            <div className={`font-bold text-lg ${
+                              subjectForm.type === type.value ? `text-${type.color}-700` : 'text-gray-700'
+                            }`}>
+                              {type.label}
+                            </div>
+                            <div className="text-sm text-gray-500">
+                              {type.value === 'main' ? 'Core curriculum subject' : 'Elective subject'}
+                            </div>
+                          </div>
+                        </div>
+                        {subjectForm.type === type.value && (
+                          <motion.div
+                            className="absolute top-2 right-2 w-6 h-6 bg-green-500 rounded-full flex items-center justify-center"
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                          >
+                            <span className="text-white text-sm">✓</span>
+                          </motion.div>
+                        )}
+                      </motion.label>
+                    ))}
+                  </div>
+                </motion.div>
+
+                {/* Papers Field - Only for Year 12/13 */}
+                {(subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')) && (
+                  <motion.div
+                    className="space-y-3"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.7 }}
+                  >
+                    <label className="block text-lg font-semibold text-gray-800 mb-2">
+                      📄 Papers (Required for Year 12/13) *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={subjectForm.papers}
+                        onChange={(e) => setSubjectForm({...subjectForm, papers: e.target.value})}
+                        className="w-full px-6 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-4 focus:ring-purple-500/20 focus:border-purple-500 bg-white/50 backdrop-blur-sm text-lg transition-all duration-300"
+                        required={subjectForm.applicableClassLevels.includes('Year 12') || subjectForm.applicableClassLevels.includes('Year 13')}
+                        placeholder="e.g., 1st Paper, 2nd Paper"
+                      />
+                      <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                        <span className="text-purple-400 text-xl">📝</span>
+                      </div>
+                    </div>
+                  </motion.div>
                 )}
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Applicable Class Levels *
+                {/* Class Levels Selection */}
+                <motion.div
+                  className="space-y-3"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.8 }}
+                >
+                  <label className="block text-lg font-semibold text-gray-800 mb-4">
+                    🏫 Applicable Class Levels *
                   </label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map(level => (
-                      <label key={level} className="flex items-center">
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13'].map((level, index) => (
+                      <motion.label
+                        key={level}
+                        className={`relative cursor-pointer p-4 rounded-2xl border-2 transition-all duration-300 ${
+                          subjectForm.applicableClassLevels.includes(level)
+                            ? 'border-purple-500 bg-purple-50 shadow-xl'
+                            : 'border-gray-200 bg-white/50 hover:border-gray-300 hover:shadow-lg'
+                        }`}
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: 0.9 + index * 0.05 }}
+                      >
                         <input
                           type="checkbox"
                           checked={subjectForm.applicableClassLevels.includes(level)}
                           onChange={() => handleClassLevelToggle(level)}
-                          className="mr-2"
+                          className="sr-only"
                         />
-                        <span className="text-sm">{level}</span>
-                      </label>
+                        <div className="text-center">
+                          <div className={`w-8 h-8 mx-auto mb-2 rounded-lg flex items-center justify-center ${
+                            subjectForm.applicableClassLevels.includes(level)
+                              ? 'bg-purple-500 text-white'
+                              : 'bg-gray-100 text-gray-500'
+                          }`}>
+                            <span className="text-sm font-bold">
+                              {level === 'Reception' ? 'R' : level.replace('Year ', '')}
+                            </span>
+                          </div>
+                          <div className={`font-medium text-sm ${
+                            subjectForm.applicableClassLevels.includes(level) ? 'text-purple-700' : 'text-gray-700'
+                          }`}>
+                            {level}
+                          </div>
+                        </div>
+                        {subjectForm.applicableClassLevels.includes(level) && (
+                          <motion.div
+                            className="absolute -top-1 -right-1 w-5 h-5 bg-green-500 rounded-full flex items-center justify-center"
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                          >
+                            <span className="text-white text-xs">✓</span>
+                          </motion.div>
+                        )}
+                      </motion.label>
                     ))}
                   </div>
-                </div>
+                </motion.div>
 
-                <button
-                  type="submit"
-                  className="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-200"
+                {/* Submit Button */}
+                <motion.div
+                  className="pt-6"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 1.2 }}
                 >
-                  Update Subject
-                </button>
+                  <motion.button
+                    type="submit"
+                    className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-4 px-8 rounded-2xl hover:from-purple-700 hover:to-indigo-700 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-[1.02] text-lg font-bold"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    <span className="flex items-center justify-center space-x-3">
+                      <span>✨</span>
+                      <span>Update Subject</span>
+                      <span>🚀</span>
+                    </span>
+                  </motion.button>
+                </motion.div>
               </div>
-            </form>
-          </div>
+            </motion.form>
+          </motion.div>
         );
       case 'add-routine':
         return (
@@ -5447,184 +4847,11 @@ const AdminPortal = () => {
           </motion.div>
         );
       case 'add-hero-slider':
-        return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
-                onClick={() => setActiveSection('hero-sliders')}
-                className="mr-4 text-blue-600 hover:text-blue-800"
-              >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Add New Hero Slider</h2>
-            </div>
-
-            <form className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Title *
-                  </label>
-                  <input
-                    type="text"
-                    name="title"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter slider title"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Text *
-                  </label>
-                  <textarea
-                    rows={3}
-                    name="text"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter slider text"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Image (Optional)
-                  </label>
-                  <input
-                    type="file"
-                    name="image"
-                    accept="image/*"
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                </div>
-
-                {/* Buttons Section */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
-                    Buttons (Optional)
-                  </label>
-                  <div id="buttons-container" className="space-y-3">
-                    {/* Dynamic buttons will be added here */}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const container = document.getElementById('buttons-container');
-                      const buttonDiv = document.createElement('div');
-                      buttonDiv.className = 'flex items-center space-x-2 p-3 bg-gray-50 rounded-md';
-                      buttonDiv.innerHTML = `
-                        <input type="text" placeholder="Button Text" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <input type="text" placeholder="Button Link" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <input type="text" placeholder="CSS Class (optional)" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <button type="button" onclick="this.parentElement.remove()" class="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">Remove</button>
-                      `;
-                      container.appendChild(buttonDiv);
-                    }}
-                    className="mt-3 px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 text-sm"
-                  >
-                    + Add Button
-                  </button>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Order
-                  </label>
-                  <input
-                    type="number"
-                    name="order"
-                    defaultValue={0}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    defaultChecked={true}
-                    className="mr-2"
-                  />
-                  <label className="text-sm font-medium text-gray-700">
-                    Active
-                  </label>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={async (e) => {
-                    e.preventDefault();
-
-                    const form = e.target.closest('form');
-                    const formData = new FormData();
-
-                    // Collect button data
-                    const buttons = [];
-                    const buttonElements = form.querySelectorAll('#buttons-container > div');
-                    buttonElements.forEach(buttonDiv => {
-                      const inputs = buttonDiv.querySelectorAll('input');
-                      const text = inputs[0]?.value?.trim();
-                      const link = inputs[1]?.value?.trim();
-                      const cssClass = inputs[2]?.value?.trim();
-
-                      if (text && link) {
-                        buttons.push({ text, link, cssClass: cssClass || '' });
-                      }
-                    });
-
-                    // Add form fields
-                    const title = form.querySelector('input[name="title"]')?.value?.trim();
-                    const text = form.querySelector('textarea[name="text"]')?.value?.trim();
-                    const order = form.querySelector('input[name="order"]')?.value || '0';
-                    const active = form.querySelector('input[type="checkbox"]').checked;
-
-                    // Validate required fields
-                    if (!title || !text) {
-                      alert('Title and text are required');
-                      return;
-                    }
-
-                    formData.append('title', title);
-                    formData.append('text', text);
-                    formData.append('buttons', JSON.stringify(buttons));
-                    formData.append('order', order);
-                    formData.append('active', active.toString());
-
-                    // Add image if selected
-                    const imageFile = form.querySelector('input[name="image"]').files[0];
-                    if (imageFile) {
-                      formData.append('image', imageFile);
-                    }
-
-                    try {
-                      await axios.post('http://localhost:5000/api/hero-sliders', formData, {
-                        headers: {
-                          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                          'Content-Type': 'multipart/form-data'
-                        }
-                      });
-
-                      // Refresh hero sliders
-                      const slidersResponse = await axios.get('http://localhost:5000/api/hero-sliders/admin', {
-                        headers: {
-                          'Authorization': `Bearer ${localStorage.getItem('token')}`
-                        }
-                      });
-                      setHeroSliders(slidersResponse.data);
-
-                      alert('Hero slider created successfully!');
-                      setActiveSection('hero-sliders');
-                    } catch (error) {
-                      console.error('Error creating hero slider:', error);
-                      alert(`Failed to create hero slider: ${error.response?.data?.error || error.message}`);
-                    }
-                  }}
-                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
-                >
-                  Create Hero Slider
-                </button>
-              </div>
-            </form>
-          </div>
-        );
+        return <AddHeroSliderForm onBack={() => setActiveSection('hero-sliders')} onSuccess={() => setActiveSection('hero-sliders')} />;
+      case 'add-holiday':
+        return <AddHolidayForm onBack={() => setActiveSection('holidays')} onSuccess={() => setActiveSection('holidays')} />;
+      case 'edit-holiday':
+        return <EditHolidayForm holiday={editingHoliday} onBack={() => { setEditingHoliday(null); setActiveSection('holidays'); }} onSuccess={() => { setEditingHoliday(null); setActiveSection('holidays'); }} />;
       case 'add-carousel':
         return (
           <div>
@@ -5762,201 +4989,7 @@ const AdminPortal = () => {
           </div>
         );
       case 'edit-hero-slider':
-        return (
-          <div>
-            <div className="flex items-center mb-6">
-              <button
-                onClick={() => {
-                  setEditingHeroSlider(null);
-                  setActiveSection('hero-sliders');
-                }}
-                className="mr-4 text-blue-600 hover:text-blue-800"
-              >
-                ← Back
-              </button>
-              <h2 className="text-2xl font-bold">Edit Hero Slider</h2>
-            </div>
-
-            <form className="bg-white p-6 rounded-lg shadow">
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Title *
-                  </label>
-                  <input
-                    type="text"
-                    name="title"
-                    defaultValue={editingHeroSlider?.title || ''}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter slider title"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Text *
-                  </label>
-                  <textarea
-                    rows={3}
-                    name="text"
-                    defaultValue={editingHeroSlider?.text || ''}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter slider text"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Image (Optional - leave empty to keep current)
-                  </label>
-                  <input
-                    type="file"
-                    name="image"
-                    accept="image/*"
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                  {editingHeroSlider?.image && (
-                    <p className="text-sm text-gray-500 mt-1">Current image will be kept if no new image is selected</p>
-                  )}
-                </div>
-
-                {/* Buttons Section */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
-                    Buttons (Optional)
-                  </label>
-                  <div id="edit-buttons-container" className="space-y-3">
-                    {/* Load existing buttons */}
-                    {editingHeroSlider?.buttons?.map((button, index) => (
-                      <div key={index} className="flex items-center space-x-2 p-3 bg-gray-50 rounded-md">
-                        <input type="text" defaultValue={button.text} placeholder="Button Text" className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <input type="text" defaultValue={button.link} placeholder="Button Link" className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <input type="text" defaultValue={button.cssClass || ''} placeholder="CSS Class (optional)" className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <button type="button" onclick="this.parentElement.remove()" class="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">Remove</button>
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const container = document.getElementById('edit-buttons-container');
-                      const buttonDiv = document.createElement('div');
-                      buttonDiv.className = 'flex items-center space-x-2 p-3 bg-gray-50 rounded-md';
-                      buttonDiv.innerHTML = `
-                        <input type="text" placeholder="Button Text" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <input type="text" placeholder="Button Link" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <input type="text" placeholder="CSS Class (optional)" class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
-                        <button type="button" onclick="this.parentElement.remove()" class="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">Remove</button>
-                      `;
-                      container.appendChild(buttonDiv);
-                    }}
-                    className="mt-3 px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 text-sm"
-                  >
-                    + Add Button
-                  </button>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Order
-                  </label>
-                  <input
-                    type="number"
-                    name="order"
-                    defaultValue={editingHeroSlider?.order || 0}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    defaultChecked={editingHeroSlider?.active ?? true}
-                    className="mr-2"
-                  />
-                  <label className="text-sm font-medium text-gray-700">
-                    Active
-                  </label>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={async (e) => {
-                    e.preventDefault();
-
-                    const form = e.target.closest('form');
-                    const formData = new FormData();
-
-                    // Collect button data
-                    const buttons = [];
-                    const buttonElements = form.querySelectorAll('#edit-buttons-container > div');
-                    buttonElements.forEach(buttonDiv => {
-                      const inputs = buttonDiv.querySelectorAll('input');
-                      const text = inputs[0]?.value?.trim();
-                      const link = inputs[1]?.value?.trim();
-                      const cssClass = inputs[2]?.value?.trim();
-
-                      if (text && link) {
-                        buttons.push({ text, link, cssClass: cssClass || '' });
-                      }
-                    });
-
-                    // Add form fields
-                    const title = form.querySelector('input[name="title"]')?.value?.trim();
-                    const text = form.querySelector('textarea[name="text"]')?.value?.trim();
-                    const order = form.querySelector('input[name="order"]')?.value || '0';
-                    const active = form.querySelector('input[type="checkbox"]').checked;
-
-                    // Validate required fields
-                    if (!title || !text) {
-                      alert('Title and text are required');
-                      return;
-                    }
-
-                    formData.append('title', title);
-                    formData.append('text', text);
-                    formData.append('buttons', JSON.stringify(buttons));
-                    formData.append('order', order);
-                    formData.append('active', active.toString());
-
-                    // Add image if selected
-                    const imageFile = form.querySelector('input[name="image"]').files[0];
-                    if (imageFile) {
-                      formData.append('image', imageFile);
-                    }
-
-                    try {
-                      await axios.put(`http://localhost:5000/api/hero-sliders/${editingHeroSlider._id}`, formData, {
-                        headers: {
-                          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                          'Content-Type': 'multipart/form-data'
-                        }
-                      });
-
-                      // Refresh hero sliders
-                      const slidersResponse = await axios.get('http://localhost:5000/api/hero-sliders/admin', {
-                        headers: {
-                          'Authorization': `Bearer ${localStorage.getItem('token')}`
-                        }
-                      });
-                      setHeroSliders(slidersResponse.data);
-
-                      alert('Hero slider updated successfully!');
-                      setEditingHeroSlider(null);
-                      setActiveSection('hero-sliders');
-                    } catch (error) {
-                      console.error('Error updating hero slider:', error);
-                      alert(`Failed to update hero slider: ${error.response?.data?.error || error.message}`);
-                    }
-                  }}
-                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
-                >
-                  Update Hero Slider
-                </button>
-              </div>
-            </form>
-          </div>
-        );
+        return <EditHeroSliderForm slider={editingHeroSlider} onBack={() => { setEditingHeroSlider(null); setActiveSection('hero-sliders'); }} onSuccess={() => { setEditingHeroSlider(null); setActiveSection('hero-sliders'); }} />;
       case 'edit-carousel':
         return (
           <div>
@@ -6127,10 +5160,7 @@ const AdminPortal = () => {
                 Holiday Management
               </motion.h2>
               <motion.button
-                onClick={() => {
-                  setEditingHoliday(null);
-                  setIsHolidayModalOpen(true);
-                }}
+                onClick={() => setActiveSection('add-holiday')}
                 className="bg-gradient-to-r from-red-600 to-red-700 text-white px-6 py-3 rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -6212,7 +5242,10 @@ const AdminPortal = () => {
                       </div>
                       <div className="flex flex-col space-y-3 ml-6">
                         <motion.button
-                          onClick={() => handleEditHoliday(holiday)}
+                          onClick={() => {
+                            setEditingHoliday(holiday);
+                            setActiveSection('edit-holiday');
+                          }}
                           className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
                           whileHover={{ scale: 1.1, rotate: 5 }}
                           whileTap={{ scale: 0.9 }}
@@ -6251,10 +5284,7 @@ const AdminPortal = () => {
                   Add holidays to mark special days on the school calendar.
                 </p>
                 <motion.button
-                  onClick={() => {
-                    setEditingHoliday(null);
-                    setIsHolidayModalOpen(true);
-                  }}
+                  onClick={() => setActiveSection('add-holiday')}
                   className="px-8 py-4 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
@@ -6331,7 +5361,7 @@ const AdminPortal = () => {
                 { id: 'support', label: 'Support & Helpdesk', icon: '🆘', color: 'red', section: 'Content Management' },
                 { id: 'role-management', label: 'Role Management', icon: '👥', color: 'purple', section: 'System Management' },
                 { id: 'analytics', label: 'Analytics Dashboard', icon: '📊', color: 'purple', section: 'System Management' },
-                { id: 'settings', label: 'Settings & Configuration', icon: '⚙️', color: 'indigo', section: 'System Management' }
+                { id: 'settings', label: 'Settings & Configuration', icon: '⚙️', color: 'purple', section: 'System Management' }
               ];
 
               // Filter menu items based on user permissions
@@ -6373,6 +5403,7 @@ const AdminPortal = () => {
                       className={`admin-menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
                         activeSection === item.id
                           ? `bg-${item.color}-500 text-white shadow-xl shadow-${item.color}-500/25`
+                          : item.color === 'purple' ? 'hover:bg-purple-50 hover:shadow-lg text-gray-700'
                           : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
                       }`}
                       style={{ animationDelay: `${index * 50}ms` }}
@@ -6517,6 +5548,30 @@ const AdminPortal = () => {
         onHolidayAdded={handleHolidayAdded}
         onHolidayUpdated={handleHolidayUpdated}
         editingHoliday={editingHoliday}
+      />
+
+      {/* Add Notice Modal */}
+      <AddNoticeModal
+        isOpen={isNoticeModalOpen}
+        onClose={() => {
+          setIsNoticeModalOpen(false);
+          setEditingNotice(null);
+        }}
+        onNoticeAdded={handleNoticeAdded}
+        onNoticeUpdated={handleNoticeUpdated}
+        editingNotice={editingNotice}
+      />
+
+      {/* Add News Modal */}
+      <AddNewsModal
+        isOpen={isNewsModalOpen}
+        onClose={() => {
+          setIsNewsModalOpen(false);
+          setEditingNews(null);
+        }}
+        onNewsAdded={handleNewsAdded}
+        onNewsUpdated={handleNewsUpdated}
+        editingNews={editingNews}
       />
 
     </div>

@@ -58,8 +58,8 @@ router.get('/tickets', auth, async (req, res) => {
     let query = {};
 
     // If not admin, only show tickets created by the user
-    if (req.user.role !== 'admin') {
-      query.createdBy = req.user._id;
+    if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') {
+      query.createdBy = req.user.id;
     }
 
     // Filter by status if provided
@@ -101,7 +101,7 @@ router.post('/tickets', auth, upload.array('attachments', 5), async (req, res) =
       description,
       category,
       priority,
-      createdBy: req.user._id,
+      createdBy: req.user.id,
       attachments
     });
 
@@ -125,12 +125,12 @@ router.put('/tickets/:id', auth, async (req, res) => {
     if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
 
     // Check permissions
-    if (req.user.role !== 'admin' && ticket.createdBy.toString() !== req.user._id.toString()) {
+    if (req.user.role !== 'admin' && req.user.role !== 'Super Admin' && ticket.createdBy.toString() !== req.user.id.toString()) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
     // Only admins can assign tickets
-    if (assignedTo && req.user.role !== 'admin') {
+    if (assignedTo && req.user.role !== 'admin' && req.user.role !== 'Super Admin') {
       return res.status(403).json({ error: 'Only admins can assign tickets' });
     }
 
@@ -168,7 +168,7 @@ router.post('/tickets/:id/messages', auth, upload.array('attachments', 5), async
     if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
 
     // Check permissions
-    if (req.user.role !== 'admin' && ticket.createdBy.toString() !== req.user._id.toString()) {
+    if (req.user.role !== 'admin' && req.user.role !== 'Super Admin' && ticket.createdBy.toString() !== req.user.id.toString()) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -181,7 +181,7 @@ router.post('/tickets/:id/messages', auth, upload.array('attachments', 5), async
     })) : [];
 
     const newMessage = {
-      sender: req.user._id,
+      sender: req.user.id,
       message,
       attachments
     };
@@ -209,7 +209,7 @@ router.get('/tickets/:id', auth, async (req, res) => {
     if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
 
     // Check permissions
-    if (req.user.role !== 'admin' && ticket.createdBy._id.toString() !== req.user._id.toString()) {
+    if (req.user.role !== 'admin' && req.user.role !== 'Super Admin' && ticket.createdBy._id.toString() !== req.user.id.toString()) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
@@ -221,7 +221,7 @@ router.get('/tickets/:id', auth, async (req, res) => {
 
 // DELETE /api/support/tickets/:id - Delete ticket (admin only)
 router.delete('/tickets/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   try {
     const ticket = await SupportTicket.findByIdAndDelete(req.params.id);
@@ -264,7 +264,7 @@ router.get('/faqs', async (req, res) => {
 
 // GET /api/support/faqs/admin - Get all FAQs for admin management
 router.get('/faqs/admin', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   try {
     const faqs = await FAQ.find({})
@@ -279,7 +279,7 @@ router.get('/faqs/admin', auth, async (req, res) => {
 
 // POST /api/support/faqs - Create new FAQ (admin only)
 router.post('/faqs', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   const { question, answer, category, tags, isPublished, order } = req.body;
 
@@ -288,10 +288,10 @@ router.post('/faqs', auth, async (req, res) => {
       question,
       answer,
       category,
-      tags: tags ? tags.split(',').map(tag => tag.trim()) : [],
+      tags: Array.isArray(tags) ? tags : (tags ? tags.split(',').map(tag => tag.trim()).filter(tag => tag) : []),
       isPublished,
       order: order || 0,
-      createdBy: req.user._id
+      createdBy: req.user.id
     });
 
     await newFAQ.save();
@@ -305,7 +305,7 @@ router.post('/faqs', auth, async (req, res) => {
 
 // PUT /api/support/faqs/:id - Update FAQ (admin only)
 router.put('/faqs/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   const { question, answer, category, tags, isPublished, order } = req.body;
 
@@ -314,7 +314,7 @@ router.put('/faqs/:id', auth, async (req, res) => {
       question,
       answer,
       category,
-      tags: tags ? tags.split(',').map(tag => tag.trim()) : [],
+      tags: Array.isArray(tags) ? tags : (tags ? tags.split(',').map(tag => tag.trim()).filter(tag => tag) : []),
       isPublished,
       order: order || 0
     };
@@ -335,7 +335,7 @@ router.put('/faqs/:id', auth, async (req, res) => {
 
 // DELETE /api/support/faqs/:id - Delete FAQ (admin only)
 router.delete('/faqs/:id', auth, async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Not authorized' });
+  if (req.user.role !== 'admin' && req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Not authorized' });
 
   try {
     const faq = await FAQ.findByIdAndDelete(req.params.id);

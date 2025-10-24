@@ -85,7 +85,8 @@ router.get('/public', async (req, res) => {
       date: { $gte: new Date() }
     })
       .populate('createdBy', 'name')
-      .sort({ date: 1, startTime: 1 });
+      .sort({ date: 1, startTime: 1 })
+      .limit(10); // Limit to 10 events for homepage performance
 
     res.json(events);
   } catch (err) {

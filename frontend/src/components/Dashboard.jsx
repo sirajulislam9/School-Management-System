@@ -8,11 +8,15 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
 import { Carousel } from 'react-responsive-carousel';
+import { motion } from 'framer-motion';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import 'react-responsive-carousel/lib/styles/carousel.min.css';
 import '../styles/HomePage.css';
+import VirtualTour from './VirtualTour';
+import TestimonialsCarousel from './TestimonialsCarousel';
+import GamifiedLearning from './GamifiedLearning';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -134,6 +138,18 @@ const Dashboard = () => {
 
     const initAnimations = () => {
       try {
+        // Check if GSAP and ScrollTrigger are available
+        if (!gsap || !ScrollTrigger) {
+          console.warn('GSAP or ScrollTrigger not loaded, skipping animations');
+          // Fallback: ensure elements are visible
+          const animatedElements = document.querySelectorAll('.hero-slide, .bento-card, .news-card, .carousel-section, .teacher-card, .about-card, .event-card');
+          animatedElements.forEach(el => {
+            el.style.opacity = '1';
+            el.style.transform = 'none';
+          });
+          return;
+        }
+
         // Detect Firefox for browser-specific handling
         const isFirefox = navigator.userAgent.toLowerCase().indexOf('firefox') > -1;
 
@@ -270,14 +286,16 @@ const Dashboard = () => {
 
     // Initialize animations after DOM is ready - longer delay for Firefox
     const isFirefox = navigator.userAgent.toLowerCase().indexOf('firefox') > -1;
-    const delay = isFirefox ? 800 : 500; // Longer delay for Firefox
+    const delay = isFirefox ? 1000 : 600; // Longer delay to ensure GSAP is loaded
     const timer = setTimeout(initAnimations, delay);
 
     return () => {
       clearTimeout(timer);
       // Kill all ScrollTrigger instances on cleanup
       try {
-        ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+        if (ScrollTrigger) {
+          ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+        }
       } catch (error) {
         console.warn('Error cleaning up ScrollTrigger:', error);
       }
@@ -376,7 +394,14 @@ const Dashboard = () => {
 
   // Public Dashboard
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 overflow-hidden">
+      {/* Animated Background Elements */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl animate-pulse"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-green-400/20 to-teal-400/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-pink-400/10 rounded-full blur-3xl animate-pulse delay-500"></div>
+      </div>
+
       {/* Hero Slider Section */}
       <div className="relative h-screen overflow-hidden">
         <Swiper
@@ -385,7 +410,7 @@ const Dashboard = () => {
           slidesPerView={1}
           navigation
           pagination={{ clickable: true }}
-          autoplay={{ delay: 5000, disableOnInteraction: false }}
+          autoplay={{ delay: 6000, disableOnInteraction: false }}
           loop={heroSliders.length > 1}
           className="h-full"
         >
@@ -393,7 +418,7 @@ const Dashboard = () => {
             heroSliders.map((slider) => (
               <SwiperSlide key={slider._id} className={`hero-slide ${slider.cssClass}`}>
                 <div className="relative h-full bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 flex items-center justify-center">
-                  <div className="absolute inset-0 bg-black/30"></div>
+                  <div className="absolute inset-0 bg-black/40"></div>
                   {slider.image && (
                     <img
                       src={`http://localhost:5000/api/hero-sliders/image/${slider.image}`}
@@ -401,42 +426,122 @@ const Dashboard = () => {
                       className="absolute inset-0 w-full h-full object-cover mix-blend-overlay"
                     />
                   )}
-                  <div className="relative z-10 text-center text-white px-8 max-w-4xl mx-auto">
-                    <h1 className="text-6xl md:text-7xl font-heading font-bold mb-6 leading-tight">
+                  <div className="relative z-10 text-center text-white px-8 max-w-5xl mx-auto">
+                    <motion.h1
+                      className="text-6xl md:text-6xl font-bold mb-8 leading-tight bg-gradient-to-r from-white via-blue-100 to-purple-100 bg-clip-text text-transparent"
+                      initial={{ opacity: 0, y: 50 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.3, duration: 0.8 }}
+                    >
                       {slider.title}
-                    </h1>
-                    <p className="text-xl md:text-2xl font-sans mb-8 opacity-90">
+                    </motion.h1>
+                    <motion.p
+                      className="text-xl md:text-3xl font-light mb-12 opacity-95 max-w-4xl mx-auto leading-relaxed"
+                      initial={{ opacity: 0, y: 30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.5, duration: 0.8 }}
+                    >
                       {slider.text}
-                    </p>
+                    </motion.p>
                     {slider.buttons && slider.buttons.length > 0 && (
-                      <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                      <motion.div
+                        className="flex flex-col sm:flex-row gap-6 justify-center"
+                        initial={{ opacity: 0, y: 30 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.7, duration: 0.8 }}
+                      >
                         {slider.buttons.map((btn, index) => (
-                          <button
+                          <motion.button
                             key={index}
                             onClick={() => navigate(btn.link)}
-                            className={btn.cssClass || "px-8 py-4 bg-white text-blue-600 font-semibold rounded-full hover:bg-gray-100 transition-all duration-300 transform hover:scale-105 shadow-xl"}
+                            className={`${btn.cssClass || "px-10 py-5 bg-white/95 backdrop-blur-sm text-blue-600 font-bold rounded-2xl hover:bg-white transition-all duration-300 transform hover:scale-110 shadow-2xl hover:shadow-3xl"} text-lg`}
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
                           >
                             {btn.text}
-                          </button>
+                          </motion.button>
                         ))}
-                      </div>
+                      </motion.div>
                     )}
                   </div>
                 </div>
               </SwiperSlide>
             ))
           ) : (
-            // Fallback slide if no sliders
+            // Enhanced fallback slide
             <SwiperSlide className="hero-slide">
-              <div className="relative h-full bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 flex items-center justify-center">
+              <div className="relative h-full bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-800 flex items-center justify-center">
                 <div className="absolute inset-0 bg-black/30"></div>
-                <div className="relative z-10 text-center text-white px-8 max-w-4xl mx-auto">
-                  <h1 className="text-6xl md:text-7xl font-heading font-bold mb-6 leading-tight">
+                {/* Animated particles background */}
+                <div className="absolute inset-0">
+                  {[...Array(20)].map((_, i) => (
+                    <motion.div
+                      key={i}
+                      className="absolute w-2 h-2 bg-white/20 rounded-full"
+                      style={{
+                        left: `${Math.random() * 100}%`,
+                        top: `${Math.random() * 100}%`,
+                      }}
+                      animate={{
+                        y: [0, -20, 0],
+                        opacity: [0.2, 0.8, 0.2],
+                      }}
+                      transition={{
+                        duration: 3 + Math.random() * 2,
+                        repeat: Infinity,
+                        delay: Math.random() * 2,
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="relative z-10 text-center text-white px-8 max-w-6xl mx-auto">
+                  <motion.div
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: 0.2, duration: 0.8, type: 'spring', stiffness: 100 }}
+                    className="mb-8"
+                  >
+                    <div className="text-8xl mb-6">🎓</div>
+                  </motion.div>
+                  <motion.h1
+                    className="text-7xl md:text-9xl font-bold mb-8 leading-tight bg-gradient-to-r from-white via-blue-100 to-purple-100 bg-clip-text text-transparent"
+                    initial={{ opacity: 0, y: 50 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4, duration: 0.8 }}
+                  >
                     Welcome to PJUFM
-                  </h1>
-                  <p className="text-xl md:text-2xl font-sans mb-8 opacity-90">
-                    Excellence in Education
-                  </p>
+                  </motion.h1>
+                  <motion.p
+                    className="text-2xl md:text-4xl font-light mb-12 opacity-95 max-w-4xl mx-auto leading-relaxed"
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.6, duration: 0.8 }}
+                  >
+                    Excellence in Education • Innovation in Learning • Future Leaders Today
+                  </motion.p>
+                  <motion.div
+                    className="flex flex-col sm:flex-row gap-6 justify-center"
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.8, duration: 0.8 }}
+                  >
+                    <motion.button
+                      onClick={() => navigate('/about')}
+                      className="px-10 py-5 bg-white/95 backdrop-blur-sm text-blue-600 font-bold rounded-2xl hover:bg-white transition-all duration-300 transform hover:scale-110 shadow-2xl hover:shadow-3xl text-xl"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      Discover Our Story
+                    </motion.button>
+                    <motion.button
+                      onClick={() => navigate('/contact')}
+                      className="px-10 py-5 border-2 border-white/80 text-white font-bold rounded-2xl hover:bg-white/20 backdrop-blur-sm transition-all duration-300 transform hover:scale-110 shadow-xl text-xl"
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      Get In Touch
+                    </motion.button>
+                  </motion.div>
                 </div>
               </div>
             </SwiperSlide>
@@ -445,40 +550,60 @@ const Dashboard = () => {
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-8 py-16 space-y-20">
+      <div className="relative z-10 max-w-7xl mx-auto px-8 py-20 space-y-24">
         {/* Bento Cards Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
-            <div className="text-6xl mb-6">🎓</div>
-            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Academic Excellence</h3>
-            <p className="text-gray-600 font-sans leading-relaxed">
-              Our comprehensive curriculum and dedicated faculty ensure students achieve their highest potential.
+          <motion.div
+            className="bento-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-3 group"
+            whileHover={{ scale: 1.02 }}
+          >
+            <div className="text-7xl mb-6 group-hover:scale-110 transition-transform duration-300">🎓</div>
+            <h3 className="text-2xl font-bold text-gray-800 mb-4 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              Academic Excellence
+            </h3>
+            <p className="text-gray-600 leading-relaxed">
+              Our comprehensive curriculum and dedicated faculty ensure students achieve their highest potential through innovative teaching methods.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
-            <div className="text-6xl mb-6">⚽</div>
-            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Sports & Activities</h3>
-            <p className="text-gray-600 font-sans leading-relaxed">
-              Holistic development through sports, arts, and extracurricular activities for well-rounded growth.
+          <motion.div
+            className="bento-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-3 group"
+            whileHover={{ scale: 1.02 }}
+          >
+            <div className="text-7xl mb-6 group-hover:scale-110 transition-transform duration-300">⚽</div>
+            <h3 className="text-2xl font-bold text-gray-800 mb-4 bg-gradient-to-r from-green-600 to-teal-600 bg-clip-text text-transparent">
+              Sports & Activities
+            </h3>
+            <p className="text-gray-600 leading-relaxed">
+              Holistic development through sports, arts, and extracurricular activities for well-rounded growth and character building.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
-            <div className="text-6xl mb-6">🔬</div>
-            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Modern Facilities</h3>
-            <p className="text-gray-600 font-sans leading-relaxed">
-              State-of-the-art laboratories, libraries, and smart classrooms equipped with latest technology.
+          <motion.div
+            className="bento-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-3 group"
+            whileHover={{ scale: 1.02 }}
+          >
+            <div className="text-7xl mb-6 group-hover:scale-110 transition-transform duration-300">🔬</div>
+            <h3 className="text-2xl font-bold text-gray-800 mb-4 bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+              Modern Facilities
+            </h3>
+            <p className="text-gray-600 leading-relaxed">
+              State-of-the-art laboratories, libraries, and smart classrooms equipped with cutting-edge technology and AI-powered tools.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="bento-card bg-white/80 backdrop-blur-sm p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-2">
-            <div className="text-6xl mb-6">🌟</div>
-            <h3 className="text-2xl font-heading font-bold text-gray-800 mb-4">Global Community</h3>
-            <p className="text-gray-600 font-sans leading-relaxed">
-              Diverse student body fostering cultural understanding and global perspectives.
+          <motion.div
+            className="bento-card bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/30 hover:shadow-3xl transition-all duration-500 transform hover:-translate-y-3 group"
+            whileHover={{ scale: 1.02 }}
+          >
+            <div className="text-7xl mb-6 group-hover:scale-110 transition-transform duration-300">🌟</div>
+            <h3 className="text-2xl font-bold text-gray-800 mb-4 bg-gradient-to-r from-indigo-600 to-blue-600 bg-clip-text text-transparent">
+              Global Community
+            </h3>
+            <p className="text-gray-600 leading-relaxed">
+              Diverse student body fostering cultural understanding, global perspectives, and international collaboration opportunities.
             </p>
-          </div>
+          </motion.div>
         </div>
 
         {/* Notices and News Section */}
@@ -900,6 +1025,63 @@ const Dashboard = () => {
           </Carousel>
         </div>
       </div>
+        {/* Interactive Features Section */}
+        <div className="bg-white/80 backdrop-blur-sm py-20 px-8 rounded-3xl shadow-2xl border border-white/30 mx-8">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center mb-16">
+              <h2 className="text-5xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-6">
+                Experience the Future of Learning
+              </h2>
+              <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
+                Discover our cutting-edge educational tools and interactive experiences designed to revolutionize how students learn and engage.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+              {/* Virtual Tour */}
+              <motion.div
+                className="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-8 rounded-3xl shadow-xl border border-white/50"
+                whileHover={{ scale: 1.02 }}
+              >
+                <div className="text-center mb-8">
+                  <div className="text-6xl mb-4">🏫</div>
+                  <h3 className="text-3xl font-bold text-gray-800 mb-4">Virtual Campus Tour</h3>
+                  <p className="text-gray-600 leading-relaxed mb-6">
+                    Take an immersive 360° tour of our campus facilities, from smart classrooms to science labs and sports complexes.
+                  </p>
+                  <VirtualTour />
+                </div>
+              </motion.div>
+
+              {/* Gamified Learning */}
+              <motion.div
+                className="bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-8 rounded-3xl shadow-xl border border-white/50"
+                whileHover={{ scale: 1.02 }}
+              >
+                <div className="text-center mb-8">
+                  <div className="text-6xl mb-4">🎮</div>
+                  <h3 className="text-3xl font-bold text-gray-800 mb-4">Gamified Learning</h3>
+                  <p className="text-gray-600 leading-relaxed mb-6">
+                    Transform learning into an exciting game! Test your knowledge, earn points, and unlock achievements across subjects.
+                  </p>
+                  <GamifiedLearning />
+                </div>
+              </motion.div>
+            </div>
+
+            {/* Student Testimonials */}
+            <div className="mt-20">
+              <div className="text-center mb-12">
+                <h3 className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-4">
+                  What Our Students Say
+                </h3>
+                <p className="text-lg text-gray-600">Real experiences from our amazing community</p>
+              </div>
+              <TestimonialsCarousel />
+            </div>
+          </div>
+        </div>
+
         {/* Our Teachers Section */}
         {teachers.length > 0 && (
           <div className="bg-white/80 backdrop-blur-sm py-20 px-8 rounded-3xl shadow-2xl border border-white/30 mx-8">

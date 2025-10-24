@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { motion } from 'framer-motion';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { motion } from 'framer-motion';
+
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -116,7 +117,7 @@ const Teachers = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.4, duration: 0.6 }}
                 >
-                  👨‍🏫 Meet Our Teachers
+                  Meet Our Teachers
                 </motion.h1>
                 <motion.p
                   className="text-xl text-green-100 max-w-3xl mx-auto leading-relaxed"
@@ -209,14 +210,6 @@ const Teachers = () => {
                               </div>
                               <p className="text-blue-600 font-semibold mb-3 text-lg">{teacher.educationQualification}</p>
                               <p className="text-gray-600 text-sm mb-6 leading-relaxed">{teacher.researchSubject}</p>
-
-                              {/* Contact */}
-                              <div className="bg-gray-50/80 backdrop-blur-sm rounded-2xl p-4">
-                                <div className="flex items-center justify-center space-x-2 text-gray-700">
-                                  <span className="text-lg">📞</span>
-                                  <span className="font-medium">{teacher.contactNumber}</span>
-                                </div>
-                              </div>
                             </div>
                           </motion.div>
                         ))}
@@ -283,14 +276,6 @@ const Teachers = () => {
                               )}
                               <p className="text-green-600 font-semibold mb-3">{teacher.educationQualification}</p>
                               <p className="text-gray-600 text-sm mb-4 leading-relaxed">{teacher.researchSubject}</p>
-
-                              {/* Contact */}
-                              <div className="bg-gray-50/80 backdrop-blur-sm rounded-2xl p-3">
-                                <div className="flex items-center space-x-2 text-gray-700">
-                                  <span className="text-lg">📞</span>
-                                  <span className="font-medium text-sm">{teacher.contactNumber}</span>
-                                </div>
-                              </div>
                             </div>
                           </motion.div>
                         ))}

@@ -58,8 +58,8 @@ router.get('/admin', auth, requirePermission('teachers', 'read'), async (req, re
   }
 });
 
-// GET all teachers
-router.get('/', auth, async (req, res) => {
+// GET all teachers (public route for homepage)
+router.get('/', async (req, res) => {
   try {
     const teachers = await Teacher.find({ isActive: true })
       .populate('user', 'name email')

@@ -1,6 +1,8 @@
 import { useLocation } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
+import LiveChat from './LiveChat';
+import AIStudyAssistant from './AIStudyAssistant';
 
 const Layout = ({ children }) => {
   const location = useLocation();
@@ -17,6 +19,8 @@ const Layout = ({ children }) => {
         {children}
       </main>
       {!isPortalRoute && <Footer />}
+      {!isPortalRoute && <LiveChat />}
+      {!isPortalRoute && <AIStudyAssistant />}
     </div>
   );
 };

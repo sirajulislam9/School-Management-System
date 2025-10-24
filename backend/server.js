@@ -29,8 +29,12 @@ const connectDB = async () => {
     await mongoose.connect(mongoUri, {
       useNewUrlParser: true,
       useUnifiedTopology: true,
-      serverSelectionTimeoutMS: 30000,
-      socketTimeoutMS: 45000,
+      serverSelectionTimeoutMS: 60000, // Increased from 30s to 60s
+      socketTimeoutMS: 60000, // Increased from 45s to 60s
+      connectTimeoutMS: 60000, // Added connection timeout
+      maxPoolSize: 10, // Connection pool size
+      serverSelectionTimeoutMS: 60000, // Retry server selection for 60s
+      heartbeatFrequencyMS: 10000, // Check server every 10s
     });
 
     console.log('✅ MongoDB connected successfully');

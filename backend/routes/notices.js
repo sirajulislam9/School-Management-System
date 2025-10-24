@@ -105,11 +105,11 @@ router.get('/', async (req, res) => {
         return res.json([]);
       }
 
-      // Use Promise.race to timeout the query after 5 seconds
+      // Use Promise.race to timeout the query after 15 seconds (increased from 5s)
       const notices = await Promise.race([
         Notice.find(query).sort({ pinned: -1, createdAt: -1 }),
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Database query timeout')), 5000)
+          setTimeout(() => reject(new Error('Database query timeout')), 15000)
         )
       ]);
 

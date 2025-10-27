@@ -36,18 +36,20 @@ const ParentPortal = () => {
   // Map class levels from student format to subject format
   const mapClassLevel = useCallback((classLevel) => {
     const mapping = {
-      '1': 'I',
-      '2': 'II',
-      '3': 'III',
-      '4': 'IV',
-      '5': 'V',
-      '6': 'VI',
-      '7': 'VII',
-      '8': 'VIII',
-      '9': 'IX',
-      '10': 'X',
-      'SSC': 'SSC',
-      'HSC': 'HSC'
+      'Reception': 'Reception',
+      'Year 1': 'Year 1',
+      'Year 2': 'Year 2',
+      'Year 3': 'Year 3',
+      'Year 4': 'Year 4',
+      'Year 5': 'Year 5',
+      'Year 6': 'Year 6',
+      'Year 7': 'Year 7',
+      'Year 8': 'Year 8',
+      'Year 9': 'Year 9',
+      'Year 10': 'Year 10',
+      'Year 11': 'Year 11',
+      'Year 12': 'Year 12',
+      'Year 13': 'Year 13'
     };
     return mapping[classLevel] || classLevel;
   }, []);

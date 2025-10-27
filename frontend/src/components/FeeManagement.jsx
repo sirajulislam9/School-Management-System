@@ -488,7 +488,7 @@ const FeeManagement = () => {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              💰 Fee Management
+            Fee Management
             </motion.h2>
             <motion.div
               className="flex space-x-4"

@@ -4562,14 +4562,6 @@ const AdminPortal = () => {
       case 'appoint-teachers':
         return (
           <div>
-            <div className="flex items-center mb-6">
-              <button
-                onClick={() => setActiveSection('dashboard')}
-                className="mr-4 text-blue-600 hover:text-blue-800"
-              >
-                ← Back to Dashboard
-              </button>
-            </div>
             <TeacherAppointments />
           </div>
         );

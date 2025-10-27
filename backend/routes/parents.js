@@ -15,18 +15,20 @@ const path = require('path');
 // Map class levels from student format to class level format
 const mapClassLevel = (classLevel) => {
   const mapping = {
-    '1': 'I',
-    '2': 'II',
-    '3': 'III',
-    '4': 'IV',
-    '5': 'V',
-    '6': 'VI',
-    '7': 'VII',
-    '8': 'VIII',
-    '9': 'IX',
-    '10': 'X',
-    'SSC': 'SSC',
-    'HSC': 'HSC'
+    'Reception': 'Reception',
+    'Year 1': 'Year 1',
+    'Year 2': 'Year 2',
+    'Year 3': 'Year 3',
+    'Year 4': 'Year 4',
+    'Year 5': 'Year 5',
+    'Year 6': 'Year 6',
+    'Year 7': 'Year 7',
+    'Year 8': 'Year 8',
+    'Year 9': 'Year 9',
+    'Year 10': 'Year 10',
+    'Year 11': 'Year 11',
+    'Year 12': 'Year 12',
+    'Year 13': 'Year 13'
   };
   return mapping[classLevel] || classLevel;
 };
@@ -80,10 +82,21 @@ router.post('/', auth, requireRole('Super Admin'), async (req, res) => {
 
     const { name, email, password, phone, address, occupation, relationship, children } = req.body;
 
+    // Validate required fields
+    if (!children || children.length === 0) {
+      return res.status(400).json({ error: 'At least one child must be assigned to create a parent account' });
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ error: 'User with this email already exists' });
+    }
+
+    // Verify all children exist as students
+    const students = await Student.find({ user: { $in: children } });
+    if (students.length !== children.length) {
+      return res.status(400).json({ error: 'One or more specified children do not exist as students' });
     }
 
     // Check if any of the children are already assigned to another parent
@@ -238,7 +251,7 @@ router.delete('/:id', auth, requireRole('Super Admin'), async (req, res) => {
 // Get parent profile
 router.get('/profile', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -259,7 +272,7 @@ router.get('/profile', auth, async (req, res) => {
 // Update parent profile
 router.put('/profile', auth, upload.single('profilePhoto'), async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -311,7 +324,7 @@ router.put('/profile', auth, upload.single('profilePhoto'), async (req, res) => 
 // Get children information
 router.get('/children', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -333,7 +346,7 @@ router.get('/children', auth, async (req, res) => {
 // Get child's attendance
 router.get('/children/:studentId/attendance', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -360,7 +373,7 @@ router.get('/children/:studentId/attendance', auth, async (req, res) => {
 // Get child's grades
 router.get('/children/:studentId/grades', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -386,7 +399,7 @@ router.get('/children/:studentId/grades', auth, async (req, res) => {
 // Get child's assignments
 router.get('/children/:studentId/assignments', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -426,7 +439,7 @@ router.get('/children/:studentId/assignments', auth, async (req, res) => {
 // Get child's fees
 router.get('/children/:studentId/fees', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -448,7 +461,7 @@ router.get('/children/:studentId/fees', auth, async (req, res) => {
 // Get child's subjects
 router.get('/children/:studentId/subjects', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -475,7 +488,7 @@ router.get('/children/:studentId/subjects', auth, async (req, res) => {
 // Pay fee online
 router.post('/fees/:feeId/pay', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -512,7 +525,7 @@ router.post('/fees/:feeId/pay', auth, async (req, res) => {
 // Get messages for parent
 router.get('/messages', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -535,7 +548,7 @@ router.get('/messages', auth, async (req, res) => {
 // Send message
 router.post('/messages', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -562,7 +575,7 @@ router.post('/messages', auth, async (req, res) => {
 // Get news/notices relevant to parent's children
 router.get('/news-notices', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -594,7 +607,7 @@ router.get('/news-notices', auth, async (req, res) => {
 // Get notifications for parent
 router.get('/notifications', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -614,7 +627,7 @@ router.get('/notifications', auth, async (req, res) => {
 // Mark notification as read
 router.put('/notifications/:id/read', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -642,7 +655,7 @@ router.put('/notifications/:id/read', auth, async (req, res) => {
 // Get unread notification count
 router.get('/notifications/unread-count', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'parent') {
+    if (req.user.role !== 'Parent') {
       return res.status(403).json({ error: 'Access denied' });
     }
 

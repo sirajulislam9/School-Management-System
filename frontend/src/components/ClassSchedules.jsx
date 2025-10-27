@@ -686,7 +686,7 @@ const ClassSchedules = () => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 }}
           >
-            📅 Class Schedule Management
+          Class Schedule Management
           </motion.h2>
           <motion.div
             className="flex flex-wrap gap-2 lg:gap-4 w-full lg:w-auto"

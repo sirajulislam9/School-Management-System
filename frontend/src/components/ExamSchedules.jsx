@@ -337,7 +337,7 @@ const ExamSchedules = () => {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              📝 Exam Schedule Management
+            Exam Schedule Management
             </motion.h2>
             <motion.div
               className="flex space-x-3"

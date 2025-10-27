@@ -13,7 +13,7 @@ const parentSchema = new mongoose.Schema({
     enum: ['father', 'mother', 'guardian', 'other'],
     default: 'guardian'
   },
-  children: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // References to student users
+  children: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }], // References to student users
   emergencyContact: {
     name: String,
     phone: String,

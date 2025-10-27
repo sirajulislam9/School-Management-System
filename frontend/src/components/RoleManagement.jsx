@@ -176,7 +176,7 @@ const RoleManagement = () => {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              👥 Role Management
+             Role Management
             </motion.h2>
             <div className="flex items-center space-x-4">
               {message && (

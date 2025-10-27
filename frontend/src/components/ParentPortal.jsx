@@ -6,6 +6,7 @@ import Messages from './Messages';
 import Notifications from './Notifications';
 import Settings from './Settings';
 import ParentAttendanceView from './ParentAttendanceView';
+import SupportTickets from './SupportTickets';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import schoolLogo from '../assets/school-logo.png';
@@ -363,6 +364,7 @@ const ParentPortal = () => {
               { id: 'messages', label: 'Messages', icon: '💬' },
               { id: 'notifications', label: 'Notifications', icon: '🔔' },
               { id: 'news', label: 'Notices', icon: '📰' },
+              { id: 'support', label: 'Support', icon: '🎫' },
               { id: 'settings', label: 'Settings', icon: '⚙️' }
             ].map((item, index) => (
               <button
@@ -1058,6 +1060,10 @@ const ParentPortal = () => {
                     </div>
                   )}
                 </div>
+              )}
+
+              {activeTab === 'support' && (
+                <SupportTickets />
               )}
             </>
           ) : (

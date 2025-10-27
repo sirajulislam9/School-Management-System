@@ -62,7 +62,7 @@ const Messages = ({ userRole, userId }) => {
         socketRef.current.disconnect();
       }
     };
-  }, [userId, fetchMessages, fetchContacts]);
+  }, [userId]);
 
   const fetchMessages = useCallback(async () => {
     try {

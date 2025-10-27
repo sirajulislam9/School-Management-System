@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const { auth, requireRole } = require('../middleware/auth');
 const Parent = require('../models/Parent');
 const Student = require('../models/Student');
@@ -9,6 +10,7 @@ const Assignment = require('../models/Assignment');
 const Fee = require('../models/Fee');
 const Message = require('../models/Message');
 const Class = require('../models/Class');
+const Subject = require('../models/Subject');
 const multer = require('multer');
 const path = require('path');
 
@@ -351,7 +353,7 @@ router.get('/children/:studentId/attendance', auth, async (req, res) => {
     }
 
     const parent = await Parent.findOne({ user: req.user.id });
-    if (!parent || !parent.children.includes(req.params.studentId)) {
+    if (!parent || !parent.children.some(child => child.toString() === req.params.studentId)) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -359,10 +361,25 @@ router.get('/children/:studentId/attendance', auth, async (req, res) => {
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0);
 
-    const attendance = await Attendance.find({
-      student: req.params.studentId,
+    // Find attendance records where the student is in the records array
+    const attendanceDocs = await Attendance.find({
+      'records.student': req.params.studentId,
       date: { $gte: startDate, $lte: endDate }
-    }).sort({ date: 1 });
+    })
+    .populate('class', 'level')
+    .populate('subject_id', 'name')
+    .sort({ date: 1 });
+
+    // Transform the data to return attendance records for the specific student
+    const attendance = attendanceDocs.map(doc => {
+      const record = doc.records.find(r => r.student.toString() === req.params.studentId);
+      return {
+        date: doc.date,
+        status: record ? record.status : 'absent',
+        class: doc.class,
+        subject: doc.subject_id
+      };
+    });
 
     res.json(attendance);
   } catch (err) {
@@ -378,7 +395,7 @@ router.get('/children/:studentId/grades', auth, async (req, res) => {
     }
 
     const parent = await Parent.findOne({ user: req.user.id });
-    if (!parent || !parent.children.includes(req.params.studentId)) {
+    if (!parent || !parent.children.some(child => child.toString() === req.params.studentId)) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -388,6 +405,7 @@ router.get('/children/:studentId/grades', auth, async (req, res) => {
     })
     .populate('subject', 'name type')
     .populate('teacher', 'name')
+    .populate('class', 'level')
     .sort({ examDate: -1 });
 
     res.json(grades);
@@ -404,7 +422,7 @@ router.get('/children/:studentId/assignments', auth, async (req, res) => {
     }
 
     const parent = await Parent.findOne({ user: req.user.id });
-    if (!parent || !parent.children.includes(req.params.studentId)) {
+    if (!parent || !parent.children.some(child => child.toString() === req.params.studentId)) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -421,13 +439,15 @@ router.get('/children/:studentId/assignments', auth, async (req, res) => {
 
     const assignments = await Assignment.find({
       class: classDoc._id,
+      status: 'published',
       $or: [
         { subject: { $in: student.subjects.map(s => s.subject || s) } },
-        { assignedTo: req.params.studentId }
+        { 'submissions.student': req.params.studentId }
       ]
     })
     .populate('subject', 'name type')
     .populate('teacher', 'name')
+    .populate('class', 'level')
     .sort({ dueDate: 1 });
 
     res.json(assignments);
@@ -444,13 +464,15 @@ router.get('/children/:studentId/fees', auth, async (req, res) => {
     }
 
     const parent = await Parent.findOne({ user: req.user.id });
-    if (!parent || !parent.children.includes(req.params.studentId)) {
+    if (!parent || !parent.children.some(child => child.toString() === req.params.studentId)) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const fees = await Fee.find({ student: req.params.studentId })
-      .populate('class', 'name')
-      .sort({ dueDate: 1 });
+    const fees = await Fee.find({
+      student: req.params.studentId
+    })
+    .populate('class', 'name')
+    .sort({ dueDate: 1 });
 
     res.json(fees);
   } catch (err) {
@@ -466,7 +488,7 @@ router.get('/children/:studentId/subjects', auth, async (req, res) => {
     }
 
     const parent = await Parent.findOne({ user: req.user.id });
-    if (!parent || !parent.children.includes(req.params.studentId)) {
+    if (!parent || !parent.children.some(child => child.toString() === req.params.studentId)) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -475,9 +497,21 @@ router.get('/children/:studentId/subjects', auth, async (req, res) => {
       return res.status(404).json({ error: 'Student not found' });
     }
 
+    // Handle both old and new subject structure
+    const subjectIds = student.subjects.map(s => {
+      if (typeof s === 'object' && s.subject) {
+        return s.subject;
+      }
+      return s;
+    }).filter(id => id); // Filter out any null/undefined values
+
+    if (subjectIds.length === 0) {
+      return res.json([]);
+    }
+
     const subjects = await Subject.find({
-      _id: { $in: student.subjects.map(s => s.subject || s) }
-    }).populate('teacher', 'name');
+      _id: { $in: subjectIds }
+    }).populate('teachers', 'name');
 
     res.json(subjects);
   } catch (err) {
@@ -499,7 +533,7 @@ router.post('/fees/:feeId/pay', auth, async (req, res) => {
 
     // Check if parent has access to this student's fee
     const parent = await Parent.findOne({ user: req.user.id });
-    if (!parent || !parent.children.includes(fee.student.toString())) {
+    if (!parent || !parent.children.some(child => child.toString() === fee.student.toString())) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -649,6 +683,44 @@ router.put('/notifications/:id/read', auth, async (req, res) => {
     res.json(notification);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Get contacts (teachers of children) for messaging
+router.get('/contacts', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'Parent') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const parent = await Parent.findOne({ user: req.user.id });
+    if (!parent || !parent.children.length) {
+      return res.json([]);
+    }
+
+    // Get students
+    const students = await Student.find({ user: { $in: parent.children } });
+
+    // Get unique teachers from students' subjects
+    const teacherIds = [];
+    students.forEach(student => {
+      student.subjects.forEach(sub => {
+        if (sub.teacher && !teacherIds.includes(sub.teacher.toString())) {
+          teacherIds.push(sub.teacher.toString());
+        }
+      });
+    });
+
+    const teachers = await User.find({ _id: { $in: teacherIds } }).select('name');
+
+    const contacts = teachers.map(teacher => ({
+      user: { _id: teacher._id, name: teacher.name },
+      relationship: 'Teacher'
+    }));
+
+    res.json(contacts);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

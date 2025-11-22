@@ -105,6 +105,46 @@ const TeacherPortal = () => {
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [showSubmissionsModal, setShowSubmissionsModal] = useState(false);
 
+  // Course management state
+   const [courses, setCourses] = useState([]);
+   const [showCourseModal, setShowCourseModal] = useState(false);
+   const [editingCourse, setEditingCourse] = useState(null);
+   const [courseForm, setCourseForm] = useState({
+     title: '',
+     description: '',
+     subject: '',
+     class: '',
+     price: '',
+     thumbnail: null,
+     videos: [],
+     resources: [],
+     quizzes: [],
+     certificateTemplate: {
+       design: 'classic',
+       customText: '',
+       includeFields: {
+         studentName: true,
+         class: true,
+         teacherName: true,
+         subject: true,
+         completionDate: true,
+         grade: true
+       }
+     },
+     tags: [],
+     difficulty: 'beginner',
+     estimatedDuration: '',
+     prerequisites: []
+   });
+
+   // File upload states
+   const [thumbnailFile, setThumbnailFile] = useState(null);
+   const [isDragOverThumbnail, setIsDragOverThumbnail] = useState(false);
+   const [dragOverVideoIndex, setDragOverVideoIndex] = useState(null);
+   const [dragOverResourceIndex, setDragOverResourceIndex] = useState(null);
+   const [uploadProgress, setUploadProgress] = useState({});
+   const [fileErrors, setFileErrors] = useState({});
+
   // Chart data states
   const [assignmentChartData, setAssignmentChartData] = useState(null);
   const [attendanceChartData, setAttendanceChartData] = useState(null);
@@ -120,6 +160,19 @@ const TeacherPortal = () => {
       setAssignments(response.data);
     } catch (error) {
       console.error('Error fetching assignments:', error);
+    }
+  };
+
+  const fetchCourses = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/courses', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      setCourses(response.data);
+    } catch (error) {
+      console.error('Error fetching courses:', error);
     }
   };
 
@@ -500,11 +553,13 @@ const TeacherPortal = () => {
     }
   };
 
-  // Load resources and questions when component mounts
+
+  // Load resources, questions, and courses when component mounts
   useEffect(() => {
     if (user && classes.length > 0) {
       fetchResources();
       fetchQuestions();
+      fetchCourses();
       calculateChartData();
       fetchClassStudentCounts();
     }
@@ -566,6 +621,54 @@ const TeacherPortal = () => {
     ];
 
     setAttendanceChartData(attendanceData);
+  };
+
+  // File validation functions
+  const validateVideoFile = (file) => {
+    const maxSize = 500 * 1024 * 1024; // 500MB
+    const allowedTypes = ['video/mp4', 'video/avi', 'video/quicktime', 'video/x-msvideo'];
+
+    if (!allowedTypes.includes(file.type)) {
+      return 'Invalid file type. Only MP4, AVI, and MOV files are allowed.';
+    }
+    if (file.size > maxSize) {
+      return 'File size too large. Maximum size is 500MB.';
+    }
+    return null;
+  };
+
+  const validateResourceFile = (file) => {
+    const maxSize = 50 * 1024 * 1024; // 50MB
+    const allowedTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      return 'Invalid file type. Only PDF, DOC, DOCX, PPT, PPTX, XLS, and XLSX files are allowed.';
+    }
+    if (file.size > maxSize) {
+      return 'File size too large. Maximum size is 50MB.';
+    }
+    return null;
+  };
+
+  const validateThumbnailFile = (file) => {
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+    if (!allowedTypes.includes(file.type)) {
+      return 'Invalid file type. Only JPG, PNG, GIF, and WebP images are allowed.';
+    }
+    if (file.size > maxSize) {
+      return 'File size too large. Maximum size is 5MB.';
+    }
+    return null;
   };
 
   // Fetch questions for this teacher
@@ -762,6 +865,150 @@ const TeacherPortal = () => {
   const handleViewSubmissions = (assignment) => {
     setSelectedAssignment(assignment);
     setShowSubmissionsModal(true);
+  };
+
+  const handleSubmitCourse = async (e) => {
+    e.preventDefault();
+
+    try {
+      const formData = new FormData();
+      formData.append('title', courseForm.title);
+      formData.append('description', courseForm.description);
+      formData.append('subject', courseForm.subject);
+      formData.append('class', courseForm.class);
+      formData.append('price', courseForm.price);
+      formData.append('difficulty', courseForm.difficulty);
+      formData.append('estimatedDuration', courseForm.estimatedDuration);
+      formData.append('certificateTemplate', JSON.stringify(courseForm.certificateTemplate));
+      formData.append('tags', JSON.stringify(courseForm.tags));
+      formData.append('prerequisites', JSON.stringify(courseForm.prerequisites));
+
+      // Handle thumbnail upload
+      if (thumbnailFile) {
+        formData.append('thumbnail', thumbnailFile);
+      }
+
+      // Handle video uploads and data
+      const videosData = courseForm.videos.map((video, index) => ({
+        title: video.title,
+        description: video.description,
+        duration: video.duration,
+        order: video.order || index + 1
+      }));
+      formData.append('videos', JSON.stringify(videosData));
+
+      // Add video files
+      courseForm.videos.forEach((video, index) => {
+        if (video.file) {
+          formData.append(`videoFiles`, video.file);
+          formData.append(`videoFileIndices`, index.toString());
+        }
+      });
+
+      // Handle resource uploads and data
+      const resourcesData = courseForm.resources.map((resource, index) => ({
+        title: resource.title,
+        description: resource.description,
+        order: resource.order || index + 1
+      }));
+      formData.append('resources', JSON.stringify(resourcesData));
+
+      // Add resource files
+      courseForm.resources.forEach((resource, index) => {
+        if (resource.file) {
+          formData.append(`resourceFiles`, resource.file);
+          formData.append(`resourceFileIndices`, index.toString());
+        }
+      });
+
+      // Handle quizzes
+      formData.append('quizzes', JSON.stringify(courseForm.quizzes));
+
+      let response;
+      if (editingCourse) {
+        response = await axios.put(
+          `http://localhost:5000/api/courses/${editingCourse._id}`,
+          formData,
+          {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`,
+              'Content-Type': 'multipart/form-data'
+            }
+          }
+        );
+      } else {
+        response = await axios.post(
+          'http://localhost:5000/api/courses',
+          formData,
+          {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('token')}`,
+              'Content-Type': 'multipart/form-data'
+            }
+          }
+        );
+      }
+
+      if (editingCourse) {
+        setCourses(courses.map(course =>
+          course._id === editingCourse._id ? response.data : course
+        ));
+      } else {
+        setCourses([...courses, response.data]);
+      }
+
+      setShowCourseModal(false);
+      setEditingCourse(null);
+      setThumbnailFile(null);
+      setCourseForm({
+        title: '',
+        description: '',
+        subject: '',
+        class: '',
+        price: '',
+        videos: [],
+        resources: [],
+        quizzes: [],
+        certificateTemplate: {
+          design: 'classic',
+          customText: '',
+          includeFields: {
+            studentName: true,
+            class: true,
+            teacherName: true,
+            subject: true,
+            completionDate: true,
+            grade: true
+          }
+        },
+        tags: [],
+        difficulty: 'beginner',
+        estimatedDuration: '',
+        prerequisites: []
+      });
+      alert(editingCourse ? 'Course updated successfully!' : 'Course created successfully!');
+    } catch (error) {
+      console.error('Error saving course:', error);
+      alert('Failed to save course: ' + (error.response?.data?.error || error.message));
+    }
+  };
+
+  const handleDeleteCourse = async (courseId) => {
+    if (!window.confirm('Are you sure you want to delete this course? This action cannot be undone.')) return;
+
+    try {
+      await axios.delete(`http://localhost:5000/api/courses/${courseId}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      setCourses(courses.filter(course => course._id !== courseId));
+      alert('Course deleted successfully!');
+    } catch (error) {
+      console.error('Error deleting course:', error);
+      alert('Failed to delete course');
+    }
   };
 
   const handleGradeSubmission = async (assignmentId, submissionId, grade, feedback) => {
@@ -2299,6 +2546,222 @@ const TeacherPortal = () => {
     );
   };
 
+  const renderCourses = () => (
+    <div className="space-y-8">
+      {/* Header Section */}
+      <div className="bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-700 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+        <div className="absolute inset-0 bg-black/10"></div>
+        <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+        <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+        <div className="relative z-10">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center space-x-4">
+              <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                <span className="text-3xl">🎓</span>
+              </div>
+              <div>
+                <h2 className="text-4xl font-bold mb-2">My Courses</h2>
+                <p className="text-purple-100 text-lg">Create and manage online courses for your students</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowCourseModal(true)}
+              className="bg-white/20 backdrop-blur-sm text-white px-6 py-3 rounded-2xl hover:bg-white/30 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium"
+            >
+              <span className="flex items-center space-x-2">
+                <span>+</span>
+                <span>Create Course</span>
+              </span>
+            </button>
+          </div>
+          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+            <p className="text-white/90 italic text-lg font-medium">
+              "The best way to predict the future is to create it."
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-violet-500 rounded-2xl flex items-center justify-center shadow-lg">
+              <span className="text-white text-xl">🎓</span>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-800 text-lg">Total Courses</h3>
+              <p className="text-3xl font-bold text-purple-500 mt-1">{courses.length}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+              <span className="text-white text-xl">✅</span>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-800 text-lg">Published</h3>
+              <p className="text-3xl font-bold text-green-500 mt-1">
+                {courses.filter(c => c.isPublished).length}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center shadow-lg">
+              <span className="text-white text-xl">👨‍🎓</span>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-800 text-lg">Total Enrollments</h3>
+              <p className="text-3xl font-bold text-blue-500 mt-1">
+                {courses.reduce((sum, c) => sum + (c.totalEnrollments || 0), 0)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg">
+              <span className="text-white text-xl">💰</span>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-800 text-lg">Total Revenue</h3>
+              <p className="text-3xl font-bold text-orange-500 mt-1">
+                ${courses.reduce((sum, c) => sum + ((c.totalEnrollments || 0) * (c.price || 0)), 0)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {courses.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {courses.map(course => (
+            <div key={course._id} className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+              <div className="flex items-start space-x-4 mb-4">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg ${
+                  course.isPublished
+                    ? 'bg-gradient-to-br from-green-500 to-emerald-500'
+                    : 'bg-gradient-to-br from-yellow-500 to-orange-500'
+                }`}>
+                  <span className="text-white text-lg">
+                    {course.isPublished ? '✅' : '📝'}
+                  </span>
+                </div>
+                <div className="flex-1">
+                  <h4 className="text-xl font-bold text-gray-800 mb-2">{course.title}</h4>
+                  <p className="text-gray-600 text-sm leading-relaxed mb-3">{course.description}</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-blue-500">📚</span>
+                      <span className="text-gray-700 font-medium">{course.subject?.name || 'Unknown Subject'}</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-green-500">🏫</span>
+                      <span className="text-gray-700 font-medium">Class {course.class?.level || 'N/A'}</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-purple-500">💰</span>
+                      <span className="text-gray-700 font-medium">${course.price}</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-orange-500">👨‍🎓</span>
+                      <span className="text-gray-700 font-medium">{course.totalEnrollments || 0} enrolled</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-gray-100 space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className={`px-3 py-1 rounded-full font-bold ${
+                    course.isPublished
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-yellow-100 text-yellow-800'
+                  }`}>
+                    {course.isPublished ? 'Published' : 'Draft'}
+                  </span>
+                  <span className="text-gray-500">
+                    {new Date(course.createdAt).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => {
+                      setEditingCourse(course);
+                      setCourseForm({
+                        title: course.title,
+                        description: course.description,
+                        subject: course.subject._id,
+                        class: course.class._id,
+                        price: course.price,
+                        videos: course.videos || [],
+                        resources: course.resources || [],
+                        quizzes: course.quizzes || [],
+                        certificateTemplate: course.certificateTemplate || {
+                          design: 'classic',
+                          customText: '',
+                          includeFields: {
+                            studentName: true,
+                            class: true,
+                            teacherName: true,
+                            subject: true,
+                            completionDate: true,
+                            grade: true
+                          }
+                        },
+                        tags: course.tags || [],
+                        difficulty: course.difficulty || 'beginner',
+                        estimatedDuration: course.estimatedDuration || '',
+                        prerequisites: course.prerequisites || []
+                      });
+                      setShowCourseModal(true);
+                    }}
+                    className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white py-2 px-4 rounded-xl hover:from-blue-600 hover:to-indigo-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium text-sm"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => handleDeleteCourse(course._id)}
+                    className="bg-gradient-to-r from-red-500 to-pink-500 text-white py-2 px-4 rounded-xl hover:from-red-600 hover:to-pink-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium text-sm"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+          <div className="w-24 h-24 bg-gradient-to-br from-purple-400 to-indigo-400 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+            <span className="text-4xl">🎓</span>
+          </div>
+          <h3 className="text-2xl font-bold text-gray-600 mb-3">No Courses Yet</h3>
+          <p className="text-gray-500 text-lg max-w-md mx-auto">
+            Start creating your first online course to share knowledge with students worldwide.
+          </p>
+          <button
+            onClick={() => setShowCourseModal(true)}
+            className="mt-6 bg-gradient-to-r from-purple-500 to-indigo-500 text-white px-8 py-4 rounded-3xl hover:shadow-xl transition-all duration-300 transform hover:scale-105 shadow-xl font-semibold flex items-center space-x-2 mx-auto"
+          >
+            <span>🎓</span>
+            <span>Create Your First Course</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   const renderAssignments = () => (
     <div className="space-y-8">
       {/* Header Section */}
@@ -3743,6 +4206,8 @@ const TeacherPortal = () => {
             </div>
           </div>
         );
+      case 'courses':
+        return renderCourses();
       case 'questions':
         return <QuestionsSection
           questions={questions}
@@ -3807,6 +4272,7 @@ const TeacherPortal = () => {
               { id: 'dashboard', label: 'Dashboard', icon: '📊' },
               { id: 'class-section', label: 'Class Section', icon: '📚' },
               { id: 'assignments', label: 'Assignments', icon: '📝' },
+              { id: 'courses', label: 'Courses', icon: '🎓' },
               { id: 'schedule', label: 'Schedule', icon: '📅' },
               { id: 'analytics', label: 'Analytics', icon: '📊' },
               { id: 'resources', label: 'Resources', icon: '📚' },
@@ -3832,6 +4298,23 @@ const TeacherPortal = () => {
                 </div>
               </button>
             ))}
+            <button
+              onClick={() => setActiveSection('courses')}
+              className={`menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
+                activeSection === 'courses'
+                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-xl shadow-blue-500/25'
+                  : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
+              }`}
+            >
+              <div className="flex items-center space-x-3">
+                <span className={`text-lg transition-transform duration-300 ${
+                  activeSection === 'courses' ? 'scale-110' : 'group-hover:scale-110'
+                }`}>
+                  📚
+                </span>
+                <span className="font-medium">Courses</span>
+              </div>
+            </button>
             <div className="pt-4 border-t border-gray-100/50">
               <button
                 onClick={handleLogout}
@@ -4343,6 +4826,1030 @@ const TeacherPortal = () => {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Course Creation Modal */}
+      {showCourseModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-6xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-700 p-8 text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10 flex justify-between items-center">
+                <div className="flex items-center space-x-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">🎓</span>
+                  </div>
+                  <div>
+                    <h3 className="text-3xl font-bold">
+                      {editingCourse ? 'Edit Course' : 'Create New Course'}
+                    </h3>
+                    <p className="text-purple-100 text-lg mt-1">
+                      {editingCourse ? 'Update course details' : 'Create an engaging online course for your students'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowCourseModal(false)}
+                  className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center hover:bg-white/30 transition-all duration-300 backdrop-blur-sm"
+                >
+                  <span className="text-2xl">✕</span>
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmitCourse} className="p-8 space-y-8">
+              {/* Basic Information */}
+              <div className="bg-gradient-to-br from-purple-50 to-indigo-50 p-6 rounded-2xl border border-purple-100">
+                <h4 className="text-lg font-bold text-purple-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">📝</span>
+                  </span>
+                  Basic Information
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-bold text-purple-800 mb-3">
+                      Course Title *
+                    </label>
+                    <input
+                      type="text"
+                      value={courseForm.title}
+                      onChange={(e) => setCourseForm({...courseForm, title: e.target.value})}
+                      className="w-full px-4 py-3 bg-white border border-purple-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                      placeholder="Enter course title"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-purple-800 mb-3">
+                      Price (USD) *
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={courseForm.price}
+                      onChange={(e) => setCourseForm({...courseForm, price: e.target.value})}
+                      className="w-full px-4 py-3 bg-white border border-purple-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                      placeholder="0.00"
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="mt-6">
+                  <label className="block text-sm font-bold text-purple-800 mb-3">
+                    Course Description *
+                  </label>
+                  <textarea
+                    value={courseForm.description}
+                    onChange={(e) => setCourseForm({...courseForm, description: e.target.value})}
+                    rows="4"
+                    className="w-full px-4 py-3 bg-white border border-purple-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium resize-none"
+                    placeholder="Describe what students will learn in this course..."
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Course Thumbnail */}
+              <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-2xl border border-blue-100">
+                <h4 className="text-lg font-bold text-blue-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">🖼️</span>
+                  </span>
+                  Course Thumbnail
+                </h4>
+                <div className="space-y-4">
+                  <div
+                    className={`w-full h-48 border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                      isDragOverThumbnail
+                        ? 'border-blue-500 bg-blue-50'
+                        : thumbnailFile
+                        ? 'border-green-500 bg-green-50'
+                        : 'border-blue-300 hover:border-blue-400'
+                    }`}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragOverThumbnail(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      setIsDragOverThumbnail(false);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDragOverThumbnail(false);
+                      const files = e.dataTransfer.files;
+                      if (files.length > 0) {
+                        const file = files[0];
+                        if (file.type.startsWith('image/')) {
+                          setThumbnailFile(file);
+                        } else {
+                          alert('Please select an image file for the thumbnail.');
+                        }
+                      }
+                    }}
+                    onClick={() => document.getElementById('thumbnail-input').click()}
+                  >
+                    <div className="text-center">
+                      <div className="text-4xl mb-2">
+                        {thumbnailFile ? '🖼️' : '📎'}
+                      </div>
+                      <p className="text-gray-600 mb-1">
+                        {thumbnailFile
+                          ? `Selected: ${thumbnailFile.name}`
+                          : 'Click to select or drag and drop thumbnail image'
+                        }
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        JPG, PNG, GIF files only (recommended: 1280x720)
+                      </p>
+                    </div>
+                  </div>
+                  <input
+                    id="thumbnail-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setThumbnailFile(e.target.files[0])}
+                    className="hidden"
+                  />
+                  {thumbnailFile && (
+                    <div className="flex items-center justify-between bg-green-50 p-3 rounded-lg border border-green-200">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
+                          <span className="text-white text-sm">✓</span>
+                        </div>
+                        <div>
+                          <p className="text-green-800 font-medium">{thumbnailFile.name}</p>
+                          <p className="text-green-600 text-sm">{(thumbnailFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setThumbnailFile(null)}
+                        className="text-red-500 hover:text-red-700 text-xl"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Course Settings */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-2xl border border-blue-100">
+                  <h4 className="text-lg font-bold text-blue-800 mb-4 flex items-center">
+                    <span className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center mr-3">
+                      <span className="text-white text-sm">📚</span>
+                    </span>
+                    Subject & Class
+                  </h4>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-bold text-blue-800 mb-2">
+                        Subject *
+                      </label>
+                      <select
+                        value={courseForm.subject}
+                        onChange={(e) => setCourseForm({...courseForm, subject: e.target.value, class: ''})}
+                        className="w-full px-4 py-3 bg-white border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                        required
+                      >
+                        <option value="">Select Subject</option>
+                        {classes.flatMap(cls =>
+                          cls.teacherAssignments
+                            ?.filter(ta => String(ta.teacher._id) === String(user._id || user.id))
+                            .map(ta => (
+                              <option key={ta.subject._id} value={ta.subject._id}>
+                                {ta.subject.name}
+                              </option>
+                            ))
+                        ).filter((subject, index, self) =>
+                          self.findIndex(s => s.props.value === subject.props.value) === index
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-blue-800 mb-2">
+                        Class Level *
+                      </label>
+                      <select
+                        value={courseForm.class}
+                        onChange={(e) => setCourseForm({...courseForm, class: e.target.value})}
+                        className="w-full px-4 py-3 bg-white border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                        required
+                        disabled={!courseForm.subject}
+                      >
+                        <option value="">Select Class</option>
+                        {classes
+                          .filter(cls =>
+                            cls.teacherAssignments?.some(ta =>
+                              String(ta.teacher._id) === String(user._id || user.id) &&
+                              String(ta.subject._id) === courseForm.subject
+                            )
+                          )
+                          .map(cls => (
+                            <option key={cls._id} value={cls._id}>
+                              Class {cls.level} - Section {cls.section}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-2xl border border-green-100">
+                  <h4 className="text-lg font-bold text-green-800 mb-4 flex items-center">
+                    <span className="w-8 h-8 bg-gradient-to-br from-green-500 to-emerald-500 rounded-lg flex items-center justify-center mr-3">
+                      <span className="text-white text-sm">⚙️</span>
+                    </span>
+                    Course Settings
+                  </h4>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-bold text-green-800 mb-2">
+                        Difficulty Level
+                      </label>
+                      <select
+                        value={courseForm.difficulty}
+                        onChange={(e) => setCourseForm({...courseForm, difficulty: e.target.value})}
+                        className="w-full px-4 py-3 bg-white border border-green-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                      >
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate">Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-green-800 mb-2">
+                        Estimated Duration (hours)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={courseForm.estimatedDuration}
+                        onChange={(e) => setCourseForm({...courseForm, estimatedDuration: e.target.value})}
+                        className="w-full px-4 py-3 bg-white border border-green-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                        placeholder="e.g., 10"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Course Content */}
+              <div className="bg-gradient-to-br from-purple-50 to-indigo-50 p-6 rounded-2xl border border-purple-100">
+                <h4 className="text-lg font-bold text-purple-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">🎥</span>
+                  </span>
+                  Course Videos
+                </h4>
+                <div className="space-y-4">
+                  {courseForm.videos.map((video, index) => (
+                    <div key={index} className="bg-white p-4 rounded-xl border border-purple-200">
+                      <div className="flex justify-between items-start mb-3">
+                        <div className="flex-1">
+                          <input
+                            type="text"
+                            placeholder="Video Title"
+                            value={video.title}
+                            onChange={(e) => {
+                              const newVideos = [...courseForm.videos];
+                              newVideos[index].title = e.target.value;
+                              setCourseForm({...courseForm, videos: newVideos});
+                            }}
+                            className="w-full px-3 py-2 border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 mb-2"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Video Description (optional)"
+                            value={video.description}
+                            onChange={(e) => {
+                              const newVideos = [...courseForm.videos];
+                              newVideos[index].description = e.target.value;
+                              setCourseForm({...courseForm, videos: newVideos});
+                            }}
+                            className="w-full px-3 py-2 border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 mb-2"
+                          />
+                          <div className="grid grid-cols-2 gap-4 mb-4">
+                            <input
+                              type="number"
+                              placeholder="Duration (seconds)"
+                              value={video.duration}
+                              onChange={(e) => {
+                                const newVideos = [...courseForm.videos];
+                                newVideos[index].duration = parseInt(e.target.value) || 0;
+                                setCourseForm({...courseForm, videos: newVideos});
+                              }}
+                              className="px-3 py-2 border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                            />
+                            <input
+                              type="number"
+                              placeholder="Order"
+                              value={video.order || index + 1}
+                              onChange={(e) => {
+                                const newVideos = [...courseForm.videos];
+                                newVideos[index].order = parseInt(e.target.value) || index + 1;
+                                setCourseForm({...courseForm, videos: newVideos});
+                              }}
+                              className="px-3 py-2 border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                            />
+                          </div>
+
+                          {/* Video File Upload */}
+                          <div className="mb-4">
+                            <label className="block text-sm font-medium text-purple-700 mb-2">Video File</label>
+                            <div
+                              className={`w-full h-32 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all duration-300 ${
+                                dragOverVideoIndex === index
+                                  ? 'border-purple-500 bg-purple-50 scale-105'
+                                  : video.file
+                                  ? 'border-green-500 bg-green-50'
+                                  : 'border-purple-300 hover:border-purple-400 hover:bg-purple-25'
+                              }`}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                setDragOverVideoIndex(index);
+                              }}
+                              onDragLeave={(e) => {
+                                e.preventDefault();
+                                setDragOverVideoIndex(null);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                setDragOverVideoIndex(null);
+                                const files = e.dataTransfer.files;
+                                if (files.length > 0) {
+                                  const file = files[0];
+                                  const error = validateVideoFile(file);
+                                  if (error) {
+                                    setFileErrors(prev => ({ ...prev, [`video-${index}`]: error }));
+                                    setTimeout(() => {
+                                      setFileErrors(prev => {
+                                        const newErrors = { ...prev };
+                                        delete newErrors[`video-${index}`];
+                                        return newErrors;
+                                      });
+                                    }, 5000);
+                                  } else {
+                                    const newVideos = [...courseForm.videos];
+                                    newVideos[index].file = file;
+                                    setCourseForm({...courseForm, videos: newVideos});
+                                    setFileErrors(prev => {
+                                      const newErrors = { ...prev };
+                                      delete newErrors[`video-${index}`];
+                                      return newErrors;
+                                    });
+                                  }
+                                }
+                              }}
+                              onClick={() => document.getElementById(`video-file-${index}`).click()}
+                            >
+                              <div className="text-center">
+                                <div className="text-2xl mb-1">
+                                  {video.file ? '🎥' : dragOverVideoIndex === index ? '📥' : '📎'}
+                                </div>
+                                <p className="text-gray-600 text-sm">
+                                  {video.file
+                                    ? `Selected: ${video.file.name}`
+                                    : dragOverVideoIndex === index
+                                    ? 'Drop video file here'
+                                    : 'Click to select or drag and drop video file'
+                                  }
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  MP4, AVI, MOV files (max 500MB)
+                                </p>
+                              </div>
+                            </div>
+                            <input
+                              id={`video-file-${index}`}
+                              type="file"
+                              accept="video/*"
+                              onChange={(e) => {
+                                const file = e.target.files[0];
+                                if (file) {
+                                  const newVideos = [...courseForm.videos];
+                                  newVideos[index].file = file;
+                                  setCourseForm({...courseForm, videos: newVideos});
+                                }
+                              }}
+                              className="hidden"
+                            />
+                            {fileErrors[`video-${index}`] && (
+                              <div className="mt-2 flex items-center space-x-3 bg-red-50 p-3 rounded-lg border border-red-200">
+                                <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
+                                  <span className="text-white text-sm">⚠️</span>
+                                </div>
+                                <span className="text-red-800 text-sm font-medium">{fileErrors[`video-${index}`]}</span>
+                              </div>
+                            )}
+                            {video.file && (
+                              <div className="mt-2 flex items-center justify-between bg-green-50 p-3 rounded-lg border border-green-200">
+                                <div className="flex items-center space-x-3">
+                                  <div className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
+                                    <span className="text-white text-sm">✓</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-green-800 text-sm font-medium block">{video.file.name}</span>
+                                    <span className="text-green-600 text-xs">{(video.file.size / (1024 * 1024)).toFixed(2)} MB</span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const newVideos = [...courseForm.videos];
+                                    delete newVideos[index].file;
+                                    setCourseForm({...courseForm, videos: newVideos});
+                                  }}
+                                  className="text-red-500 hover:text-red-700 text-sm font-medium px-3 py-1 rounded hover:bg-red-50 transition-colors"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newVideos = courseForm.videos.filter((_, i) => i !== index);
+                            setCourseForm({...courseForm, videos: newVideos});
+                          }}
+                          className="ml-3 text-red-500 hover:text-red-700"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setCourseForm({
+                      ...courseForm,
+                      videos: [...courseForm.videos, { title: '', description: '', duration: 0, order: courseForm.videos.length + 1 }]
+                    })}
+                    className="w-full py-3 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl hover:from-purple-600 hover:to-indigo-600 transition-all duration-300 font-medium"
+                  >
+                    + Add Video
+                  </button>
+                </div>
+              </div>
+
+              {/* Course Resources */}
+              <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-2xl border border-green-100">
+                <h4 className="text-lg font-bold text-green-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-green-500 to-emerald-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">📚</span>
+                  </span>
+                  Course Resources
+                </h4>
+                <div className="space-y-4">
+                  {courseForm.resources.map((resource, index) => (
+                    <div key={index} className="bg-white p-4 rounded-xl border border-green-200">
+                      <div className="flex justify-between items-start mb-3">
+                        <div className="flex-1">
+                          <input
+                            type="text"
+                            placeholder="Resource Title"
+                            value={resource.title}
+                            onChange={(e) => {
+                              const newResources = [...courseForm.resources];
+                              newResources[index].title = e.target.value;
+                              setCourseForm({...courseForm, resources: newResources});
+                            }}
+                            className="w-full px-3 py-2 border border-green-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 mb-2"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Resource Description (optional)"
+                            value={resource.description}
+                            onChange={(e) => {
+                              const newResources = [...courseForm.resources];
+                              newResources[index].description = e.target.value;
+                              setCourseForm({...courseForm, resources: newResources});
+                            }}
+                            className="w-full px-3 py-2 border border-green-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 mb-2"
+                          />
+                          <input
+                            type="number"
+                            placeholder="Order"
+                            value={resource.order || index + 1}
+                            onChange={(e) => {
+                              const newResources = [...courseForm.resources];
+                              newResources[index].order = parseInt(e.target.value) || index + 1;
+                              setCourseForm({...courseForm, resources: newResources});
+                            }}
+                            className="w-full px-3 py-2 border border-green-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 mb-4"
+                          />
+
+                          {/* Resource File Upload */}
+                          <div className="mb-4">
+                            <label className="block text-sm font-medium text-green-700 mb-2">Resource File</label>
+                            <div
+                              className={`w-full h-32 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all duration-300 ${
+                                dragOverResourceIndex === index
+                                  ? 'border-green-500 bg-green-50 scale-105'
+                                  : resource.file
+                                  ? 'border-green-500 bg-green-50'
+                                  : 'border-green-300 hover:border-green-400 hover:bg-green-25'
+                              }`}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                setDragOverResourceIndex(index);
+                              }}
+                              onDragLeave={(e) => {
+                                e.preventDefault();
+                                setDragOverResourceIndex(null);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                setDragOverResourceIndex(null);
+                                const files = e.dataTransfer.files;
+                                if (files.length > 0) {
+                                  const file = files[0];
+                                  const error = validateResourceFile(file);
+                                  if (error) {
+                                    setFileErrors(prev => ({ ...prev, [`resource-${index}`]: error }));
+                                    setTimeout(() => {
+                                      setFileErrors(prev => {
+                                        const newErrors = { ...prev };
+                                        delete newErrors[`resource-${index}`];
+                                        return newErrors;
+                                      });
+                                    }, 5000);
+                                  } else {
+                                    const newResources = [...courseForm.resources];
+                                    newResources[index].file = file;
+                                    setCourseForm({...courseForm, resources: newResources});
+                                    setFileErrors(prev => {
+                                      const newErrors = { ...prev };
+                                      delete newErrors[`resource-${index}`];
+                                      return newErrors;
+                                    });
+                                  }
+                                }
+                              }}
+                              onClick={() => document.getElementById(`resource-file-${index}`).click()}
+                            >
+                              <div className="text-center">
+                                <div className="text-2xl mb-1">
+                                  {resource.file ? '📄' : dragOverResourceIndex === index ? '📥' : '📎'}
+                                </div>
+                                <p className="text-gray-600 text-sm">
+                                  {resource.file
+                                    ? `Selected: ${resource.file.name}`
+                                    : dragOverResourceIndex === index
+                                    ? 'Drop resource file here'
+                                    : 'Click to select or drag and drop resource file'
+                                  }
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX (max 50MB)
+                                </p>
+                              </div>
+                            </div>
+                            <input
+                              id={`resource-file-${index}`}
+                              type="file"
+                              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
+                              onChange={(e) => {
+                                const file = e.target.files[0];
+                                if (file) {
+                                  const newResources = [...courseForm.resources];
+                                  newResources[index].file = file;
+                                  setCourseForm({...courseForm, resources: newResources});
+                                }
+                              }}
+                              className="hidden"
+                            />
+                            {fileErrors[`resource-${index}`] && (
+                              <div className="mt-2 flex items-center space-x-3 bg-red-50 p-3 rounded-lg border border-red-200">
+                                <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
+                                  <span className="text-white text-sm">⚠️</span>
+                                </div>
+                                <span className="text-red-800 text-sm font-medium">{fileErrors[`resource-${index}`]}</span>
+                              </div>
+                            )}
+                            {resource.file && (
+                              <div className="mt-2 flex items-center justify-between bg-green-50 p-3 rounded-lg border border-green-200">
+                                <div className="flex items-center space-x-3">
+                                  <div className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
+                                    <span className="text-white text-sm">✓</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-green-800 text-sm font-medium block">{resource.file.name}</span>
+                                    <span className="text-green-600 text-xs">{(resource.file.size / (1024 * 1024)).toFixed(2)} MB</span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const newResources = [...courseForm.resources];
+                                    delete newResources[index].file;
+                                    setCourseForm({...courseForm, resources: newResources});
+                                  }}
+                                  className="text-red-500 hover:text-red-700 text-sm font-medium px-3 py-1 rounded hover:bg-red-50 transition-colors"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newResources = courseForm.resources.filter((_, i) => i !== index);
+                            setCourseForm({...courseForm, resources: newResources});
+                          }}
+                          className="ml-3 text-red-500 hover:text-red-700"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setCourseForm({
+                      ...courseForm,
+                      resources: [...courseForm.resources, { title: '', description: '', order: courseForm.resources.length + 1 }]
+                    })}
+                    className="w-full py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl hover:from-green-600 hover:to-emerald-600 transition-all duration-300 font-medium"
+                  >
+                    + Add Resource
+                  </button>
+                </div>
+              </div>
+
+              {/* Course Quizzes */}
+              <div className="bg-gradient-to-br from-blue-50 to-cyan-50 p-6 rounded-2xl border border-blue-100">
+                <h4 className="text-lg font-bold text-blue-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">🧠</span>
+                  </span>
+                  Course Quizzes
+                </h4>
+                <div className="space-y-4">
+                  {courseForm.quizzes.map((quiz, quizIndex) => (
+                    <div key={quizIndex} className="bg-white p-4 rounded-xl border border-blue-200">
+                      <div className="flex justify-between items-start mb-3">
+                        <div className="flex-1">
+                          <input
+                            type="text"
+                            placeholder="Quiz Title"
+                            value={quiz.title}
+                            onChange={(e) => {
+                              const newQuizzes = [...courseForm.quizzes];
+                              newQuizzes[quizIndex].title = e.target.value;
+                              setCourseForm({...courseForm, quizzes: newQuizzes});
+                            }}
+                            className="w-full px-3 py-2 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Quiz Description (optional)"
+                            value={quiz.description}
+                            onChange={(e) => {
+                              const newQuizzes = [...courseForm.quizzes];
+                              newQuizzes[quizIndex].description = e.target.value;
+                              setCourseForm({...courseForm, quizzes: newQuizzes});
+                            }}
+                            className="w-full px-3 py-2 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2"
+                          />
+                          <div className="grid grid-cols-2 gap-4">
+                            <input
+                              type="number"
+                              placeholder="Passing Score (%)"
+                              value={quiz.passingScore}
+                              onChange={(e) => {
+                                const newQuizzes = [...courseForm.quizzes];
+                                newQuizzes[quizIndex].passingScore = parseInt(e.target.value) || 70;
+                                setCourseForm({...courseForm, quizzes: newQuizzes});
+                              }}
+                              className="px-3 py-2 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            <input
+                              type="number"
+                              placeholder="Time Limit (minutes)"
+                              value={quiz.timeLimit}
+                              onChange={(e) => {
+                                const newQuizzes = [...courseForm.quizzes];
+                                newQuizzes[quizIndex].timeLimit = parseInt(e.target.value) || 30;
+                                setCourseForm({...courseForm, quizzes: newQuizzes});
+                              }}
+                              className="px-3 py-2 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newQuizzes = courseForm.quizzes.filter((_, i) => i !== quizIndex);
+                            setCourseForm({...courseForm, quizzes: newQuizzes});
+                          }}
+                          className="ml-3 text-red-500 hover:text-red-700"
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      {/* Quiz Questions */}
+                      <div className="mt-6">
+                        <div className="flex items-center justify-between mb-4">
+                          <h5 className="font-bold text-blue-800 flex items-center">
+                            <span className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center mr-2">
+                              <span className="text-white text-xs">❓</span>
+                            </span>
+                            Questions ({quiz.questions.length})
+                          </h5>
+                          <div className="text-sm text-blue-600 font-medium">
+                            Total Points: {quiz.questions.reduce((sum, q) => sum + (q.points || 1), 0)}
+                          </div>
+                        </div>
+                        {quiz.questions.map((question, qIndex) => (
+                          <div key={qIndex} className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-xl mb-4 border border-blue-200/50 shadow-sm">
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex items-center space-x-2">
+                                <span className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">
+                                  {qIndex + 1}
+                                </span>
+                                <span className="text-blue-800 font-semibold">Question {qIndex + 1}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newQuizzes = [...courseForm.quizzes];
+                                  newQuizzes[quizIndex].questions.splice(qIndex, 1);
+                                  setCourseForm({...courseForm, quizzes: newQuizzes});
+                                }}
+                                className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50 transition-colors"
+                                title="Remove question"
+                              >
+                                <span className="text-sm">✕</span>
+                              </button>
+                            </div>
+
+                            <div className="space-y-4">
+                              <div>
+                                <label className="block text-sm font-medium text-blue-700 mb-2">Question Text</label>
+                                <input
+                                  type="text"
+                                  placeholder="Enter your question here..."
+                                  value={question.question}
+                                  onChange={(e) => {
+                                    const newQuizzes = [...courseForm.quizzes];
+                                    newQuizzes[quizIndex].questions[qIndex].question = e.target.value;
+                                    setCourseForm({...courseForm, quizzes: newQuizzes});
+                                  }}
+                                  className="w-full px-4 py-3 bg-white border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block text-sm font-medium text-blue-700 mb-3">Answer Options</label>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  {question.options.map((option, oIndex) => (
+                                    <div key={oIndex} className="relative">
+                                      <div className="flex items-center space-x-3">
+                                        <input
+                                          type="radio"
+                                          name={`correct-${quizIndex}-${qIndex}`}
+                                          checked={question.correctAnswer === oIndex}
+                                          onChange={() => {
+                                            const newQuizzes = [...courseForm.quizzes];
+                                            newQuizzes[quizIndex].questions[qIndex].correctAnswer = oIndex;
+                                            setCourseForm({...courseForm, quizzes: newQuizzes});
+                                          }}
+                                          className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500"
+                                        />
+                                        <input
+                                          type="text"
+                                          placeholder={`Option ${oIndex + 1}`}
+                                          value={option}
+                                          onChange={(e) => {
+                                            const newQuizzes = [...courseForm.quizzes];
+                                            newQuizzes[quizIndex].questions[qIndex].options[oIndex] = e.target.value;
+                                            setCourseForm({...courseForm, quizzes: newQuizzes});
+                                          }}
+                                          className={`flex-1 px-3 py-2 bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300 font-medium ${
+                                            question.correctAnswer === oIndex
+                                              ? 'border-green-500 bg-green-50 text-green-800'
+                                              : 'border-blue-200 text-gray-800'
+                                          }`}
+                                        />
+                                        {question.correctAnswer === oIndex && (
+                                          <div className="absolute -top-2 -right-2 w-5 h-5 bg-green-500 rounded-full flex items-center justify-center">
+                                            <span className="text-white text-xs">✓</span>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                                <p className="text-xs text-blue-600 mt-2 font-medium">
+                                  Select the radio button next to the correct answer
+                                </p>
+                              </div>
+
+                              <div className="flex items-center space-x-4 pt-2 border-t border-blue-200">
+                                <div className="flex items-center space-x-2">
+                                  <label className="text-sm font-medium text-blue-700">Points:</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="10"
+                                    value={question.points || 1}
+                                    onChange={(e) => {
+                                      const newQuizzes = [...courseForm.quizzes];
+                                      newQuizzes[quizIndex].questions[qIndex].points = parseInt(e.target.value) || 1;
+                                      setCourseForm({...courseForm, quizzes: newQuizzes});
+                                    }}
+                                    className="w-16 px-2 py-1 bg-white border border-blue-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-center font-medium"
+                                  />
+                                </div>
+                                <div className="text-sm text-blue-600 font-medium">
+                                  Correct Answer: Option {question.correctAnswer + 1}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newQuizzes = [...courseForm.quizzes];
+                            newQuizzes[quizIndex].questions.push({
+                              question: '',
+                              options: ['', '', '', ''],
+                              correctAnswer: 0,
+                              points: 1
+                            });
+                            setCourseForm({...courseForm, quizzes: newQuizzes});
+                          }}
+                          className="w-full py-4 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl hover:from-blue-600 hover:to-cyan-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-bold flex items-center justify-center space-x-2"
+                        >
+                          <span>➕</span>
+                          <span>Add New Question</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setCourseForm({
+                      ...courseForm,
+                      quizzes: [...courseForm.quizzes, {
+                        title: '',
+                        description: '',
+                        questions: [],
+                        passingScore: 70,
+                        timeLimit: 30,
+                        order: courseForm.quizzes.length + 1
+                      }]
+                    })}
+                    className="w-full py-3 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl hover:from-blue-600 hover:to-cyan-600 transition-all duration-300 font-medium"
+                  >
+                    + Add Quiz
+                  </button>
+                </div>
+              </div>
+
+              {/* Certificate Template */}
+              <div className="bg-gradient-to-br from-yellow-50 to-orange-50 p-6 rounded-2xl border border-yellow-100">
+                <h4 className="text-lg font-bold text-yellow-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">🏆</span>
+                  </span>
+                  Certificate Template
+                </h4>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-bold text-yellow-800 mb-2">Design Template</label>
+                    <select
+                      value={courseForm.certificateTemplate.design}
+                      onChange={(e) => setCourseForm({
+                        ...courseForm,
+                        certificateTemplate: {
+                          ...courseForm.certificateTemplate,
+                          design: e.target.value
+                        }
+                      })}
+                      className="w-full px-4 py-3 bg-white border border-yellow-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                    >
+                      <option value="classic">Classic</option>
+                      <option value="modern">Modern</option>
+                      <option value="elegant">Elegant</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-yellow-800 mb-2">Custom Text (Optional)</label>
+                    <textarea
+                      value={courseForm.certificateTemplate.customText}
+                      onChange={(e) => setCourseForm({
+                        ...courseForm,
+                        certificateTemplate: {
+                          ...courseForm.certificateTemplate,
+                          customText: e.target.value
+                        }
+                      })}
+                      rows="3"
+                      className="w-full px-4 py-3 bg-white border border-yellow-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium resize-none"
+                      placeholder="Add custom congratulatory text..."
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-yellow-800 mb-3">Include Fields</label>
+                    <div className="grid grid-cols-2 gap-4">
+                      {Object.entries(courseForm.certificateTemplate.includeFields).map(([field, checked]) => (
+                        <label key={field} className="flex items-center space-x-3">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => setCourseForm({
+                              ...courseForm,
+                              certificateTemplate: {
+                                ...courseForm.certificateTemplate,
+                                includeFields: {
+                                  ...courseForm.certificateTemplate.includeFields,
+                                  [field]: e.target.checked
+                                }
+                              }
+                            })}
+                            className="w-4 h-4 text-yellow-600 bg-gray-100 border-gray-300 rounded focus:ring-yellow-500"
+                          />
+                          <span className="text-sm font-medium text-yellow-800 capitalize">
+                            {field.replace(/([A-Z])/g, ' $1').toLowerCase()}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Prerequisites */}
+              <div className="bg-gradient-to-br from-orange-50 to-red-50 p-6 rounded-2xl border border-orange-100">
+                <h4 className="text-lg font-bold text-orange-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-orange-500 to-red-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">📋</span>
+                  </span>
+                  Prerequisites
+                </h4>
+                <textarea
+                  value={courseForm.prerequisites.join('\n')}
+                  onChange={(e) => setCourseForm({...courseForm, prerequisites: e.target.value.split('\n').filter(p => p.trim())})}
+                  rows="3"
+                  className="w-full px-4 py-3 bg-white border border-orange-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium resize-none"
+                  placeholder="Enter prerequisites (one per line)..."
+                />
+              </div>
+
+              {/* Tags */}
+              <div className="bg-gradient-to-br from-teal-50 to-cyan-50 p-6 rounded-2xl border border-teal-100">
+                <h4 className="text-lg font-bold text-teal-800 mb-4 flex items-center">
+                  <span className="w-8 h-8 bg-gradient-to-br from-teal-500 to-cyan-500 rounded-lg flex items-center justify-center mr-3">
+                    <span className="text-white text-sm">🏷️</span>
+                  </span>
+                  Tags
+                </h4>
+                <input
+                  type="text"
+                  value={courseForm.tags.join(', ')}
+                  onChange={(e) => setCourseForm({...courseForm, tags: e.target.value.split(',').map(tag => tag.trim()).filter(tag => tag)})}
+                  className="w-full px-4 py-3 bg-white border border-teal-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                  placeholder="Enter tags separated by commas..."
+                />
+              </div>
+
+              {/* Submit Button */}
+              <div className="flex justify-end space-x-4 pt-6 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCourseModal(false)}
+                  className="px-8 py-4 text-gray-600 border border-gray-300 rounded-2xl hover:bg-gray-50 transition-all duration-300 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-8 py-4 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-2xl hover:from-purple-600 hover:to-indigo-600 transition-all duration-300 transform hover:scale-105 shadow-xl font-bold"
+                >
+                  <span className="flex items-center space-x-2">
+                    <span>{editingCourse ? '✏️' : '🎓'}</span>
+                    <span>{editingCourse ? 'Update Course' : 'Create Course'}</span>
+                  </span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

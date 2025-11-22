@@ -261,6 +261,23 @@ const ParentPortal = () => {
     return assignment.submissions?.find(sub => sub.student._id === selectedChild.user._id);
   };
 
+  const handlePayFee = async (feeId) => {
+    try {
+      const response = await axios.post(`http://localhost:5000/api/parents/fees/${feeId}/pay`, {}, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+
+      if (response.data) {
+        // Refresh fees data
+        fetchChildData(selectedChild.user._id);
+        alert('Payment successful! Admin has been notified.');
+      }
+    } catch (error) {
+      console.error('Payment error:', error);
+      alert('Payment failed. Please try again.');
+    }
+  };
+
   if (!user || user.role !== 'Parent') {
     return (
       <div className="text-center mt-10 p-8">
@@ -932,31 +949,53 @@ const ParentPortal = () => {
 
               {activeTab === 'fees' && (
                 <div className="space-y-6">
-                  {childData.fees.map((fee) => (
-                    <div key={fee._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <h4 className="font-heading font-bold text-xl">{fee.feeType} Fee</h4>
-                          <p className="text-gray-600 font-sans">{fee.description}</p>
-                          <p className="text-sm text-gray-500 font-sans">
-                            Due: {new Date(fee.dueDate).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-heading font-bold text-green-600">${fee.amount}</div>
-                          <span className={`px-4 py-2 rounded-2xl text-sm font-sans ${
-                            fee.status === 'paid'
-                              ? 'bg-green-100 text-green-800'
-                              : fee.status === 'overdue'
-                              ? 'bg-red-100 text-red-800'
-                              : 'bg-yellow-100 text-yellow-800'
-                          }`}>
-                            {fee.status}
-                          </span>
+                  {childData.fees.map((fee) => {
+                    // Handle both old and new fee structures
+                    const feeType = fee.feeItems && fee.feeItems.length > 0 ? fee.feeItems[0].feeType : fee.feeType;
+                    const amount = fee.totalAmount || fee.amount;
+                    const description = fee.feeItems && fee.feeItems.length > 0 ? fee.feeItems[0].description : fee.description;
+
+                    return (
+                      <div key={fee._id} className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl shadow-2xl border border-white/30 parent-card">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h4 className="font-heading font-bold text-xl">{feeType || 'Fee'} - {fee.invoiceNumber || fee._id.slice(-8)}</h4>
+                            <p className="text-gray-600 font-sans">{description || fee.description}</p>
+                            <p className="text-sm text-gray-500 font-sans">
+                              Due: {new Date(fee.dueDate).toLocaleDateString()}
+                            </p>
+                            {fee.memoNumber && (
+                              <p className="text-sm text-gray-500 font-sans">
+                                Memo: {fee.memoNumber}
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-right ml-4">
+                            <div className="text-2xl font-heading font-bold text-green-600">${amount}</div>
+                            <div className="mt-2">
+                              <span className={`px-4 py-2 rounded-2xl text-sm font-sans ${
+                                fee.status === 'paid'
+                                  ? 'bg-green-100 text-green-800'
+                                  : fee.status === 'overdue'
+                                  ? 'bg-red-100 text-red-800'
+                                  : 'bg-yellow-100 text-yellow-800'
+                              }`}>
+                                {fee.status}
+                              </span>
+                            </div>
+                            {fee.status === 'pending' && (
+                              <button
+                                onClick={() => handlePayFee(fee._id)}
+                                className="mt-3 px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-sans text-sm"
+                              >
+                                Pay Online
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

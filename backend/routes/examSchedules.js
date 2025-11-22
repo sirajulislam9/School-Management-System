@@ -28,7 +28,7 @@ router.get('/', auth, async (req, res) => {
     const examSchedules = await ExamSchedule.find({})
       .populate('subject', 'name type papers')
       .populate('class', 'name level section')
-      .populate('proctor', 'name')
+      .populate('proctors', 'name')
       .sort({ date: 1, startTime: 1 });
     console.log('[DEBUG] GET /exam-schedules - Database query successful, found', examSchedules.length, 'exam schedules');
     console.log('[DEBUG] GET /exam-schedules - Sample exam schedule:', examSchedules[0] ? JSON.stringify(examSchedules[0], null, 2) : 'No exam schedules found');
@@ -47,7 +47,7 @@ router.get('/class/:classId', auth, async (req, res) => {
     const examSchedules = await ExamSchedule.find({ class: req.params.classId })
       .populate('subject', 'name type papers')
       .populate('class', 'name level section')
-      .populate('proctor', 'name')
+      .populate('proctors', 'name')
       .sort({ date: 1, startTime: 1 });
     res.json(examSchedules);
   } catch (err) {
@@ -105,7 +105,7 @@ router.get('/student/class/:classLevel', auth, async (req, res) => {
     const examSchedules = await ExamSchedule.find({ class: classDoc._id })
       .populate('subject', 'name type papers')
       .populate('class', 'name level section')
-      .populate('proctor', 'name')
+      .populate('proctors', 'name')
       .sort({ date: 1, startTime: 1 });
 
     res.json(examSchedules);
@@ -117,10 +117,10 @@ router.get('/student/class/:classLevel', auth, async (req, res) => {
 // Get exam schedules for a specific teacher (proctor)
 router.get('/proctor/:teacherId', auth, async (req, res) => {
   try {
-    const examSchedules = await ExamSchedule.find({ proctor: req.params.teacherId })
+    const examSchedules = await ExamSchedule.find({ proctors: req.params.teacherId })
       .populate('subject', 'name type papers')
       .populate('class', 'name level section')
-      .populate('proctor', 'name')
+      .populate('proctors', 'name')
       .sort({ date: 1, startTime: 1 });
     res.json(examSchedules);
   } catch (err) {
@@ -146,8 +146,8 @@ router.post('/', auth, async (req, res) => {
     return res.status(403).json({ error: 'Not authorized' });
   }
 
-  const { subject, class: classId, date, startTime, endTime, room, proctor, examType } = req.body;
-  console.log('[DEBUG] POST /exam-schedules - Extracted data:', { subject, classId, date, startTime, endTime, room, proctor, examType });
+  const { subject, class: classId, date, startTime, endTime, room, proctors, examType } = req.body;
+  console.log('[DEBUG] POST /exam-schedules - Extracted data:', { subject, classId, date, startTime, endTime, room, proctors, examType });
 
   try {
     console.log('[DEBUG] POST /exam-schedules - Starting validation');
@@ -170,30 +170,36 @@ router.post('/', auth, async (req, res) => {
       return res.status(400).json({ error: 'Subject not found' });
     }
 
-    // Validate that proctor exists and is a teacher
-    console.log('[DEBUG] POST /exam-schedules - Validating proctor:', proctor);
-    const proctorExists = await User.findById(proctor).populate('role');
-    console.log('[DEBUG] POST /exam-schedules - Proctor user found:', proctorExists ? { id: proctorExists._id, role: proctorExists.role } : 'null');
-
-    if (!proctorExists) {
-      console.log('[DEBUG] POST /exam-schedules - Proctor user not found');
-      return res.status(400).json({ error: 'Invalid proctor - user not found' });
+    // Validate that proctors is an array with 1-3 teachers
+    console.log('[DEBUG] POST /exam-schedules - Validating proctors:', proctors);
+    if (!Array.isArray(proctors) || proctors.length === 0 || proctors.length > 3) {
+      return res.status(400).json({ error: 'Proctors must be an array with 1-3 teacher IDs' });
     }
 
-    // Check if the user has role 'teacher' (check role name from populated Role document)
-    const roleName = proctorExists.role?.name || proctorExists.role;
-    console.log('[DEBUG] POST /exam-schedules - Proctor role name:', roleName);
+    for (const proctorId of proctors) {
+      const proctorExists = await User.findById(proctorId).populate('role');
+      console.log('[DEBUG] POST /exam-schedules - Proctor user found:', proctorExists ? { id: proctorExists._id, role: proctorExists.role } : 'null');
 
-    if (roleName !== 'Teacher') {
-      console.log('[DEBUG] POST /exam-schedules - Proctor role check failed:', { actualRole: roleName, expectedRole: 'Teacher' });
-      return res.status(400).json({ error: 'Invalid proctor - must be a teacher' });
+      if (!proctorExists) {
+        console.log('[DEBUG] POST /exam-schedules - Proctor user not found');
+        return res.status(400).json({ error: `Invalid proctor - user ${proctorId} not found` });
+      }
+
+      // Check if the user has role 'teacher' (check role name from populated Role document)
+      const roleName = proctorExists.role?.name || proctorExists.role;
+      console.log('[DEBUG] POST /exam-schedules - Proctor role name:', roleName);
+
+      if (roleName !== 'Teacher') {
+        console.log('[DEBUG] POST /exam-schedules - Proctor role check failed:', { actualRole: roleName, expectedRole: 'Teacher' });
+        return res.status(400).json({ error: `Invalid proctor - ${proctorExists.name} must be a teacher` });
+      }
     }
 
-    console.log('[DEBUG] POST /exam-schedules - Proctor validation passed');
+    console.log('[DEBUG] POST /exam-schedules - Proctors validation passed');
 
     // Check for conflicts
     console.log('[DEBUG] POST /exam-schedules - Checking for conflicts');
-    const conflicts = await checkConflicts(classId, proctor, date, startTime, endTime, room);
+    const conflicts = await checkConflicts(classId, proctors, date, startTime, endTime, room);
     console.log('[DEBUG] POST /exam-schedules - Conflicts found:', conflicts.length, conflicts);
     if (conflicts.length > 0) {
       console.log('[DEBUG] POST /exam-schedules - Conflicts detected, returning 400');
@@ -211,7 +217,7 @@ router.post('/', auth, async (req, res) => {
       startTime,
       endTime,
       room,
-      proctor,
+      proctors,
       examType
     });
     console.log('[DEBUG] POST /exam-schedules - Exam schedule object created:', examSchedule);
@@ -223,7 +229,7 @@ router.post('/', auth, async (req, res) => {
     console.log('[DEBUG] POST /exam-schedules - Populating fields');
     await examSchedule.populate('subject', 'name type papers');
     await examSchedule.populate('class', 'name level section');
-    await examSchedule.populate('proctor', 'name');
+    await examSchedule.populate('proctors', 'name');
     console.log('[DEBUG] POST /exam-schedules - Population successful');
 
     console.log('[DEBUG] POST /exam-schedules - Returning success response');
@@ -244,7 +250,7 @@ router.put('/:id', auth, async (req, res) => {
     return res.status(403).json({ error: 'Not authorized' });
   }
 
-  const { subject, class: classId, date, startTime, endTime, room, proctor, examType, status } = req.body;
+  const { subject, class: classId, date, startTime, endTime, room, proctors, examType, status } = req.body;
 
   try {
     const examSchedule = await ExamSchedule.findById(req.params.id);
@@ -267,16 +273,22 @@ router.put('/:id', auth, async (req, res) => {
       }
     }
 
-    if (proctor) {
-      const proctorExists = await User.findById(proctor).populate('role');
-      if (!proctorExists) {
-        return res.status(400).json({ error: 'Invalid proctor - user not found' });
+    if (proctors) {
+      if (!Array.isArray(proctors) || proctors.length === 0 || proctors.length > 3) {
+        return res.status(400).json({ error: 'Proctors must be an array with 1-3 teacher IDs' });
       }
 
-      // Check if the user has role 'teacher' (check role name from populated Role document)
-      const roleName = proctorExists.role?.name || proctorExists.role;
-      if (roleName !== 'Teacher') {
-        return res.status(400).json({ error: 'Invalid proctor - must be a teacher' });
+      for (const proctorId of proctors) {
+        const proctorExists = await User.findById(proctorId).populate('role');
+        if (!proctorExists) {
+          return res.status(400).json({ error: `Invalid proctor - user ${proctorId} not found` });
+        }
+
+        // Check if the user has role 'teacher' (check role name from populated Role document)
+        const roleName = proctorExists.role?.name || proctorExists.role;
+        if (roleName !== 'Teacher') {
+          return res.status(400).json({ error: `Invalid proctor - ${proctorExists.name} must be a teacher` });
+        }
       }
     }
 
@@ -287,7 +299,7 @@ router.put('/:id', auth, async (req, res) => {
         room !== examSchedule.room) {
       const conflicts = await checkConflicts(
         classId || examSchedule.class,
-        proctor || examSchedule.proctor,
+        proctors || examSchedule.proctors,
         date || examSchedule.date,
         startTime || examSchedule.startTime,
         endTime || examSchedule.endTime,
@@ -309,14 +321,14 @@ router.put('/:id', auth, async (req, res) => {
     if (startTime) examSchedule.startTime = startTime;
     if (endTime) examSchedule.endTime = endTime;
     if (room) examSchedule.room = room;
-    if (proctor) examSchedule.proctor = proctor;
+    if (proctors) examSchedule.proctors = proctors;
     if (examType) examSchedule.examType = examType;
     if (status) examSchedule.status = status;
 
     await examSchedule.save();
     await examSchedule.populate('subject', 'name type papers');
     await examSchedule.populate('class', 'name level section');
-    await examSchedule.populate('proctor', 'name');
+    await examSchedule.populate('proctors', 'name');
 
     res.json(examSchedule);
   } catch (err) {
@@ -344,8 +356,8 @@ router.delete('/:id', auth, async (req, res) => {
 });
 
 // Helper function to check for scheduling conflicts
-async function checkConflicts(classId, proctorId, date, startTime, endTime, room, excludeId = null) {
-  console.log('[DEBUG] Checking conflicts for:', { classId, proctorId, date, startTime, endTime, room, excludeId });
+async function checkConflicts(classId, proctorIds, date, startTime, endTime, room, excludeId = null) {
+  console.log('[DEBUG] Checking conflicts for:', { classId, proctorIds, date, startTime, endTime, room, excludeId });
   const conflicts = [];
 
   // Check room availability
@@ -371,27 +383,29 @@ async function checkConflicts(classId, proctorId, date, startTime, endTime, room
     });
   }
 
-  // Check proctor availability
-  const proctorConflicts = await ExamSchedule.find({
-    date: new Date(date),
-    proctor: proctorId,
-    _id: { $ne: excludeId },
-    $or: [
-      {
-        $and: [
-          { startTime: { $lt: endTime } },
-          { endTime: { $gt: startTime } }
-        ]
-      }
-    ]
-  });
-
-  if (proctorConflicts.length > 0) {
-    conflicts.push({
-      type: 'proctor',
-      message: 'Proctor is already assigned to another exam during this time',
-      conflictingSchedules: proctorConflicts
+  // Check proctor availability - check each proctor in the array
+  for (const proctorId of proctorIds) {
+    const proctorConflicts = await ExamSchedule.find({
+      date: new Date(date),
+      proctors: proctorId,
+      _id: { $ne: excludeId },
+      $or: [
+        {
+          $and: [
+            { startTime: { $lt: endTime } },
+            { endTime: { $gt: startTime } }
+          ]
+        }
+      ]
     });
+
+    if (proctorConflicts.length > 0) {
+      conflicts.push({
+        type: 'proctor',
+        message: `Proctor is already assigned to another exam during this time`,
+        conflictingSchedules: proctorConflicts
+      });
+    }
   }
 
   // Check class availability (same class can't have multiple exams at same time)

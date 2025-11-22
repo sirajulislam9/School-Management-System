@@ -468,8 +468,13 @@ router.get('/children/:studentId/fees', auth, async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
+    const student = await Student.findOne({ user: req.params.studentId });
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
     const fees = await Fee.find({
-      student: req.params.studentId
+      student: student._id
     })
     .populate('class', 'name')
     .sort({ dueDate: 1 });
@@ -531,9 +536,15 @@ router.post('/fees/:feeId/pay', auth, async (req, res) => {
       return res.status(404).json({ error: 'Fee not found' });
     }
 
+    // Get the student to check access
+    const student = await Student.findById(fee.student);
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
     // Check if parent has access to this student's fee
     const parent = await Parent.findOne({ user: req.user.id });
-    if (!parent || !parent.children.some(child => child.toString() === fee.student.toString())) {
+    if (!parent || !parent.children.some(child => child.toString() === student.user.toString())) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -549,6 +560,26 @@ router.post('/fees/:feeId/pay', auth, async (req, res) => {
     fee.transactionId = 'TXN_' + Date.now();
 
     await fee.save();
+
+    // Send notification to admins
+    const Notification = require('../models/Notification');
+    const User = require('../models/User');
+
+    // Find all admin users
+    const adminUsers = await User.find({ role: { $in: ['Super Admin', 'Admin'] } });
+
+    // Create notifications for each admin
+    const notifications = adminUsers.map(admin => ({
+      recipient: admin._id,
+      title: 'Fee Payment Received',
+      message: `Payment of $${fee.totalAmount || fee.amount} received for ${fee.feeItems && fee.feeItems.length > 0 ? fee.feeItems[0].feeType : fee.feeType} fee from parent ${req.user.name} for student ${student.name}`,
+      type: 'payment',
+      priority: 'medium'
+    }));
+
+    if (notifications.length > 0) {
+      await Notification.insertMany(notifications);
+    }
 
     res.json({ message: 'Payment successful', fee });
   } catch (err) {

@@ -49,6 +49,39 @@ const StudentPortal = () => {
   const [examTypeFilter, setExamTypeFilter] = useState(null);
   const [examStatusFilter, setExamStatusFilter] = useState(null);
 
+  // Course management state
+  const [courses, setCourses] = useState([]);
+  const [enrolledCourses, setEnrolledCourses] = useState([]);
+  const [courseEnrollments, setCourseEnrollments] = useState([]);
+
+  // Fetch courses
+  const fetchCourses = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get('http://localhost:5000/api/courses', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setCourses(response.data);
+    } catch (error) {
+      console.error('Error fetching courses:', error);
+    }
+  }, []);
+
+  // Fetch enrolled courses for student
+  const fetchEnrolledCourses = useCallback(async () => {
+    if (!user?.studentId) return;
+
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`http://localhost:5000/api/enrollments/student/${user.studentId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setEnrolledCourses(response.data);
+    } catch (error) {
+      console.error('Error fetching enrolled courses:', error);
+    }
+  }, [user?.studentId]);
+
   const handleLogout = () => {
     logout();
     navigate('/student-login', { replace: true });
@@ -355,17 +388,19 @@ const StudentPortal = () => {
 
       const headers = { Authorization: `Bearer ${token}` };
       try {
-        const [classesRes, assignmentsRes, noticesRes, questionsRes] = await Promise.all([
+        const [classesRes, assignmentsRes, noticesRes, questionsRes, coursesRes] = await Promise.all([
           axios.get('http://localhost:5000/api/classes', { headers }),
           axios.get('http://localhost:5000/api/assignments', { headers }),
           axios.get('http://localhost:5000/api/notices', { headers }),
-          axios.get('http://localhost:5000/api/questions', { headers })
+          axios.get('http://localhost:5000/api/questions', { headers }),
+          axios.get('http://localhost:5000/api/courses', { headers })
         ]);
         const classesData = classesRes.data;
         setClasses(classesData);
         setAssignments(assignmentsRes.data);
         setNotices(noticesRes.data);
         setQuestions(questionsRes.data);
+        setCourses(coursesRes.data);
 
         // Get student data and subjects
         if (user && user.role.toLowerCase() === 'student') {
@@ -395,6 +430,17 @@ const StudentPortal = () => {
                 console.error('Failed to fetch exam schedules:', examErr);
                 setExamSchedules([]);
               }
+            }
+          }
+
+          // Fetch enrolled courses for the student
+          if (user.studentId) {
+            try {
+              const enrolledResponse = await axios.get(`http://localhost:5000/api/enrollments/student/${user.studentId}`, { headers });
+              setEnrolledCourses(enrolledResponse.data);
+            } catch (enrollErr) {
+              console.error('Failed to fetch enrolled courses:', enrollErr);
+              setEnrolledCourses([]);
             }
           }
         }
@@ -3148,6 +3194,240 @@ const StudentPortal = () => {
             </div>
           </div>
         );
+      case 'courses':
+        return (
+          <div className="space-y-8">
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-emerald-600 via-green-600 to-teal-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">🎓</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">My Courses</h2>
+                    <p className="text-emerald-100 text-lg">Explore and enroll in available courses</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "The beautiful thing about learning is that no one can take it away from you."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📚</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Available Courses</h3>
+                    <p className="text-3xl font-bold text-emerald-500 mt-1">{courses.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">✅</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Enrolled</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">{enrolledCourses.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🎯</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Completed</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">
+                      {enrolledCourses.filter(course => course.status === 'completed').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">🏆</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Certificates</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">
+                      {enrolledCourses.filter(course => course.certificateEarned).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Available Courses */}
+            <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+              <div className="flex items-center space-x-3 mb-8">
+                <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center">
+                  <span className="text-white text-lg">📚</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-800">Available Courses</h3>
+              </div>
+
+              {courses.length === 0 ? (
+                <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                  <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                    <span className="text-4xl">📚</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-600 mb-3">No Courses Available</h3>
+                  <p className="text-gray-500 text-lg max-w-md mx-auto">
+                    There are no courses available at the moment. Check back later!
+                  </p>
+                  <div className="mt-6 text-6xl">🎓</div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {courses.map(course => {
+                    const isEnrolled = enrolledCourses.some(ec => ec.course._id === course._id);
+                    const enrollment = enrolledCourses.find(ec => ec.course._id === course._id);
+
+                    return (
+                      <div key={course._id} className="bg-gradient-to-br from-white to-gray-50/50 p-6 rounded-3xl border border-white/50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                        <div className="text-center mb-4">
+                          <div className="w-16 h-16 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-3xl flex items-center justify-center shadow-lg mx-auto mb-4">
+                            <span className="text-white text-2xl">🎓</span>
+                          </div>
+                          <h3 className="text-xl font-bold text-gray-800 mb-2">{course.title}</h3>
+                          <p className="text-gray-600 text-sm mb-4">{course.description}</p>
+
+                          <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+                            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-3 rounded-2xl">
+                              <div className="text-blue-600 font-medium">Subject</div>
+                              <div className="text-blue-800">{course.subject?.name || 'N/A'}</div>
+                            </div>
+                            <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-3 rounded-2xl">
+                              <div className="text-green-600 font-medium">Teacher</div>
+                              <div className="text-green-800">{course.teacher?.name || 'N/A'}</div>
+                            </div>
+                            <div className="bg-gradient-to-r from-purple-50 to-pink-50 p-3 rounded-2xl">
+                              <div className="text-purple-600 font-medium">Duration</div>
+                              <div className="text-purple-800">{course.estimatedDuration || 'N/A'}</div>
+                            </div>
+                            <div className="bg-gradient-to-r from-orange-50 to-red-50 p-3 rounded-2xl">
+                              <div className="text-orange-600 font-medium">Price</div>
+                              <div className="text-orange-800">${course.price || 0}</div>
+                            </div>
+                          </div>
+
+                          {isEnrolled ? (
+                            <div className="space-y-3">
+                              <div className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-bold w-full justify-center ${
+                                enrollment?.status === 'completed'
+                                  ? 'bg-green-100 text-green-800'
+                                  : enrollment?.status === 'in_progress'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-yellow-100 text-yellow-800'
+                              }`}>
+                                {enrollment?.status === 'completed' ? '✅ Completed' :
+                                 enrollment?.status === 'in_progress' ? '📖 In Progress' : '⏳ Enrolled'}
+                              </div>
+
+                              {enrollment?.status === 'completed' && enrollment?.certificateEarned && (
+                                <button className="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white px-6 py-3 rounded-2xl hover:from-purple-600 hover:to-pink-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium">
+                                  📜 View Certificate
+                                </button>
+                              )}
+
+                              {enrollment?.status !== 'completed' && (
+                                <button className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white px-6 py-3 rounded-2xl hover:from-blue-600 hover:to-indigo-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium">
+                                  📖 Continue Learning
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <button className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-6 py-3 rounded-2xl hover:from-emerald-600 hover:to-teal-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium">
+                              🎓 Enroll Now - ${course.price || 0}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* My Enrolled Courses */}
+            {enrolledCourses.length > 0 && (
+              <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+                <div className="flex items-center space-x-3 mb-8">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center">
+                    <span className="text-white text-lg">✅</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-800">My Enrolled Courses</h3>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {enrolledCourses.map(enrollment => (
+                    <div key={enrollment._id} className="bg-gradient-to-br from-white to-blue-50/30 p-6 rounded-3xl border border-blue-100/50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                      <div className="text-center mb-4">
+                        <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-3xl flex items-center justify-center shadow-lg mx-auto mb-4">
+                          <span className="text-white text-2xl">
+                            {enrollment.status === 'completed' ? '🏆' : '📖'}
+                          </span>
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-800 mb-2">{enrollment.course.title}</h3>
+                        <p className="text-gray-600 text-sm mb-4">{enrollment.course.description}</p>
+
+                        <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+                          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-3 rounded-2xl">
+                            <div className="text-blue-600 font-medium">Progress</div>
+                            <div className="text-blue-800">{enrollment.progress || 0}%</div>
+                          </div>
+                          <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-3 rounded-2xl">
+                            <div className="text-green-600 font-medium">Status</div>
+                            <div className="text-green-800 capitalize">{enrollment.status}</div>
+                          </div>
+                        </div>
+
+                        <div className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-bold w-full justify-center mb-3 ${
+                          enrollment.status === 'completed'
+                            ? 'bg-green-100 text-green-800'
+                            : enrollment.status === 'in_progress'
+                            ? 'bg-blue-100 text-blue-800'
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {enrollment.status === 'completed' ? '✅ Completed' :
+                           enrollment.status === 'in_progress' ? '📖 In Progress' : '⏳ Enrolled'}
+                        </div>
+
+                        {enrollment.status === 'completed' && enrollment.certificateEarned ? (
+                          <button className="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white px-6 py-3 rounded-2xl hover:from-purple-600 hover:to-pink-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium">
+                            📜 View Certificate
+                          </button>
+                        ) : (
+                          <button className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white px-6 py-3 rounded-2xl hover:from-blue-600 hover:to-indigo-600 transition-all duration-300 transform hover:scale-105 shadow-lg font-medium">
+                            📖 Continue Learning
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
       case 'settings':
         return <Settings />;
       default:
@@ -3205,6 +3485,7 @@ const StudentPortal = () => {
             {[
               { id: 'dashboard', label: 'Dashboard', icon: '📊' },
               { id: 'assignments', label: 'Assignments', icon: '📝' },
+              { id: 'courses', label: 'Courses', icon: '🎓' },
               { id: 'subjects', label: 'Subjects', icon: '📚' },
               { id: 'routine', label: 'Routine', icon: '📅' },
               { id: 'attendance', label: 'Attendance', icon: '📊' },

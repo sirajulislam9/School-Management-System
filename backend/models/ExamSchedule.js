@@ -27,11 +27,17 @@ const examScheduleSchema = new mongoose.Schema({
     type: String,
     required: true
   },
-  proctor: {
+  proctors: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
-  },
+    required: true,
+    validate: {
+      validator: function(v) {
+        return v.length <= 3;
+      },
+      message: 'Maximum 3 proctors allowed per exam'
+    }
+  }],
   examType: {
     type: String,
     enum: ['midterm', 'final', 'quiz', 'practical'],
@@ -47,6 +53,6 @@ const examScheduleSchema = new mongoose.Schema({
 // Index for efficient queries
 examScheduleSchema.index({ date: 1, room: 1 });
 examScheduleSchema.index({ class: 1, date: 1 });
-examScheduleSchema.index({ proctor: 1, date: 1 });
+examScheduleSchema.index({ proctors: 1, date: 1 });
 
 module.exports = mongoose.model('ExamSchedule', examScheduleSchema);

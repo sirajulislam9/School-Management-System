@@ -77,6 +77,8 @@ require('./models/FAQ');
 require('./models/SupportTicket');
 require('./models/RSVP');
 require('./models/AttendanceReport');
+require('./models/Course');
+require('./models/Enrollment');
 
 connectDB();
 connectDB();
@@ -110,6 +112,7 @@ app.use('/api/messages', require('./routes/messages'));
 app.use('/api/events', require('./routes/events'));
 app.use('/api/rsvps', require('./routes/rsvps'));
 app.use('/api/support', require('./routes/support'));
+app.use('/api/courses', require('./routes/courses'));
 
 // Socket.io connection handling
 const connectedUsers = new Map();

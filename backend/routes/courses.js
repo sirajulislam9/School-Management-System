@@ -148,7 +148,11 @@ router.get('/:id', auth, async (req, res) => {
 });
 
 // Create course (Teacher only)
-router.post('/', auth, requireRole('Teacher'), thumbnailUpload.single('thumbnail'), async (req, res) => {
+router.post('/', auth, requireRole('Teacher'), thumbnailUpload.fields([
+  { name: 'thumbnail', maxCount: 1 },
+  { name: 'videoFiles', maxCount: 10 },
+  { name: 'resourceFiles', maxCount: 20 }
+]), async (req, res) => {
   try {
     const {
       title,
@@ -167,22 +171,46 @@ router.post('/', auth, requireRole('Teacher'), thumbnailUpload.single('thumbnail
     } = req.body;
 
     // Validate that teacher teaches this subject
-    const teacherSubjects = await Subject.find({ teachers: req.user.id });
     const subjectDoc = await Subject.findById(subject);
 
-    if (!subjectDoc || !teacherSubjects.some(s => s._id.toString() === subject)) {
-      return res.status(400).json({ error: 'You can only create courses for subjects you teach' });
+    if (!subjectDoc) {
+      return res.status(400).json({ error: 'Subject not found. Please select a valid subject.' });
+    }
+
+    // Check if the teacher is assigned to this subject
+    // First check the subject.teachers array
+    let isTeacherAssigned = subjectDoc.teachers.some(teacherId =>
+      teacherId.toString() === req.user.id.toString()
+    );
+
+    // If not found in subject.teachers, also check Class.teacherAssignments
+    if (!isTeacherAssigned) {
+      const Class = require('../models/Class');
+      const classDoc = await Class.findById(classId);
+      if (classDoc) {
+        isTeacherAssigned = classDoc.teacherAssignments?.some(ta =>
+          String(ta.teacher) === String(req.user.id) && String(ta.subject) === String(subject)
+        );
+      }
+    }
+
+    if (!isTeacherAssigned) {
+      return res.status(400).json({
+        error: 'You can only create courses for subjects you teach. Please contact administrator to assign subjects.',
+        details: `Subject: ${subjectDoc.name}, Teacher: ${req.user.id}`
+      });
     }
 
     // Handle thumbnail
     let thumbnail = null;
-    if (req.file) {
+    if (req.files.thumbnail && req.files.thumbnail[0]) {
+      const thumbFile = req.files.thumbnail[0];
       thumbnail = {
-        filename: req.file.filename,
-        originalName: req.file.originalname,
-        mimetype: req.file.mimetype,
-        size: req.file.size,
-        path: req.file.path
+        filename: thumbFile.filename,
+        originalName: thumbFile.originalname,
+        mimetype: thumbFile.mimetype,
+        size: thumbFile.size,
+        path: thumbFile.path
       };
     }
 
@@ -194,6 +222,64 @@ router.post('/', auth, requireRole('Teacher'), thumbnailUpload.single('thumbnail
     const parsedTags = tags ? JSON.parse(tags) : [];
     const parsedPrerequisites = prerequisites ? JSON.parse(prerequisites) : [];
 
+    // Process videos - handle both file uploads and URLs
+    const processedVideos = parsedVideos.map((video, index) => {
+      const processedVideo = {
+        title: video.title,
+        description: video.description,
+        sourceType: video.sourceType || 'file',
+        duration: video.duration,
+        order: video.order || index + 1
+      };
+
+      if (video.sourceType === 'url') {
+        // For URL videos, just store the URL
+        processedVideo.url = video.url;
+      } else {
+        // For file videos, find the corresponding uploaded file
+        const videoFileIndices = req.body.videoFileIndices ? JSON.parse(req.body.videoFileIndices) : [];
+        const fileIndex = videoFileIndices.indexOf(index.toString());
+        if (fileIndex !== -1 && req.files.videoFiles && req.files.videoFiles[fileIndex]) {
+          const videoFile = req.files.videoFiles[fileIndex];
+          processedVideo.videoFile = {
+            filename: videoFile.filename,
+            originalName: videoFile.originalname,
+            mimetype: videoFile.mimetype,
+            size: videoFile.size,
+            path: videoFile.path
+          };
+        }
+      }
+
+      return processedVideo;
+    });
+
+    // Process resources - handle file uploads
+    const processedResources = parsedResources.map((resource, index) => {
+      const processedResource = {
+        title: resource.title,
+        description: resource.description,
+        order: resource.order || index + 1
+      };
+
+      // Find the corresponding uploaded file
+      const resourceFileIndices = req.body.resourceFileIndices ? JSON.parse(req.body.resourceFileIndices) : [];
+      const fileIndex = resourceFileIndices.indexOf(index.toString());
+      if (fileIndex !== -1 && req.files.resourceFiles && req.files.resourceFiles[fileIndex]) {
+        const resourceFile = req.files.resourceFiles[fileIndex];
+        processedResource.file = {
+          filename: resourceFile.filename,
+          originalName: resourceFile.originalname,
+          mimetype: resourceFile.mimetype,
+          size: resourceFile.size,
+          path: resourceFile.path
+        };
+        processedResource.type = getFileType(resourceFile.mimetype);
+      }
+
+      return processedResource;
+    });
+
     const course = new Course({
       title,
       description,
@@ -202,14 +288,16 @@ router.post('/', auth, requireRole('Teacher'), thumbnailUpload.single('thumbnail
       class: classId,
       price: parseFloat(price),
       thumbnail,
-      videos: parsedVideos,
-      resources: parsedResources,
+      videos: processedVideos,
+      resources: processedResources,
       quizzes: parsedQuizzes,
       certificateTemplate: parsedCertificateTemplate,
       tags: parsedTags,
       difficulty,
       estimatedDuration: parseInt(estimatedDuration),
-      prerequisites: parsedPrerequisites
+      prerequisites: parsedPrerequisites,
+      isPublished: true, // Auto-publish courses when created
+      publishedAt: new Date()
     });
 
     await course.save();
@@ -223,8 +311,42 @@ router.post('/', auth, requireRole('Teacher'), thumbnailUpload.single('thumbnail
   }
 });
 
+// Toggle course publish status (Teacher only, own courses)
+router.put('/:id/publish', auth, requireRole('Teacher'), async (req, res) => {
+  try {
+    const course = await Course.findById(req.params.id);
+    if (!course) {
+      return res.status(404).json({ error: 'Course not found' });
+    }
+
+    if (course.teacher.toString() !== req.user.id) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+
+    const { isPublished } = req.body;
+
+    course.isPublished = isPublished;
+    if (course.isPublished && !course.publishedAt) {
+      course.publishedAt = new Date();
+    }
+
+    await course.save();
+    await course.populate('subject', 'name type');
+    await course.populate('teacher', 'name');
+    await course.populate('class', 'name level section');
+
+    res.json(course);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Update course (Teacher only, own courses)
-router.put('/:id', auth, requireRole('Teacher'), thumbnailUpload.single('thumbnail'), async (req, res) => {
+router.put('/:id', auth, requireRole('Teacher'), thumbnailUpload.fields([
+  { name: 'thumbnail', maxCount: 1 },
+  { name: 'videoFiles', maxCount: 10 },
+  { name: 'resourceFiles', maxCount: 20 }
+]), async (req, res) => {
   try {
     const course = await Course.findById(req.params.id);
     if (!course) {
@@ -251,7 +373,7 @@ router.put('/:id', auth, requireRole('Teacher'), thumbnailUpload.single('thumbna
     } = req.body;
 
     // Handle thumbnail
-    if (req.file) {
+    if (req.files.thumbnail && req.files.thumbnail[0]) {
       // Delete old thumbnail
       if (course.thumbnail && course.thumbnail.filename) {
         const oldPath = path.join(thumbnailsDir, course.thumbnail.filename);
@@ -260,12 +382,13 @@ router.put('/:id', auth, requireRole('Teacher'), thumbnailUpload.single('thumbna
         }
       }
 
+      const thumbFile = req.files.thumbnail[0];
       course.thumbnail = {
-        filename: req.file.filename,
-        originalName: req.file.originalname,
-        mimetype: req.file.mimetype,
-        size: req.file.size,
-        path: req.file.path
+        filename: thumbFile.filename,
+        originalName: thumbFile.originalname,
+        mimetype: thumbFile.mimetype,
+        size: thumbFile.size,
+        path: thumbFile.path
       };
     }
 
@@ -273,8 +396,73 @@ router.put('/:id', auth, requireRole('Teacher'), thumbnailUpload.single('thumbna
     if (title) course.title = title;
     if (description) course.description = description;
     if (price) course.price = parseFloat(price);
-    if (videos) course.videos = JSON.parse(videos);
-    if (resources) course.resources = JSON.parse(resources);
+
+    // Process videos if provided
+    if (videos) {
+      const parsedVideos = JSON.parse(videos);
+      const processedVideos = parsedVideos.map((video, index) => {
+        const processedVideo = {
+          title: video.title,
+          description: video.description,
+          sourceType: video.sourceType || 'file',
+          duration: video.duration,
+          order: video.order || index + 1
+        };
+
+        if (video.sourceType === 'url') {
+          // For URL videos, just store the URL
+          processedVideo.url = video.url;
+        } else {
+          // For file videos, find the corresponding uploaded file
+          const videoFileIndices = req.body.videoFileIndices ? JSON.parse(req.body.videoFileIndices) : [];
+          const fileIndex = videoFileIndices.indexOf(index.toString());
+          if (fileIndex !== -1 && req.files.videoFiles && req.files.videoFiles[fileIndex]) {
+            const videoFile = req.files.videoFiles[fileIndex];
+            processedVideo.videoFile = {
+              filename: videoFile.filename,
+              originalName: videoFile.originalname,
+              mimetype: videoFile.mimetype,
+              size: videoFile.size,
+              path: videoFile.path
+            };
+          }
+        }
+
+        return processedVideo;
+      });
+      course.videos = processedVideos;
+    }
+
+    // Process resources if provided
+    if (resources) {
+      const parsedResources = JSON.parse(resources);
+      const processedResources = parsedResources.map((resource, index) => {
+        const processedResource = {
+          title: resource.title,
+          description: resource.description,
+          order: resource.order || index + 1
+        };
+
+        // Find the corresponding uploaded file
+        const resourceFileIndices = req.body.resourceFileIndices ? JSON.parse(req.body.resourceFileIndices) : [];
+        const fileIndex = resourceFileIndices.indexOf(index.toString());
+        if (fileIndex !== -1 && req.files.resourceFiles && req.files.resourceFiles[fileIndex]) {
+          const resourceFile = req.files.resourceFiles[fileIndex];
+          processedResource.file = {
+            filename: resourceFile.filename,
+            originalName: resourceFile.originalname,
+            mimetype: resourceFile.mimetype,
+            size: resourceFile.size,
+            path: resourceFile.path
+          };
+          processedResource.type = getFileType(resourceFile.mimetype);
+        }
+
+        return processedResource;
+      });
+      course.resources = processedResources;
+    }
+
     if (quizzes) course.quizzes = JSON.parse(quizzes);
     if (certificateTemplate) course.certificateTemplate = JSON.parse(certificateTemplate);
     if (tags) course.tags = JSON.parse(tags);
@@ -326,9 +514,9 @@ router.delete('/:id', auth, requireRole('Teacher'), async (req, res) => {
       }
     }
 
-    // Delete video files
+    // Delete video files (only for file-based videos, not URLs)
     course.videos.forEach(video => {
-      if (video.videoFile && video.videoFile.filename) {
+      if (video.sourceType !== 'url' && video.videoFile && video.videoFile.filename) {
         const videoPath = path.join(videosDir, video.videoFile.filename);
         if (fs.existsSync(videoPath)) {
           fs.unlinkSync(videoPath);

@@ -43,6 +43,11 @@ const courseSchema = new mongoose.Schema({
   videos: [{
     title: String,
     description: String,
+    sourceType: {
+      type: String,
+      enum: ['file', 'url'],
+      default: 'file'
+    },
     videoFile: {
       filename: String,
       originalName: String,
@@ -50,6 +55,7 @@ const courseSchema = new mongoose.Schema({
       size: Number,
       path: String
     },
+    url: String, // For embedded videos (YouTube, Vimeo, etc.)
     duration: Number, // in seconds
     order: Number
   }],
@@ -100,7 +106,7 @@ const courseSchema = new mongoose.Schema({
   },
   isPublished: {
     type: Boolean,
-    default: false
+    default: true
   },
   publishedAt: Date,
   totalEnrollments: {

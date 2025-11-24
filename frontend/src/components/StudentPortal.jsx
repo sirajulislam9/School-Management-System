@@ -52,35 +52,7 @@ const StudentPortal = () => {
   // Course management state
   const [courses, setCourses] = useState([]);
   const [enrolledCourses, setEnrolledCourses] = useState([]);
-  const [courseEnrollments, setCourseEnrollments] = useState([]);
 
-  // Fetch courses
-  const fetchCourses = useCallback(async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get('http://localhost:5000/api/courses', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setCourses(response.data);
-    } catch (error) {
-      console.error('Error fetching courses:', error);
-    }
-  }, []);
-
-  // Fetch enrolled courses for student
-  const fetchEnrolledCourses = useCallback(async () => {
-    if (!user?.studentId) return;
-
-    try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`http://localhost:5000/api/enrollments/student/${user.studentId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setEnrolledCourses(response.data);
-    } catch (error) {
-      console.error('Error fetching enrolled courses:', error);
-    }
-  }, [user?.studentId]);
 
   const handleLogout = () => {
     logout();
@@ -461,7 +433,7 @@ const StudentPortal = () => {
       }
     };
     fetchData();
-  }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel, logout, authChecked]);
+  }, [user, fetchRoutines, getStudentData, fetchSubjects, mapClassLevel, logout, authChecked, navigate, fetchStudentData]);
 
   // Modern animations - only run when user is authenticated and content is loaded
   useEffect(() => {
@@ -3308,7 +3280,7 @@ const StudentPortal = () => {
                             <span className="text-white text-2xl">🎓</span>
                           </div>
                           <h3 className="text-xl font-bold text-gray-800 mb-2">{course.title}</h3>
-                          <p className="text-gray-600 text-sm mb-4">{course.description}</p>
+                          <p className="text-gray-600 text-sm mb-4">{course.description.length > 30 ? course.description.substring(0, 30) + '...' : course.description}</p>
 
                           <div className="grid grid-cols-2 gap-4 text-sm mb-4">
                             <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-3 rounded-2xl">

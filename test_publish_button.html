@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Publish Button</title>
+</head>
+<body>
+    <h1>Course Management - Publish Button Test</h1>
+    
+    <div style="border: 1px solid #ccc; padding: 20px; margin: 10px;">
+        <h3>Sample Course Card</h3>
+        <p><strong>Course:</strong> Introduction to React</p>
+        <p><strong>Status:</strong> <span style="color: orange;">Draft</span></p>
+        
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button style="padding: 8px 12px; background: linear-gradient(to right, #10b981, #059669); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                📤 Publish
+            </button>
+            <button style="padding: 8px 12px; background: linear-gradient(to right, #3b82f6, #1d4ed8); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                ✏️ Edit
+            </button>
+            <button style="padding: 8px 12px; background: linear-gradient(to right, #ef4444, #dc2626); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                🗑️ Delete
+            </button>
+        </div>
+    </div>
+    
+    <div style="border: 1px solid #ccc; padding: 20px; margin: 10px;">
+        <h3>Published Course Card</h3>
+        <p><strong>Course:</strong> Advanced JavaScript</p>
+        <p><strong>Status:</strong> <span style="color: green;">Published</span></p>
+        
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button style="padding: 8px 12px; background: linear-gradient(to right, #f59e0b, #d97706); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                🔓 Unpublish
+            </button>
+            <button style="padding: 8px 12px; background: linear-gradient(to right, #3b82f6, #1d4ed8); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                ✏️ Edit
+            </button>
+            <button style="padding: 8px 12px; background: linear-gradient(to right, #ef4444, #dc2626); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                🗑️ Delete
+            </button>
+        </div>
+    </div>
+    
+    <p><strong>Solution Summary:</strong></p>
+    <ul>
+        <li>✅ Added handleTogglePublish function to TeacherPortal.jsx</li>
+        <li>✅ Updated backend validation to accept courses from both subject.teachers and class.teacherAssignments</li>
+        <li>✅ Teachers can now toggle course publish status</li>
+        <li>✅ Students will see published courses in their portal</li>
+    </ul>
+</body>
+</html>

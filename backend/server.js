@@ -113,6 +113,7 @@ app.use('/api/events', require('./routes/events'));
 app.use('/api/rsvps', require('./routes/rsvps'));
 app.use('/api/support', require('./routes/support'));
 app.use('/api/courses', require('./routes/courses'));
+app.use('/api/enrollments', require('./routes/enrollments'));
 
 // Socket.io connection handling
 const connectedUsers = new Map();

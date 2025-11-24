@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect } from 'react';
+import { useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContextValue';
@@ -26,6 +26,7 @@ import Slider from 'react-slick';
 import 'slick-carousel/slick/slick.css';
 import 'slick-carousel/slick/slick-theme.css';
 import AttendanceManagement from './AttendanceManagement';
+
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -142,7 +143,6 @@ const TeacherPortal = () => {
    const [isDragOverThumbnail, setIsDragOverThumbnail] = useState(false);
    const [dragOverVideoIndex, setDragOverVideoIndex] = useState(null);
    const [dragOverResourceIndex, setDragOverResourceIndex] = useState(null);
-   const [uploadProgress, setUploadProgress] = useState({});
    const [fileErrors, setFileErrors] = useState({});
 
   // Chart data states
@@ -554,19 +554,8 @@ const TeacherPortal = () => {
   };
 
 
-  // Load resources, questions, and courses when component mounts
-  useEffect(() => {
-    if (user && classes.length > 0) {
-      fetchResources();
-      fetchQuestions();
-      fetchCourses();
-      calculateChartData();
-      fetchClassStudentCounts();
-    }
-  }, [user, classes, assignments]);
-
   // Fetch student counts for each class
-  const fetchClassStudentCounts = async () => {
+  const fetchClassStudentCounts = useCallback(async () => {
     const counts = {};
     await Promise.all(classes.map(async (cls) => {
       try {
@@ -580,10 +569,10 @@ const TeacherPortal = () => {
       }
     }));
     setClassStudentCounts(counts);
-  };
+  }, [classes]);
 
   // Calculate chart data
-  const calculateChartData = () => {
+  const calculateChartData = useCallback(() => {
     // Assignment status chart data
     const assignmentStatusCounts = assignments.reduce((acc, assignment) => {
       acc[assignment.status] = (acc[assignment.status] || 0) + 1;
@@ -621,7 +610,18 @@ const TeacherPortal = () => {
     ];
 
     setAttendanceChartData(attendanceData);
-  };
+  }, [assignments]);
+
+  // Load resources, questions, and courses when component mounts
+  useEffect(() => {
+    if (user && classes.length > 0) {
+      fetchResources();
+      fetchQuestions();
+      fetchCourses();
+      calculateChartData();
+      fetchClassStudentCounts();
+    }
+  }, [user, classes, assignments, calculateChartData, fetchClassStudentCounts]);
 
   // File validation functions
   const validateVideoFile = (file) => {
@@ -658,17 +658,62 @@ const TeacherPortal = () => {
     return null;
   };
 
-  const validateThumbnailFile = (file) => {
-    const maxSize = 5 * 1024 * 1024; // 5MB
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
-    if (!allowedTypes.includes(file.type)) {
-      return 'Invalid file type. Only JPG, PNG, GIF, and WebP images are allowed.';
+  // URL validation functions
+  const isValidVideoUrl = (url) => {
+    if (!url || typeof url !== 'string') return false;
+
+    try {
+      const urlObj = new URL(url);
+
+      // YouTube patterns
+      const youtubeRegex = /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\\s]{11})/;
+      if (youtubeRegex.test(url)) return true;
+
+      // Vimeo patterns
+      const vimeoRegex = /(?:vimeo\.com\/)(?:.*#|.*\/videos\/|.*\/|channels\/.*\/|groups\/.*\/videos\/|album\/.*\/video\/|video\/)?([0-9]+)(?:$|\/|\?)/;
+      if (vimeoRegex.test(url)) return true;
+
+      // Dailymotion patterns
+      const dailymotionRegex = /(?:dailymotion\.com\/(?:video|hub)\/|dai\.ly\/)([a-zA-Z0-9]+)/;
+      if (dailymotionRegex.test(url)) return true;
+
+      // Direct video file URLs
+      const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv', '.webm', '.flv', '.wmv'];
+      const pathname = urlObj.pathname.toLowerCase();
+      if (videoExtensions.some(ext => pathname.endsWith(ext))) return true;
+
+      return false;
+    } catch {
+      return false;
     }
-    if (file.size > maxSize) {
-      return 'File size too large. Maximum size is 5MB.';
+  };
+
+  const getVideoPlatform = (url) => {
+    if (!url || typeof url !== 'string') return 'Unknown';
+
+    try {
+      const urlObj = new URL(url);
+
+      if (url.includes('youtube.com') || url.includes('youtu.be')) {
+        return 'YouTube';
+      } else if (url.includes('vimeo.com')) {
+        return 'Vimeo';
+      } else if (url.includes('dailymotion.com') || url.includes('dai.ly')) {
+        return 'Dailymotion';
+      } else {
+        // Check for direct video files
+        const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv', '.webm', '.flv', '.wmv'];
+        const pathname = urlObj.pathname.toLowerCase();
+        if (videoExtensions.some(ext => pathname.endsWith(ext))) {
+          return 'Direct Video';
+        }
+      }
+
+      return 'Unknown';
+    } catch {
+      return 'Unknown';
     }
-    return null;
   };
 
   // Fetch questions for this teacher
@@ -989,7 +1034,14 @@ const TeacherPortal = () => {
       alert(editingCourse ? 'Course updated successfully!' : 'Course created successfully!');
     } catch (error) {
       console.error('Error saving course:', error);
-      alert('Failed to save course: ' + (error.response?.data?.error || error.message));
+      const errorMessage = error.response?.data?.error || error.message;
+      const errorDetails = error.response?.data?.details;
+      
+      if (error.response?.status === 400 && error.response?.data?.error?.includes('subject you teach')) {
+        alert(`Course Creation Failed: ${errorMessage}\n\nThis usually means:\n1. The selected subject is not assigned to you\n2. Your administrator needs to assign you to this subject\n\nDetails: ${errorDetails || 'Contact your administrator for subject assignments'}`);
+      } else {
+        alert('Failed to save course: ' + errorMessage);
+      }
     }
   };
 
@@ -1008,6 +1060,31 @@ const TeacherPortal = () => {
     } catch (error) {
       console.error('Error deleting course:', error);
       alert('Failed to delete course');
+    }
+  };
+  const handleTogglePublish = async (course) => {
+    try {
+      const newPublishedStatus = !course.isPublished;
+
+      const response = await axios.put(
+        `http://localhost:5000/api/courses/${course._id}/publish`,
+        { isPublished: newPublishedStatus },
+        {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      setCourses(courses.map(c =>
+        c._id === course._id ? response.data : c
+      ));
+
+      alert(`Course ${newPublishedStatus ? 'published' : 'unpublished'} successfully!`);
+    } catch (error) {
+      console.error('Error toggling publish status:', error);
+      alert('Failed to update course status: ' + (error.response?.data?.error || error.message));
     }
   };
 
@@ -2640,7 +2717,7 @@ const TeacherPortal = () => {
       </div>
 
       {courses.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-8">
           {courses.map(course => (
             <div key={course._id} className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
               <div className="flex items-start space-x-4 mb-4">
@@ -2655,7 +2732,7 @@ const TeacherPortal = () => {
                 </div>
                 <div className="flex-1">
                   <h4 className="text-xl font-bold text-gray-800 mb-2">{course.title}</h4>
-                  <p className="text-gray-600 text-sm leading-relaxed mb-3">{course.description}</p>
+                  <p className="text-gray-600 text-sm leading-relaxed mb-3">{course.description.length > 30 ? course.description.substring(0, 30) + '...' : course.description}</p>
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center space-x-2">
                       <span className="text-blue-500">📚</span>
@@ -2693,6 +2770,18 @@ const TeacherPortal = () => {
                       year: 'numeric'
                     })}
                   </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => handleTogglePublish(course)}
+                    className={`py-2 px-3 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg font-medium text-xs ${
+                      course.isPublished
+                        ? 'bg-gradient-to-r from-orange-500 to-yellow-500 text-white hover:from-orange-600 hover:to-yellow-600'
+                        : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white hover:from-green-600 hover:to-emerald-600'
+                    }`}
+                  >
+                    {course.isPublished ? '🔓 Unpublish' : '📤 Publish'}
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -2938,9 +3027,9 @@ const TeacherPortal = () => {
                 </div>
               </div>
             </div>
-          ))}
-        </div>
-      ) : (
+      ))}
+    </div>
+  ) : (
         <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
           <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
             <span className="text-4xl">📝</span>
@@ -4298,23 +4387,6 @@ const TeacherPortal = () => {
                 </div>
               </button>
             ))}
-            <button
-              onClick={() => setActiveSection('courses')}
-              className={`menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
-                activeSection === 'courses'
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-xl shadow-blue-500/25'
-                  : 'hover:bg-white/80 hover:shadow-lg text-gray-700'
-              }`}
-            >
-              <div className="flex items-center space-x-3">
-                <span className={`text-lg transition-transform duration-300 ${
-                  activeSection === 'courses' ? 'scale-110' : 'group-hover:scale-110'
-                }`}>
-                  📚
-                </span>
-                <span className="font-medium">Courses</span>
-              </div>
-            </button>
             <div className="pt-4 border-t border-gray-100/50">
               <button
                 onClick={handleLogout}
@@ -5162,117 +5234,206 @@ const TeacherPortal = () => {
                             />
                           </div>
 
-                          {/* Video File Upload */}
+                          {/* Video Source Toggle */}
                           <div className="mb-4">
-                            <label className="block text-sm font-medium text-purple-700 mb-2">Video File</label>
-                            <div
-                              className={`w-full h-32 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all duration-300 ${
-                                dragOverVideoIndex === index
-                                  ? 'border-purple-500 bg-purple-50 scale-105'
-                                  : video.file
-                                  ? 'border-green-500 bg-green-50'
-                                  : 'border-purple-300 hover:border-purple-400 hover:bg-purple-25'
-                              }`}
-                              onDragOver={(e) => {
-                                e.preventDefault();
-                                setDragOverVideoIndex(index);
-                              }}
-                              onDragLeave={(e) => {
-                                e.preventDefault();
-                                setDragOverVideoIndex(null);
-                              }}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                setDragOverVideoIndex(null);
-                                const files = e.dataTransfer.files;
-                                if (files.length > 0) {
-                                  const file = files[0];
-                                  const error = validateVideoFile(file);
-                                  if (error) {
-                                    setFileErrors(prev => ({ ...prev, [`video-${index}`]: error }));
-                                    setTimeout(() => {
-                                      setFileErrors(prev => {
-                                        const newErrors = { ...prev };
-                                        delete newErrors[`video-${index}`];
-                                        return newErrors;
-                                      });
-                                    }, 5000);
-                                  } else {
-                                    const newVideos = [...courseForm.videos];
-                                    newVideos[index].file = file;
-                                    setCourseForm({...courseForm, videos: newVideos});
-                                    setFileErrors(prev => {
-                                      const newErrors = { ...prev };
-                                      delete newErrors[`video-${index}`];
-                                      return newErrors;
-                                    });
-                                  }
-                                }
-                              }}
-                              onClick={() => document.getElementById(`video-file-${index}`).click()}
-                            >
-                              <div className="text-center">
-                                <div className="text-2xl mb-1">
-                                  {video.file ? '🎥' : dragOverVideoIndex === index ? '📥' : '📎'}
-                                </div>
-                                <p className="text-gray-600 text-sm">
-                                  {video.file
-                                    ? `Selected: ${video.file.name}`
-                                    : dragOverVideoIndex === index
-                                    ? 'Drop video file here'
-                                    : 'Click to select or drag and drop video file'
-                                  }
-                                </p>
-                                <p className="text-xs text-gray-500">
-                                  MP4, AVI, MOV files (max 500MB)
-                                </p>
-                              </div>
-                            </div>
-                            <input
-                              id={`video-file-${index}`}
-                              type="file"
-                              accept="video/*"
-                              onChange={(e) => {
-                                const file = e.target.files[0];
-                                if (file) {
+                            <label className="block text-sm font-medium text-purple-700 mb-2">Video Source</label>
+                            <div className="flex space-x-2 mb-4">
+                              <button
+                                type="button"
+                                onClick={() => {
                                   const newVideos = [...courseForm.videos];
-                                  newVideos[index].file = file;
+                                  newVideos[index].sourceType = 'file';
+                                  delete newVideos[index].url;
                                   setCourseForm({...courseForm, videos: newVideos});
-                                }
-                              }}
-                              className="hidden"
-                            />
-                            {fileErrors[`video-${index}`] && (
-                              <div className="mt-2 flex items-center space-x-3 bg-red-50 p-3 rounded-lg border border-red-200">
-                                <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
-                                  <span className="text-white text-sm">⚠️</span>
-                                </div>
-                                <span className="text-red-800 text-sm font-medium">{fileErrors[`video-${index}`]}</span>
-                              </div>
-                            )}
-                            {video.file && (
-                              <div className="mt-2 flex items-center justify-between bg-green-50 p-3 rounded-lg border border-green-200">
-                                <div className="flex items-center space-x-3">
-                                  <div className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
-                                    <span className="text-white text-sm">✓</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-green-800 text-sm font-medium block">{video.file.name}</span>
-                                    <span className="text-green-600 text-xs">{(video.file.size / (1024 * 1024)).toFixed(2)} MB</span>
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
+                                }}
+                                className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all duration-300 ${
+                                  video.sourceType !== 'url'
+                                    ? 'bg-purple-500 text-white shadow-lg'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                }`}
+                              >
+                                📁 Upload File
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newVideos = [...courseForm.videos];
+                                  newVideos[index].sourceType = 'url';
+                                  delete newVideos[index].file;
+                                  setCourseForm({...courseForm, videos: newVideos});
+                                }}
+                                className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all duration-300 ${
+                                  video.sourceType === 'url'
+                                    ? 'bg-purple-500 text-white shadow-lg'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                }`}
+                              >
+                                🔗 Embed URL
+                              </button>
+                            </div>
+
+                            {video.sourceType === 'url' ? (
+                              /* Video URL Input */
+                              <div className="space-y-3">
+                                <input
+                                  type="url"
+                                  placeholder="Enter video URL (YouTube, Vimeo, etc.)"
+                                  value={video.url || ''}
+                                  onChange={(e) => {
                                     const newVideos = [...courseForm.videos];
-                                    delete newVideos[index].file;
+                                    newVideos[index].url = e.target.value;
                                     setCourseForm({...courseForm, videos: newVideos});
                                   }}
-                                  className="text-red-500 hover:text-red-700 text-sm font-medium px-3 py-1 rounded hover:bg-red-50 transition-colors"
-                                >
-                                  Remove
-                                </button>
+                                  className="w-full px-4 py-3 bg-white border border-purple-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-gray-800 font-medium"
+                                />
+                                <p className="text-xs text-purple-600 font-medium">
+                                  Supported platforms: YouTube, Vimeo, Dailymotion, and direct video URLs
+                                </p>
+                                {video.url && isValidVideoUrl(video.url) && (
+                                  <div className="mt-3 bg-green-50 p-4 rounded-xl border border-green-200">
+                                    <div className="flex items-center space-x-3 mb-2">
+                                      <div className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
+                                        <span className="text-white text-sm">✓</span>
+                                      </div>
+                                      <div>
+                                        <span className="text-green-800 text-sm font-medium block">Valid {getVideoPlatform(video.url)} URL</span>
+                                        <span className="text-green-600 text-xs">Video will be embedded from this source</span>
+                                      </div>
+                                    </div>
+                                    {/* Video Preview */}
+                                    <div className="mt-3 bg-white p-3 rounded-lg border border-green-300">
+                                      <div className="aspect-video bg-gray-100 rounded-lg flex items-center justify-center">
+                                        <div className="text-center">
+                                          <div className="text-2xl mb-2">🎥</div>
+                                          <p className="text-sm text-gray-600">Video Preview</p>
+                                          <p className="text-xs text-gray-500 mt-1">{getVideoPlatform(video.url)} Video</p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                                {video.url && !isValidVideoUrl(video.url) && video.url.trim() !== '' && (
+                                  <div className="mt-2 flex items-center space-x-3 bg-red-50 p-3 rounded-lg border border-red-200">
+                                    <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
+                                      <span className="text-white text-sm">⚠️</span>
+                                    </div>
+                                    <span className="text-red-800 text-sm font-medium">Invalid video URL. Please check the format.</span>
+                                  </div>
+                                )}
                               </div>
+                            ) : (
+                              /* Video File Upload */
+                              <>
+                                <div
+                                  className={`w-full h-32 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all duration-300 ${
+                                    dragOverVideoIndex === index
+                                      ? 'border-purple-500 bg-purple-50 scale-105'
+                                      : video.file
+                                      ? 'border-green-500 bg-green-50'
+                                      : 'border-purple-300 hover:border-purple-400 hover:bg-purple-25'
+                                  }`}
+                                  onDragOver={(e) => {
+                                    e.preventDefault();
+                                    setDragOverVideoIndex(index);
+                                  }}
+                                  onDragLeave={(e) => {
+                                    e.preventDefault();
+                                    setDragOverVideoIndex(null);
+                                  }}
+                                  onDrop={(e) => {
+                                    e.preventDefault();
+                                    setDragOverVideoIndex(null);
+                                    const files = e.dataTransfer.files;
+                                    if (files.length > 0) {
+                                      const file = files[0];
+                                      const error = validateVideoFile(file);
+                                      if (error) {
+                                        setFileErrors(prev => ({ ...prev, [`video-${index}`]: error }));
+                                        setTimeout(() => {
+                                          setFileErrors(prev => {
+                                            const newErrors = { ...prev };
+                                            delete newErrors[`video-${index}`];
+                                            return newErrors;
+                                          });
+                                        }, 5000);
+                                      } else {
+                                        const newVideos = [...courseForm.videos];
+                                        newVideos[index].file = file;
+                                        setCourseForm({...courseForm, videos: newVideos});
+                                        setFileErrors(prev => {
+                                          const newErrors = { ...prev };
+                                          delete newErrors[`video-${index}`];
+                                          return newErrors;
+                                        });
+                                      }
+                                    }
+                                  }}
+                                  onClick={() => document.getElementById(`video-file-${index}`).click()}
+                                >
+                                  <div className="text-center">
+                                    <div className="text-2xl mb-1">
+                                      {video.file ? '🎥' : dragOverVideoIndex === index ? '📥' : '📎'}
+                                    </div>
+                                    <p className="text-gray-600 text-sm">
+                                      {video.file
+                                        ? `Selected: ${video.file.name}`
+                                        : dragOverVideoIndex === index
+                                        ? 'Drop video file here'
+                                        : 'Click to select or drag and drop video file'
+                                      }
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      MP4, AVI, MOV files (max 500MB)
+                                    </p>
+                                  </div>
+                                </div>
+                                <input
+                                  id={`video-file-${index}`}
+                                  type="file"
+                                  accept="video/*"
+                                  onChange={(e) => {
+                                    const file = e.target.files[0];
+                                    if (file) {
+                                      const newVideos = [...courseForm.videos];
+                                      newVideos[index].file = file;
+                                      setCourseForm({...courseForm, videos: newVideos});
+                                    }
+                                  }}
+                                  className="hidden"
+                                />
+                                {fileErrors[`video-${index}`] && (
+                                  <div className="mt-2 flex items-center space-x-3 bg-red-50 p-3 rounded-lg border border-red-200">
+                                    <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
+                                      <span className="text-white text-sm">⚠️</span>
+                                    </div>
+                                    <span className="text-red-800 text-sm font-medium">{fileErrors[`video-${index}`]}</span>
+                                  </div>
+                                )}
+                                {video.file && (
+                                  <div className="mt-2 flex items-center justify-between bg-green-50 p-3 rounded-lg border border-green-200">
+                                    <div className="flex items-center space-x-3">
+                                      <div className="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
+                                        <span className="text-white text-sm">✓</span>
+                                      </div>
+                                      <div>
+                                        <span className="text-green-800 text-sm font-medium block">{video.file.name}</span>
+                                        <span className="text-green-600 text-xs">{(video.file.size / (1024 * 1024)).toFixed(2)} MB</span>
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const newVideos = [...courseForm.videos];
+                                        delete newVideos[index].file;
+                                        setCourseForm({...courseForm, videos: newVideos});
+                                      }}
+                                      className="text-red-500 hover:text-red-700 text-sm font-medium px-3 py-1 rounded hover:bg-red-50 transition-colors"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                )}
+                              </>
                             )}
                           </div>
                         </div>
@@ -5293,7 +5454,7 @@ const TeacherPortal = () => {
                     type="button"
                     onClick={() => setCourseForm({
                       ...courseForm,
-                      videos: [...courseForm.videos, { title: '', description: '', duration: 0, order: courseForm.videos.length + 1 }]
+                      videos: [...courseForm.videos, { title: '', description: '', duration: 0, order: courseForm.videos.length + 1, sourceType: 'file' }]
                     })}
                     className="w-full py-3 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl hover:from-purple-600 hover:to-indigo-600 transition-all duration-300 font-medium"
                   >

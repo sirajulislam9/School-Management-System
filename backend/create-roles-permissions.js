@@ -120,6 +120,24 @@ async function createRolesAndPermissions() {
       { name: 'roles.read', resource: 'roles', action: 'read' },
       { name: 'roles.update', resource: 'roles', action: 'update' },
       { name: 'roles.delete', resource: 'roles', action: 'delete' },
+
+      // Transport management
+      { name: 'transports.create', resource: 'transports', action: 'create' },
+      { name: 'transports.read', resource: 'transports', action: 'read' },
+      { name: 'transports.update', resource: 'transports', action: 'update' },
+      { name: 'transports.delete', resource: 'transports', action: 'delete' },
+
+      // Driver management
+      { name: 'drivers.create', resource: 'drivers', action: 'create' },
+      { name: 'drivers.read', resource: 'drivers', action: 'read' },
+      { name: 'drivers.update', resource: 'drivers', action: 'update' },
+      { name: 'drivers.delete', resource: 'drivers', action: 'delete' },
+
+      // Transport assignment management
+      { name: 'transport-assignments.create', resource: 'transport-assignments', action: 'create' },
+      { name: 'transport-assignments.read', resource: 'transport-assignments', action: 'read' },
+      { name: 'transport-assignments.update', resource: 'transport-assignments', action: 'update' },
+      { name: 'transport-assignments.delete', resource: 'transport-assignments', action: 'delete' },
     ];
 
     // Create permissions
@@ -215,6 +233,16 @@ async function createRolesAndPermissions() {
         hierarchy: 10,
         permissionNames: [
           'attendance.read', 'results.read', 'classes.read'
+        ],
+      },
+      {
+        name: 'Transport Admin',
+        description: 'Transport management and driver assignments',
+        hierarchy: 75,
+        permissionNames: [
+          'transports.create', 'transports.read', 'transports.update', 'transports.delete',
+          'drivers.create', 'drivers.read', 'drivers.update', 'drivers.delete',
+          'transport-assignments.create', 'transport-assignments.read', 'transport-assignments.update', 'transport-assignments.delete'
         ],
       },
     ];

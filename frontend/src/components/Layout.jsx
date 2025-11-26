@@ -10,6 +10,8 @@ const Layout = ({ children }) => {
                         location.pathname.startsWith('/student') ||
                         location.pathname.startsWith('/admin') ||
                         location.pathname.startsWith('/parent') ||
+                        location.pathname.startsWith('/librarian') ||
+                        location.pathname.startsWith('/transport') ||
                         location.pathname === '/login-selection';
 
   return (

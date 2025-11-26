@@ -53,6 +53,9 @@ const StudentPortal = () => {
   const [courses, setCourses] = useState([]);
   const [enrolledCourses, setEnrolledCourses] = useState([]);
 
+  // Library state
+  const [borrowings, setBorrowings] = useState([]);
+
 
   const handleLogout = () => {
     logout();
@@ -360,12 +363,13 @@ const StudentPortal = () => {
 
       const headers = { Authorization: `Bearer ${token}` };
       try {
-        const [classesRes, assignmentsRes, noticesRes, questionsRes, coursesRes] = await Promise.all([
+        const [classesRes, assignmentsRes, noticesRes, questionsRes, coursesRes, borrowingsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/classes', { headers }),
           axios.get('http://localhost:5000/api/assignments', { headers }),
           axios.get('http://localhost:5000/api/notices', { headers }),
           axios.get('http://localhost:5000/api/questions', { headers }),
-          axios.get('http://localhost:5000/api/courses', { headers })
+          axios.get('http://localhost:5000/api/courses', { headers }),
+          axios.get('http://localhost:5000/api/borrowings/my', { headers })
         ]);
         const classesData = classesRes.data;
         setClasses(classesData);
@@ -373,6 +377,7 @@ const StudentPortal = () => {
         setNotices(noticesRes.data);
         setQuestions(questionsRes.data);
         setCourses(coursesRes.data);
+        setBorrowings(borrowingsRes.data);
 
         // Get student data and subjects
         if (user && user.role.toLowerCase() === 'student') {
@@ -1555,6 +1560,190 @@ const StudentPortal = () => {
                 </div>
               </div>
             )}
+          </div>
+        );
+      case 'library':
+        return (
+          <div className="space-y-8">
+            {/* Header Section */}
+            <div className="bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden">
+              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute -top-20 -right-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center space-x-4 mb-4">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-3xl">📖</span>
+                  </div>
+                  <div>
+                    <h2 className="text-4xl font-bold mb-2">My Library</h2>
+                    <p className="text-green-100 text-lg">Access books and track your borrowings</p>
+                  </div>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mt-6">
+                  <p className="text-white/90 italic text-lg font-medium">
+                    "A room without books is like a body without a soul."
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📚</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Total Borrowed</h3>
+                    <p className="text-3xl font-bold text-green-500 mt-1">{borrowings.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">📖</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Currently Reading</h3>
+                    <p className="text-3xl font-bold text-blue-500 mt-1">
+                      {borrowings.filter(b => b.status === 'borrowed').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">✅</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Returned</h3>
+                    <p className="text-3xl font-bold text-purple-500 mt-1">
+                      {borrowings.filter(b => b.status === 'returned').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/90 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <span className="text-white text-xl">⏰</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-800 text-lg">Overdue</h3>
+                    <p className="text-3xl font-bold text-orange-500 mt-1">
+                      {borrowings.filter(b => b.status === 'overdue').length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Borrowed Books */}
+            <div className="bg-white/90 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/20">
+              <div className="flex items-center space-x-3 mb-8">
+                <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center">
+                  <span className="text-white text-lg">📚</span>
+                </div>
+                <h3 className="text-2xl font-bold text-gray-800">My Borrowed Books</h3>
+              </div>
+
+              {borrowings.length === 0 ? (
+                <div className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border border-white/20 shadow-2xl">
+                  <div className="w-24 h-24 bg-gradient-to-br from-gray-400 to-gray-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                    <span className="text-4xl">📚</span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-600 mb-3">No Books Borrowed Yet</h3>
+                  <p className="text-gray-500 text-lg max-w-md mx-auto">
+                    You haven't borrowed any books from the library yet. Visit your librarian to borrow books!
+                  </p>
+                  <div className="mt-6 text-6xl">📖</div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {borrowings.map(borrowing => (
+                    <div key={borrowing._id} className="bg-gradient-to-r from-white to-gray-50/50 p-6 rounded-3xl border border-white/50 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3 mb-3">
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-lg ${
+                              borrowing.status === 'borrowed' ? 'bg-gradient-to-br from-blue-500 to-indigo-500' :
+                              borrowing.status === 'returned' ? 'bg-gradient-to-br from-green-500 to-emerald-500' :
+                              'bg-gradient-to-br from-red-500 to-pink-500'
+                            }`}>
+                              <span className="text-white text-lg">
+                                {borrowing.status === 'returned' ? '✅' : borrowing.status === 'overdue' ? '⏰' : '📖'}
+                              </span>
+                            </div>
+                            <div>
+                              <h4 className="text-xl font-bold text-gray-800">{borrowing.book?.title}</h4>
+                              <p className="text-gray-600 font-medium">by {borrowing.book?.author}</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                            <div className="flex items-center space-x-2">
+                              <span className="text-blue-500">📅</span>
+                              <span className="text-gray-700 font-medium">
+                                Borrowed: {new Date(borrowing.borrowDate).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <span className="text-green-500">📅</span>
+                              <span className="text-gray-700 font-medium">
+                                Due: {new Date(borrowing.dueDate).toLocaleDateString()}
+                              </span>
+                            </div>
+                            {borrowing.returnDate && (
+                              <div className="flex items-center space-x-2">
+                                <span className="text-purple-500">📅</span>
+                                <span className="text-gray-700 font-medium">
+                                  Returned: {new Date(borrowing.returnDate).toLocaleDateString()}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex items-center space-x-2">
+                              <span className="text-orange-500">👨‍🏫</span>
+                              <span className="text-gray-700 font-medium">
+                                Issued by: {borrowing.issuedBy?.name}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end space-y-3">
+                          <div className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-bold ${
+                            borrowing.status === 'borrowed' ? 'bg-blue-100 text-blue-800' :
+                            borrowing.status === 'returned' ? 'bg-green-100 text-green-800' :
+                            'bg-red-100 text-red-800'
+                          }`}>
+                            {borrowing.status === 'borrowed' ? '📖 Currently Reading' :
+                             borrowing.status === 'returned' ? '✅ Returned' : '⏰ Overdue'}
+                          </div>
+
+                          {borrowing.status === 'borrowed' && (
+                            <div className="text-right">
+                              <div className="text-sm text-gray-500">
+                                {(() => {
+                                  const daysLeft = Math.ceil((new Date(borrowing.dueDate) - new Date()) / (1000 * 60 * 60 * 24));
+                                  return daysLeft > 0 ? `${daysLeft} days left` : 'Due today!';
+                                })()}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         );
       case 'routine':
@@ -3459,6 +3648,7 @@ const StudentPortal = () => {
               { id: 'assignments', label: 'Assignments', icon: '📝' },
               { id: 'courses', label: 'Courses', icon: '🎓' },
               { id: 'subjects', label: 'Subjects', icon: '📚' },
+              { id: 'library', label: 'Library', icon: '📖' },
               { id: 'routine', label: 'Routine', icon: '📅' },
               { id: 'attendance', label: 'Attendance', icon: '📊' },
               { id: 'grades', label: 'Grades', icon: '📈' },

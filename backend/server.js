@@ -79,6 +79,13 @@ require('./models/RSVP');
 require('./models/AttendanceReport');
 require('./models/Course');
 require('./models/Enrollment');
+require('./models/Librarian');
+require('./models/Book');
+require('./models/Borrowing');
+require('./models/Transport');
+require('./models/Driver');
+require('./models/TransportAssignment');
+require('./models/TransportAdmin');
 
 connectDB();
 connectDB();
@@ -114,6 +121,10 @@ app.use('/api/rsvps', require('./routes/rsvps'));
 app.use('/api/support', require('./routes/support'));
 app.use('/api/courses', require('./routes/courses'));
 app.use('/api/enrollments', require('./routes/enrollments'));
+app.use('/api/librarians', require('./routes/librarians'));
+app.use('/api/books', require('./routes/books'));
+app.use('/api/borrowings', require('./routes/borrowings'));
+app.use('/api/transports', require('./routes/transports'));
 
 // Socket.io connection handling
 const connectedUsers = new Map();

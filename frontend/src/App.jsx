@@ -20,6 +20,10 @@ import About from './components/About';
 import Contact from './components/Contact';
 import Donate from './components/Donate';
 import LoginSelection from './components/LoginSelection';
+import LibrarianLogin from './components/LibrarianLogin';
+import LibrarianPortal from './components/LibrarianPortal';
+import TransportLogin from './components/TransportLogin';
+import TransportPortal from './components/TransportPortal';
 
 function App() {
   return (
@@ -37,6 +41,10 @@ function App() {
           <Route path="/parent/dashboard" element={<ParentPortal />} />
           <Route path="/admin" element={<AdminPortal />} />
           <Route path="/admin-login" element={<AdminLogin />} />
+          <Route path="/librarian" element={<LibrarianPortal />} />
+          <Route path="/librarian-login" element={<LibrarianLogin />} />
+          <Route path="/transport" element={<TransportPortal />} />
+          <Route path="/transport-login" element={<TransportLogin />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/news" element={<News />} />

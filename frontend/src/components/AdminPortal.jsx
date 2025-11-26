@@ -65,6 +65,7 @@ const AdminPortal = () => {
   const [news, setNews] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [students, setStudents] = useState([]);
+  const [librarians, setLibrarians] = useState([]);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -80,6 +81,7 @@ const AdminPortal = () => {
   const [isParentModalOpen, setIsParentModalOpen] = useState(false);
   const [isEditParentModalOpen, setIsEditParentModalOpen] = useState(false);
   const [selectedParent, setSelectedParent] = useState(null);
+  const [selectedLibrarian, setSelectedLibrarian] = useState(null);
   const [holidays, setHolidays] = useState([]);
   const [heroSliders, setHeroSliders] = useState([]);
   const [carousels, setCarousels] = useState([]);
@@ -218,7 +220,7 @@ const AdminPortal = () => {
       }
 
       try {
-        const [noticesRes, newsRes, teachersRes, studentsRes, classesRes, parentsRes, holidaysRes, heroSlidersRes, carouselsRes, subjectsRes, routinesRes] = await Promise.all([
+        const [noticesRes, newsRes, teachersRes, studentsRes, librariansRes, classesRes, parentsRes, holidaysRes, heroSlidersRes, carouselsRes, subjectsRes, routinesRes] = await Promise.all([
           axios.get('http://localhost:5000/api/notices', {
             headers: {
               'Authorization': `Bearer ${token}`
@@ -235,6 +237,11 @@ const AdminPortal = () => {
             }
           }),
           axios.get('http://localhost:5000/api/students', {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          }),
+          axios.get('http://localhost:5000/api/librarians/admin', {
             headers: {
               'Authorization': `Bearer ${token}`
             }
@@ -279,6 +286,7 @@ const AdminPortal = () => {
         setNews(newsRes.data);
         setTeachers(teachersRes.data);
         setStudents(studentsRes.data);
+        setLibrarians(librariansRes.data);
         setClasses(classesRes.data);
         setParents(parentsRes.data);
         setHolidays(holidaysRes.data);
@@ -5291,6 +5299,344 @@ const AdminPortal = () => {
         return <EventManagement />;
       case 'support':
         return <SupportSystem />;
+      case 'add-librarian': {
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => setActiveSection('librarians')}
+                className="mr-4 text-purple-600 hover:text-purple-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Add New Librarian</h2>
+            </div>
+
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              const librarianData = {
+                name: formData.get('name'),
+                email: formData.get('email'),
+                password: formData.get('password'),
+                contactNumber: formData.get('contactNumber')
+              };
+
+              try {
+                const response = await axios.post('http://localhost:5000/api/librarians', librarianData, {
+                  headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                setLibrarians(prev => [...prev, response.data]);
+                alert(`Librarian created successfully! Librarian Code: ${response.data.librarianCode}`);
+                setActiveSection('librarians');
+              } catch (error) {
+                alert(`Failed to create librarian: ${error.response?.data?.error || error.message}`);
+              }
+            }} className="bg-white p-6 rounded-lg shadow max-w-2xl">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Name *
+                  </label>
+                  <input
+                    type="text"
+                    name="name"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Email *
+                  </label>
+                  <input
+                    type="email"
+                    name="email"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Password *
+                  </label>
+                  <input
+                    type="password"
+                    name="password"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Contact Number
+                  </label>
+                  <input
+                    type="text"
+                    name="contactNumber"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-200"
+                >
+                  Create Librarian
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      }
+      case 'edit-librarian': {
+        return (
+          <div>
+            <div className="flex items-center mb-6">
+              <button
+                onClick={() => {
+                  setSelectedLibrarian(null);
+                  setActiveSection('librarians');
+                }}
+                className="mr-4 text-purple-600 hover:text-purple-800"
+              >
+                ← Back
+              </button>
+              <h2 className="text-2xl font-bold">Edit Librarian</h2>
+            </div>
+
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              const librarianData = {
+                name: formData.get('name'),
+                email: formData.get('email'),
+                contactNumber: formData.get('contactNumber'),
+                isActive: formData.get('isActive') === 'on'
+              };
+
+              try {
+                const response = await axios.put(`http://localhost:5000/api/librarians/${selectedLibrarian._id}`, librarianData, {
+                  headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                setLibrarians(prev => prev.map(l => l._id === selectedLibrarian._id ? response.data : l));
+                alert('Librarian updated successfully!');
+                setSelectedLibrarian(null);
+                setActiveSection('librarians');
+              } catch (error) {
+                alert(`Failed to update librarian: ${error.response?.data?.error || error.message}`);
+              }
+            }} className="bg-white p-6 rounded-lg shadow max-w-2xl">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Name *
+                  </label>
+                  <input
+                    type="text"
+                    name="name"
+                    defaultValue={selectedLibrarian?.name || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Email *
+                  </label>
+                  <input
+                    type="email"
+                    name="email"
+                    defaultValue={selectedLibrarian?.email || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Contact Number
+                  </label>
+                  <input
+                    type="text"
+                    name="contactNumber"
+                    defaultValue={selectedLibrarian?.contactNumber || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    name="isActive"
+                    defaultChecked={selectedLibrarian?.isActive ?? true}
+                    className="mr-2"
+                  />
+                  <label className="text-sm font-medium text-gray-700">
+                    Active
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition duration-200"
+                >
+                  Update Librarian
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      }
+      case 'librarians': {
+        return (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <motion.h2
+                className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                Manage Librarians
+              </motion.h2>
+              <motion.button
+                onClick={() => setActiveSection('add-librarian')}
+                className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-6 py-3 rounded-2xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <span className="flex items-center space-x-2">
+                  <span>+</span>
+                  <span>Add Librarian</span>
+                </span>
+              </motion.button>
+            </div>
+
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+            >
+              {librarians.map((librarian, index) => (
+                <motion.div
+                  key={librarian._id}
+                  className="bg-white/95 backdrop-blur-xl p-6 rounded-3xl shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2"
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                >
+                  <div className="flex justify-between items-start mb-6">
+                    <div className="flex-1">
+                      <h3 className="text-xl font-bold text-gray-800 mb-3">{librarian.name}</h3>
+                      <div className="mb-4">
+                        <p className="text-gray-600 text-sm mb-2 flex items-center space-x-2">
+                          <span className="text-blue-500">📚</span>
+                          <span>Librarian Code: {librarian.librarianCode}</span>
+                        </p>
+                        <p className="text-gray-600 text-sm mb-2 flex items-center space-x-2">
+                          <span className="text-green-500">📧</span>
+                          <span>{librarian.email}</span>
+                        </p>
+                        {librarian.contactNumber && (
+                          <p className="text-gray-600 text-sm mb-2 flex items-center space-x-2">
+                            <span className="text-purple-500">📞</span>
+                            <span>{librarian.contactNumber}</span>
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-3">
+                        <motion.span
+                          className={`inline-flex items-center px-3 py-1 text-xs font-semibold rounded-full ${
+                            librarian.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          {librarian.isActive ? '✅ Active' : '🚫 Inactive'}
+                        </motion.span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col space-y-3 ml-6">
+                      <motion.button
+                        onClick={() => {
+                          setSelectedLibrarian(librarian);
+                          setActiveSection('edit-librarian');
+                        }}
+                        className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                        whileHover={{ scale: 1.1, rotate: 5 }}
+                        whileTap={{ scale: 0.9 }}
+                      >
+                        <span className="text-sm">✏️</span>
+                      </motion.button>
+                      <motion.button
+                        onClick={() => {
+                          if (window.confirm('Are you sure you want to delete this librarian? This action cannot be undone.')) {
+                            axios.delete(`http://localhost:5000/api/librarians/${librarian._id}`, {
+                              headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                            }).then(() => {
+                              setLibrarians(prev => prev.filter(l => l._id !== librarian._id));
+                              alert('Librarian deleted successfully!');
+                            }).catch(() => {
+                              alert('Failed to delete librarian');
+                            });
+                          }
+                        }}
+                        className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
+                        whileHover={{ scale: 1.1, rotate: -5 }}
+                        whileTap={{ scale: 0.9 }}
+                      >
+                        <span className="text-sm">🗑️</span>
+                      </motion.button>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+
+            {librarians.length === 0 && (
+              <motion.div
+                className="text-center py-16 bg-white/90 backdrop-blur-xl rounded-3xl border-2 border-dashed border-gray-300 shadow-xl"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.5 }}
+              >
+                <motion.div
+                  className="text-6xl mb-6"
+                  animate={{ rotate: [0, 5, -5, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  📚
+                </motion.div>
+                <h3 className="text-2xl font-bold text-gray-600 mb-3">No Librarians Yet</h3>
+                <p className="text-gray-500 text-sm max-w-xs mx-auto mb-6">
+                  Add librarians to manage the school library system.
+                </p>
+                <motion.button
+                  onClick={() => setActiveSection('add-librarian')}
+                  className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-2xl hover:from-purple-700 hover:to-purple-800 shadow-lg hover:shadow-xl transition-all duration-300 transform"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  Add First Librarian
+                </motion.button>
+              </motion.div>
+            )}
+          </motion.div>
+        );
+      }
       case 'role-management':
         return <RoleManagement />;
       default:
@@ -5339,6 +5685,7 @@ const AdminPortal = () => {
                 { id: 'teachers', label: 'Teachers', icon: '👨‍🏫', color: 'red', section: 'User Management' },
                 { id: 'students', label: 'Students', icon: '👨‍🎓', color: 'red', section: 'User Management' },
                 { id: 'parents', label: 'Parents', icon: '👨‍👩‍👧‍👦', color: 'red', section: 'User Management' },
+                { id: 'librarians', label: 'Librarians', icon: '📚', color: 'red', section: 'User Management' },
                 { id: 'subjects', label: 'Subjects', icon: '📚', color: 'blue', section: 'Academic Management' },
                 { id: 'appoint-teachers', label: 'Teacher Appointments', icon: '👨‍🏫', color: 'blue', section: 'Academic Management' },
                 { id: 'routines', label: 'Class Schedules', icon: '📅', color: 'blue', section: 'Academic Management' },

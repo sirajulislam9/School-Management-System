@@ -23,6 +23,18 @@ const LoginSelection = () => {
           >
             🎓 Student Login
           </button>
+          <button
+            onClick={() => navigate('/librarian-login')}
+            className="block w-80 mx-auto px-8 py-6 bg-green-600 text-white font-semibold rounded-2xl hover:bg-green-700 transition-all duration-300 transform hover:scale-105 shadow-xl text-xl"
+          >
+            📚 Librarian Login
+          </button>
+          <button
+            onClick={() => navigate('/transport-login')}
+            className="block w-80 mx-auto px-8 py-6 bg-orange-600 text-white font-semibold rounded-2xl hover:bg-orange-700 transition-all duration-300 transform hover:scale-105 shadow-xl text-xl"
+          >
+            🚐 Transport Login
+          </button>
         </div>
       </div>
     </div>

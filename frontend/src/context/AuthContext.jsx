@@ -33,6 +33,8 @@ export const AuthProvider = ({ children }) => {
           } else if (payload.role === 'parent' && payload.parentId) {
             userData.parentId = payload.parentId;
             userData.children = payload.children;
+          } else if (payload.role === 'librarian' && payload.librarianCode) {
+            userData.librarianCode = payload.librarianCode;
           }
 
           setUser(userData);

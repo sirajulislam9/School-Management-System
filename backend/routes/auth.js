@@ -18,7 +18,7 @@ router.post('/register', auth, async (req, res) => {
 
   try {
     // Validate role
-    if (!['admin', 'academic_manager'].includes(role)) {
+    if (!['admin', 'academic_manager', 'transport admin'].includes(role)) {
       return res.status(400).json({ error: 'Invalid role specified' });
     }
 
@@ -61,8 +61,8 @@ router.post('/register', auth, async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-  const { email, password, studentId, teacherId, parentId } = req.body;
-  console.log('Backend: Login attempt received:', { email, studentId, teacherId, parentId, hasPassword: !!password }); // Debug log
+  const { email, password, studentId, teacherId, parentId, librarianCode, transportAdminCode } = req.body;
+  console.log('Backend: Login attempt received:', { email, studentId, teacherId, parentId, librarianCode, hasPassword: !!password }); // Debug log
 
   // Validate that password is provided
   if (!password) {
@@ -99,6 +99,24 @@ router.post('/login', async (req, res) => {
       if (parent) {
         user = await User.findById(parent.user);
         console.log('User found by parent ID:', user ? user._id : 'not found'); // Debug log
+      }
+    } else if (librarianCode) {
+      // If librarianCode is provided, find user by librarian code
+      const Librarian = require('../models/Librarian');
+      const librarian = await Librarian.findOne({ librarianCode });
+      console.log('Librarian lookup result:', librarian); // Debug log
+      if (librarian) {
+        user = await User.findById(librarian.user);
+        console.log('User found by librarian code:', user ? user._id : 'not found'); // Debug log
+      }
+    } else if (transportAdminCode) {
+      // If transportAdminCode is provided, find user by transport admin code
+      const TransportAdmin = require('../models/TransportAdmin');
+      const transportAdmin = await TransportAdmin.findOne({ transportAdminCode });
+      console.log('Transport Admin lookup result:', transportAdmin); // Debug log
+      if (transportAdmin) {
+        user = await User.findById(transportAdmin.user);
+        console.log('User found by transport admin code:', user ? user._id : 'not found'); // Debug log
       }
     } else if (req.body.role === 'parent') {
       // Parent login - find by email only
@@ -160,6 +178,20 @@ router.post('/login', async (req, res) => {
         responseData.user.children = parent.children;
         tokenPayload.parentId = parent._id;
         tokenPayload.children = parent.children;
+      }
+    } else if (roleName.toLowerCase() === 'librarian') {
+      const Librarian = require('../models/Librarian');
+      const librarian = await Librarian.findOne({ user: user._id });
+      if (librarian) {
+        responseData.user.librarianCode = librarian.librarianCode;
+        tokenPayload.librarianCode = librarian.librarianCode;
+      }
+    } else if (roleName.toLowerCase() === 'transport admin') {
+      const TransportAdmin = require('../models/TransportAdmin');
+      const transportAdmin = await TransportAdmin.findOne({ user: user._id });
+      if (transportAdmin) {
+        responseData.user.transportAdminCode = transportAdmin.transportAdminCode;
+        tokenPayload.transportAdminCode = transportAdmin.transportAdminCode;
       }
     }
 
@@ -326,7 +358,7 @@ router.get('/users', auth, async (req, res) => {
 router.get('/users/admins', auth, requireHierarchy(80), async (req, res) => {
   try {
     const adminRoles = await Role.find({
-      name: { $in: ['Super Admin', 'Admin', 'Librarian', 'Driver', 'Accountant'] }
+      name: { $in: ['Super Admin', 'Admin', 'Librarian', 'Driver', 'Accountant', 'Transport Admin'] }
     });
 
     const adminRoleIds = adminRoles.map(role => role._id);

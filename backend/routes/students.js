@@ -98,6 +98,17 @@ router.get('/', auth, async (req, res) => {
         .populate('subjects.subject')
         .sort({ rollNumber: 1 });
       res.json(students);
+    } else if (req.user.role === 'Librarian') {
+      // Librarian can see all active students for borrowing purposes
+      let query = { isActive: true };
+      if (classLevel) query.class = classLevel;
+      if (section) query.section = section;
+
+      const students = await Student.find(query)
+        .populate('user', 'name email')
+        .populate('subjects.subject')
+        .sort({ name: 1 });
+      res.json(students);
     } else {
       return res.status(403).json({ error: 'Not authorized' });
     }

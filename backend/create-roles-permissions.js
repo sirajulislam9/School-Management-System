@@ -236,7 +236,17 @@ async function createRolesAndPermissions() {
         ],
       },
       {
-        name: 'Transport Admin',
+        name: 'librarian',
+        description: 'Library management and book circulation',
+        hierarchy: 65,
+        permissionNames: [
+          'books.create', 'books.read', 'books.update', 'books.delete',
+          'borrowings.create', 'borrowings.read', 'borrowings.update', 'borrowings.delete',
+          'users.read', 'classes.read'
+        ],
+      },
+      {
+        name: 'transport admin',
         description: 'Transport management and driver assignments',
         hierarchy: 75,
         permissionNames: [

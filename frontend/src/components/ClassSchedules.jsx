@@ -1110,6 +1110,28 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const periods = [1, 2, 3, 4, 5, 6];
 
+  // Color coding for subjects
+  const subjectColors = [
+    'bg-blue-50 border-blue-200 text-blue-800',
+    'bg-green-50 border-green-200 text-green-800',
+    'bg-purple-50 border-purple-200 text-purple-800',
+    'bg-yellow-50 border-yellow-200 text-yellow-800',
+    'bg-pink-50 border-pink-200 text-pink-800',
+    'bg-indigo-50 border-indigo-200 text-indigo-800',
+    'bg-red-50 border-red-200 text-red-800',
+    'bg-orange-50 border-orange-200 text-orange-800',
+    'bg-teal-50 border-teal-200 text-teal-800',
+    'bg-cyan-50 border-cyan-200 text-cyan-800'
+  ];
+
+  const getSubjectColor = (subjectName) => {
+    let hash = 0;
+    for (let i = 0; i < subjectName.length; i++) {
+      hash = subjectName.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return subjectColors[Math.abs(hash) % subjectColors.length];
+  };
+
   const getClassesToShow = () => {
     if (selectedClass) {
       return classes.filter(cls => cls.level === selectedClass);
@@ -1136,10 +1158,10 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className="border border-gray-300 px-4 py-2 bg-gray-50">Period</th>
-                    <th className="border border-gray-300 px-4 py-2 bg-gray-50">Time</th>
+                    <th className="border border-gray-300 px-4 py-3 bg-gray-50 font-semibold">Period</th>
+                    <th className="border border-gray-300 px-4 py-3 bg-gray-50 font-semibold">Time</th>
                     {daysOfWeek.map(day => (
-                      <th key={day} className="border border-gray-300 px-4 py-2 bg-gray-50">{day}</th>
+                      <th key={day} className="border border-gray-300 px-4 py-3 bg-gray-50 font-semibold">{day}</th>
                     ))}
                   </tr>
                 </thead>
@@ -1156,38 +1178,44 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
 
                     return (
                       <tr key={period}>
-                        <td className="border border-gray-300 px-4 py-2 text-center font-medium">
+                        <td className="border border-gray-300 px-4 py-4 text-center font-medium bg-gray-50">
                           Period {period}
                         </td>
-                        <td className="border border-gray-300 px-4 py-2 text-center text-sm">
+                        <td className="border border-gray-300 px-4 py-4 text-center text-sm bg-gray-50">
                           {periodTimes[period]}
                         </td>
                         {daysOfWeek.map(day => {
                           const routine = getRoutineForSlot(cls.level, selectedSection || 'A', day, period);
                           return (
-                            <td key={day} className="border border-gray-300 px-2 py-2">
+                            <td key={day} className="border border-gray-300 px-2 py-2 min-h-[120px] align-top">
                               {routine ? (
-                                <div className="p-2 rounded text-sm">
-                                  <div className="font-medium">{routine.subject.name}</div>
-                                  <div className="text-gray-600">{routine.teacher.name}</div>
-                                  <div className="text-gray-500">Room {routine.room}</div>
-                                  <div className="flex space-x-1 mt-1">
+                                <div className={`p-3 rounded-lg border-2 text-sm h-full flex flex-col justify-between ${getSubjectColor(routine.subject.name)}`}>
+                                  <div>
+                                    <div className="font-bold text-base mb-1">{routine.subject.name}</div>
+                                    <div className="text-gray-700 font-medium">{routine.teacher.name}</div>
+                                    <div className="text-gray-600">Room {routine.room}</div>
+                                  </div>
+                                  <div className="flex space-x-2 mt-2 pt-2 border-t border-current border-opacity-20">
                                     <button
                                       onClick={() => onEdit(routine)}
-                                      className="text-blue-600 hover:text-blue-800 text-xs"
+                                      className="text-blue-600 hover:text-blue-800 text-sm hover:bg-blue-100 px-2 py-1 rounded transition-colors"
+                                      title="Edit"
                                     >
                                       ✏️
                                     </button>
                                     <button
                                       onClick={() => onDelete(routine._id)}
-                                      className="text-red-600 hover:text-red-800 text-xs"
+                                      className="text-red-600 hover:text-red-800 text-sm hover:bg-red-100 px-2 py-1 rounded transition-colors"
+                                      title="Delete"
                                     >
                                       🗑️
                                     </button>
                                   </div>
                                 </div>
                               ) : (
-                                <div className="text-gray-400 text-sm text-center">-</div>
+                                <div className="h-full flex items-center justify-center text-gray-400 text-sm bg-gray-50 rounded-lg border-2 border-gray-200 border-dashed min-h-[120px]">
+                                  -
+                                </div>
                               )}
                             </td>
                           );
@@ -1208,6 +1236,28 @@ const WeeklyScheduleView = ({ routines, selectedClass, selectedSection, classes,
 // DailyScheduleView Component
 const DailyScheduleView = ({ routines, selectedDay, selectedClass, selectedSection, classes, onEdit, onDelete }) => {
   const periods = [1, 2, 3, 4, 5, 6];
+
+  // Color coding for subjects
+  const subjectColors = [
+    'bg-blue-50 border-blue-200 text-blue-800',
+    'bg-green-50 border-green-200 text-green-800',
+    'bg-purple-50 border-purple-200 text-purple-800',
+    'bg-yellow-50 border-yellow-200 text-yellow-800',
+    'bg-pink-50 border-pink-200 text-pink-800',
+    'bg-indigo-50 border-indigo-200 text-indigo-800',
+    'bg-red-50 border-red-200 text-red-800',
+    'bg-orange-50 border-orange-200 text-orange-800',
+    'bg-teal-50 border-teal-200 text-teal-800',
+    'bg-cyan-50 border-cyan-200 text-cyan-800'
+  ];
+
+  const getSubjectColor = (subjectName) => {
+    let hash = 0;
+    for (let i = 0; i < subjectName.length; i++) {
+      hash = subjectName.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return subjectColors[Math.abs(hash) % subjectColors.length];
+  };
 
   const getClassesToShow = () => {
     if (selectedClass) {
@@ -1234,10 +1284,10 @@ const DailyScheduleView = ({ routines, selectedDay, selectedClass, selectedSecti
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="border border-gray-300 px-4 py-2 bg-gray-50">Period</th>
-                  <th className="border border-gray-300 px-4 py-2 bg-gray-50">Time</th>
+                  <th className="border border-gray-300 px-4 py-3 bg-gray-50 font-semibold">Period</th>
+                  <th className="border border-gray-300 px-4 py-3 bg-gray-50 font-semibold">Time</th>
                   {getClassesToShow().map(cls => (
-                    <th key={cls._id} className="border border-gray-300 px-4 py-2 bg-gray-50">
+                    <th key={cls._id} className="border border-gray-300 px-4 py-3 bg-gray-50 font-semibold">
                       Class {cls.level}
                     </th>
                   ))}
@@ -1256,38 +1306,44 @@ const DailyScheduleView = ({ routines, selectedDay, selectedClass, selectedSecti
 
                   return (
                     <tr key={period}>
-                      <td className="border border-gray-300 px-4 py-2 text-center font-medium">
+                      <td className="border border-gray-300 px-4 py-4 text-center font-medium bg-gray-50">
                         Period {period}
                       </td>
-                      <td className="border border-gray-300 px-4 py-2 text-center text-sm">
+                      <td className="border border-gray-300 px-4 py-4 text-center text-sm bg-gray-50">
                         {periodTimes[period]}
                       </td>
                       {getClassesToShow().map(cls => {
                         const routine = getRoutineForSlot(cls.level, selectedSection || 'A', period);
                         return (
-                          <td key={cls._id} className="border border-gray-300 px-2 py-2">
+                          <td key={cls._id} className="border border-gray-300 px-2 py-2 min-h-[120px] align-top">
                             {routine ? (
-                              <div className="bg-green-50 p-2 rounded text-sm">
-                                <div className="font-medium">{routine.subject.name}</div>
-                                <div className="text-gray-600">{routine.teacher.name}</div>
-                                <div className="text-gray-500">Room {routine.room}</div>
-                                <div className="flex space-x-1 mt-1">
+                              <div className={`p-3 rounded-lg border-2 text-sm h-full flex flex-col justify-between ${getSubjectColor(routine.subject.name)}`}>
+                                <div>
+                                  <div className="font-bold text-base mb-1">{routine.subject.name}</div>
+                                  <div className="text-gray-700 font-medium">{routine.teacher.name}</div>
+                                  <div className="text-gray-600">Room {routine.room}</div>
+                                </div>
+                                <div className="flex space-x-2 mt-2 pt-2 border-t border-current border-opacity-20">
                                   <button
                                     onClick={() => onEdit(routine)}
-                                    className="text-blue-600 hover:text-blue-800 text-xs"
+                                    className="text-blue-600 hover:text-blue-800 text-sm hover:bg-blue-100 px-2 py-1 rounded transition-colors"
+                                    title="Edit"
                                   >
                                     ✏️
                                   </button>
                                   <button
                                     onClick={() => onDelete(routine._id)}
-                                    className="text-red-600 hover:text-red-800 text-xs"
+                                    className="text-red-600 hover:text-red-800 text-sm hover:bg-red-100 px-2 py-1 rounded transition-colors"
+                                    title="Delete"
                                   >
                                     🗑️
                                   </button>
                                 </div>
                               </div>
                             ) : (
-                              <div className="text-gray-400 text-sm text-center">-</div>
+                              <div className="h-full flex items-center justify-center text-gray-400 text-sm bg-gray-50 rounded-lg border-2 border-gray-200 border-dashed min-h-[120px]">
+                                -
+                              </div>
                             )}
                           </td>
                         );

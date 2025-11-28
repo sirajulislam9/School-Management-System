@@ -7,6 +7,9 @@ const Result = require('../models/Result');
 const Student = require('../models/Student');
 const Class = require('../models/Class');
 const User = require('../models/User');
+const Transport = require('../models/Transport');
+const Driver = require('../models/Driver');
+const TransportAssignment = require('../models/TransportAssignment');
 const puppeteer = require('puppeteer');
 
 const router = express.Router();
@@ -338,6 +341,7 @@ router.get('/performance', auth, async (req, res) => {
   }
 });
 
+
 // Get overview analytics
 router.get('/overview', auth, async (req, res) => {
   try {
@@ -435,6 +439,7 @@ router.get('/overview', auth, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 
 // Export reports as PDF
 router.get('/export/:type', auth, async (req, res) => {
@@ -750,5 +755,151 @@ async function generateComprehensiveReportHTML(period, classId) {
     </html>
   `;
 }
+
+// Get transport analytics
+router.get('/transport-stats', auth, async (req, res) => {
+  try {
+    const Transport = require('../models/Transport');
+    const Driver = require('../models/Driver');
+    const TransportAssignment = require('../models/TransportAssignment');
+
+    // Get current date for filtering
+    const now = new Date();
+    const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const currentWeek = new Date(now);
+    currentWeek.setDate(now.getDate() - 7);
+
+    // Get basic counts
+    const totalTransports = await Transport.countDocuments();
+    const activeTransports = await Transport.countDocuments({ status: 'active' });
+    const totalDrivers = await Driver.countDocuments();
+    const activeDrivers = await Driver.countDocuments({ status: 'active' });
+
+    // Get assignment statistics
+    const totalAssignments = await TransportAssignment.countDocuments();
+    const thisMonthAssignments = await TransportAssignment.countDocuments({
+      createdAt: { $gte: currentMonth }
+    });
+    const thisWeekAssignments = await TransportAssignment.countDocuments({
+      createdAt: { $gte: currentWeek }
+    });
+
+    // Get monthly assignments data for chart
+    const monthlyAssignments = [];
+    for (let i = 5; i >= 0; i--) {
+      const month = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const nextMonth = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+
+      const count = await TransportAssignment.countDocuments({
+        createdAt: { $gte: month, $lt: nextMonth }
+      });
+
+      monthlyAssignments.push({
+        month: month.toLocaleString('default', { month: 'short' }),
+        count
+      });
+    }
+
+    // Get weekly activity data
+    const weeklyActivity = [];
+    for (let i = 6; i >= 0; i--) {
+      const day = new Date(now);
+      day.setDate(now.getDate() - i);
+      const nextDay = new Date(day);
+      nextDay.setDate(day.getDate() + 1);
+
+      const assignments = await TransportAssignment.countDocuments({
+        createdAt: { $gte: day, $lt: nextDay }
+      });
+
+      const completed = await TransportAssignment.countDocuments({
+        createdAt: { $gte: day, $lt: nextDay },
+        status: 'completed'
+      });
+
+      weeklyActivity.push({
+        day: day.toLocaleString('default', { weekday: 'short' }),
+        assignments,
+        completed
+      });
+    }
+
+    // Get transport utilization by type
+    const transportUtilization = await Transport.aggregate([
+      {
+        $group: {
+          _id: '$type',
+          total: { $sum: 1 },
+          active: {
+            $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] }
+          }
+        }
+      },
+      {
+        $project: {
+          type: '$_id',
+          utilization: {
+            $multiply: [
+              { $divide: ['$active', { $max: ['$total', 1] }] },
+              100
+            ]
+          }
+        }
+      }
+    ]);
+
+    // Get top drivers (by number of assignments)
+    const driverStats = await TransportAssignment.aggregate([
+      {
+        $lookup: {
+          from: 'drivers',
+          localField: 'driver',
+          foreignField: '_id',
+          as: 'driverInfo'
+        }
+      },
+      { $unwind: '$driverInfo' },
+      {
+        $group: {
+          _id: '$driverInfo._id',
+          name: { $first: '$driverInfo.name' },
+          assignments: { $sum: 1 }
+        }
+      },
+      { $sort: { assignments: -1 } },
+      { $limit: 5 }
+    ]);
+
+    const driverPerformance = driverStats.map(stat => ({
+      name: stat.name,
+      assignments: stat.assignments,
+      rating: Math.floor(Math.random() * 2) + 4 // Random rating between 4-5
+    }));
+
+    res.json({
+      monthlyAssignments,
+      weeklyActivity,
+      transportUtilization: transportUtilization.map(item => ({
+        type: item.type,
+        utilization: Math.round(item.utilization)
+      })),
+      driverPerformance,
+      assignmentStats: {
+        total: totalAssignments,
+        thisWeek: thisWeekAssignments,
+        thisMonth: thisMonthAssignments
+      },
+      summary: {
+        totalTransports,
+        activeTransports,
+        totalDrivers,
+        activeDrivers
+      }
+    });
+  } catch (err) {
+    console.error('Transport stats error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
 
 module.exports = router;

@@ -35,6 +35,8 @@ export const AuthProvider = ({ children }) => {
             userData.children = payload.children;
           } else if (payload.role === 'librarian' && payload.librarianCode) {
             userData.librarianCode = payload.librarianCode;
+          } else if ((payload.role === 'Transport Admin' || payload.role === 'transport admin') && payload.transportAdminCode) {
+            userData.transportAdminCode = payload.transportAdminCode;
           }
 
           setUser(userData);
@@ -81,6 +83,11 @@ export const AuthProvider = ({ children }) => {
         loginPayload = { email: loginData.email, password: loginData.password };
       }
 
+      // For transport admin login, if transportAdminCode is provided, use it
+      if (loginData.transportAdminCode) {
+        loginPayload = { transportAdminCode: loginData.transportAdminCode, password: loginData.password };
+      }
+
       const res = await axios.post('http://localhost:5000/api/auth/login', loginPayload);
       console.log('AuthContext: Login response received:', res.status, res.data);
       setToken(res.data.token);
@@ -107,7 +114,8 @@ export const AuthProvider = ({ children }) => {
       'Accountant': ['fees.create', 'fees.read', 'fees.update', 'fees.delete', 'users.read', 'classes.read', 'attendance.read', 'analytics.read'],
       'Teacher': ['attendance.create', 'attendance.read', 'attendance.update', 'results.create', 'results.read', 'results.update', 'classes.read', 'users.read'],
       'Student': ['attendance.read', 'results.read', 'classes.read'],
-      'Parent': ['attendance.read', 'results.read', 'classes.read']
+      'Parent': ['attendance.read', 'results.read', 'classes.read'],
+      'Transport Admin': ['transports.create', 'transports.read', 'transports.update', 'transports.delete', 'drivers.create', 'drivers.read', 'drivers.update', 'drivers.delete', 'assignments.create', 'assignments.read', 'assignments.update', 'assignments.delete', 'analytics.read']
     };
 
     if (!user || !user.role) return false;
@@ -125,6 +133,7 @@ export const AuthProvider = ({ children }) => {
     const hierarchyLevels = {
       'Super Admin': 100,
       'Accountant': 80,
+      'Transport Admin': 70,
       'Teacher': 60,
       'Student': 20,
       'Parent': 10

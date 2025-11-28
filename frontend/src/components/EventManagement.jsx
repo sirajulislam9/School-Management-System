@@ -124,102 +124,243 @@ const EventManagement = () => {
       current.setDate(current.getDate() + 1);
     }
 
+    // Color coding for event types
+    const getEventTypeColor = (type) => {
+      const colors = {
+        meeting: 'bg-blue-100 border-blue-300 text-blue-800 hover:bg-blue-200',
+        function: 'bg-green-100 border-green-300 text-green-800 hover:bg-green-200',
+        event: 'bg-purple-100 border-purple-300 text-purple-800 hover:bg-purple-200',
+        workshop: 'bg-orange-100 border-orange-300 text-orange-800 hover:bg-orange-200',
+        seminar: 'bg-indigo-100 border-indigo-300 text-indigo-800 hover:bg-indigo-200',
+        sports: 'bg-red-100 border-red-300 text-red-800 hover:bg-red-200',
+        cultural: 'bg-pink-100 border-pink-300 text-pink-800 hover:bg-pink-200',
+        other: 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-200'
+      };
+      return colors[type] || colors.other;
+    };
+
     return (
-      <div>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+        className="space-y-6"
+      >
+        {/* Header with Navigation */}
         <div className="flex items-center justify-between mb-6">
-          <button
+          <motion.button
             onClick={() => setActiveSection('list')}
-            className="text-blue-600 hover:text-blue-800"
+            className="flex items-center space-x-2 text-blue-600 hover:text-blue-800 transition-colors px-4 py-2 rounded-lg hover:bg-blue-50"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
           >
-            ← Back to List
-          </button>
-          <h3 className="text-2xl font-bold">
+            <span>←</span>
+            <span>Back to List</span>
+          </motion.button>
+          <motion.h3
+            className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.2 }}
+          >
             {currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-          </h3>
-          <div></div>
+          </motion.h3>
+          <div className="w-24"></div> {/* Spacer for centering */}
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6">
-          {/* Calendar Header */}
-          <div className="grid grid-cols-7 gap-2 mb-4">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-              <div key={day} className="text-center font-semibold text-gray-600 py-2">
-                {day}
+        {/* Event Type Legend */}
+        <motion.div
+          className="bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 p-6"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+        >
+          <h4 className="text-lg font-bold text-gray-800 mb-4">Event Types Legend</h4>
+          <div className="flex flex-wrap gap-3">
+            {[
+              { type: 'meeting', label: 'Meeting', color: 'bg-blue-100 border-blue-300 text-blue-800' },
+              { type: 'function', label: 'Function', color: 'bg-green-100 border-green-300 text-green-800' },
+              { type: 'event', label: 'Event', color: 'bg-purple-100 border-purple-300 text-purple-800' },
+              { type: 'workshop', label: 'Workshop', color: 'bg-orange-100 border-orange-300 text-orange-800' },
+              { type: 'seminar', label: 'Seminar', color: 'bg-indigo-100 border-indigo-300 text-indigo-800' },
+              { type: 'sports', label: 'Sports', color: 'bg-red-100 border-red-300 text-red-800' },
+              { type: 'cultural', label: 'Cultural', color: 'bg-pink-100 border-pink-300 text-pink-800' },
+              { type: 'other', label: 'Other', color: 'bg-gray-100 border-gray-300 text-gray-800' }
+            ].map(({ type, label, color }) => (
+              <div key={type} className="flex items-center space-x-2">
+                <div className={`w-4 h-4 rounded border ${color}`}></div>
+                <span className="text-sm font-medium text-gray-700">{label}</span>
               </div>
             ))}
+          </div>
+        </motion.div>
+
+        {/* Enhanced Calendar */}
+        <motion.div
+          className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 overflow-hidden"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.4 }}
+        >
+          {/* Calendar Header */}
+          <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4">
+            <div className="grid grid-cols-7 gap-2">
+              {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => (
+                <div key={day} className="text-center font-bold text-white py-3 text-sm">
+                  {day.slice(0, 3)}
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Calendar Grid */}
-          <div className="grid grid-cols-7 gap-2">
-            {calendarDays.map((day, index) => {
-              const dateKey = day.toDateString();
-              const dayEvents = eventsByDate[dateKey] || [];
-              const isCurrentMonth = day.getMonth() === currentMonth;
-              const isToday = day.toDateString() === new Date().toDateString();
+          <div className="p-4">
+            <div className="grid grid-cols-7 gap-3">
+              {calendarDays.map((day, index) => {
+                const dateKey = day.toDateString();
+                const dayEvents = eventsByDate[dateKey] || [];
+                const isCurrentMonth = day.getMonth() === currentMonth;
+                const isToday = day.toDateString() === new Date().toDateString();
 
-              return (
-                <div
-                  key={index}
-                  className={`min-h-[100px] border rounded-lg p-2 ${
-                    isCurrentMonth ? 'bg-white' : 'bg-gray-50'
-                  } ${isToday ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}
-                >
-                  <div className={`text-sm font-medium mb-1 ${
-                    isCurrentMonth ? 'text-gray-900' : 'text-gray-400'
-                  } ${isToday ? 'text-blue-600' : ''}`}>
-                    {day.getDate()}
-                  </div>
-                  <div className="space-y-1">
-                    {dayEvents.slice(0, 2).map(event => (
-                      <div
-                        key={event._id}
-                        className="text-xs bg-blue-100 text-blue-800 rounded px-1 py-0.5 truncate cursor-pointer hover:bg-blue-200"
-                        title={event.title}
-                        onClick={() => handleViewRsvps(event)}
-                      >
-                        {event.title}
-                      </div>
-                    ))}
-                    {dayEvents.length > 2 && (
-                      <div className="text-xs text-gray-500">
-                        +{dayEvents.length - 2} more
-                      </div>
+                return (
+                  <motion.div
+                    key={index}
+                    className={`min-h-[140px] border-2 rounded-2xl p-3 transition-all duration-300 ${
+                      isCurrentMonth
+                        ? isToday
+                          ? 'border-indigo-500 bg-gradient-to-br from-indigo-50 to-purple-50 shadow-lg'
+                          : 'border-gray-200 bg-white hover:border-indigo-300 hover:shadow-md'
+                        : 'border-gray-100 bg-gray-50/50'
+                    }`}
+                    whileHover={isCurrentMonth ? { scale: 1.02 } : {}}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <div className={`text-lg font-bold mb-2 ${
+                      isCurrentMonth
+                        ? isToday
+                          ? 'text-indigo-600'
+                          : 'text-gray-900'
+                        : 'text-gray-400'
+                    }`}>
+                      {day.getDate()}
+                    </div>
+                    <div className="space-y-2 flex-1">
+                      {dayEvents.slice(0, 3).map((event, eventIndex) => (
+                        <motion.div
+                          key={event._id}
+                          className={`text-xs border rounded-lg px-2 py-1.5 cursor-pointer transition-all duration-200 truncate ${getEventTypeColor(event.type)}`}
+                          title={`${event.title} (${event.startTime} - ${event.endTime}) - ${event.location}`}
+                          onClick={() => handleViewRsvps(event)}
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: eventIndex * 0.1 }}
+                          whileHover={{ scale: 1.05, y: -1 }}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          <div className="font-medium truncate">{event.title}</div>
+                          <div className="text-xs opacity-75">{event.startTime}</div>
+                        </motion.div>
+                      ))}
+                      {dayEvents.length > 3 && (
+                        <motion.div
+                          className="text-xs text-gray-500 bg-gray-100 rounded px-2 py-1 text-center cursor-pointer hover:bg-gray-200 transition-colors"
+                          onClick={() => {
+                            // Could expand to show all events for this day
+                            const dateKey = day.toDateString();
+                            alert(`Events on ${day.toLocaleDateString()}:\n${eventsByDate[dateKey].map(e => `- ${e.title} (${e.startTime})`).join('\n')}`);
+                          }}
+                          whileHover={{ scale: 1.05 }}
+                        >
+                          +{dayEvents.length - 3} more events
+                        </motion.div>
+                      )}
+                      {dayEvents.length === 0 && isCurrentMonth && (
+                        <div className="text-xs text-gray-400 italic text-center py-2">
+                          No events
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Enhanced Events Summary */}
+        <motion.div
+          className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 p-6"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+        >
+          <div className="flex items-center justify-between mb-6">
+            <h4 className="text-xl font-bold text-gray-800">Events This Month</h4>
+            <div className="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-sm font-medium">
+              {monthEvents.length} events
+            </div>
+          </div>
+          <div className="space-y-3 max-h-96 overflow-y-auto">
+            {monthEvents.map((event, index) => (
+              <motion.div
+                key={event._id}
+                className="flex items-center justify-between p-4 bg-gradient-to-r from-gray-50 to-white rounded-2xl border border-gray-100 hover:border-indigo-200 hover:shadow-md transition-all duration-300"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.05 }}
+                whileHover={{ scale: 1.01 }}
+              >
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-2">
+                    <h5 className="font-bold text-gray-800">{event.title}</h5>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getEventTypeColor(event.type)}`}>
+                      {event.type}
+                    </span>
+                    {event.isActive ? (
+                      <span className="px-2 py-1 rounded-full text-xs bg-green-100 text-green-800 font-medium">Active</span>
+                    ) : (
+                      <span className="px-2 py-1 rounded-full text-xs bg-red-100 text-red-800 font-medium">Inactive</span>
                     )}
                   </div>
+                  <div className="text-sm text-gray-600 space-y-1">
+                    <div className="flex items-center gap-4">
+                      <span>📅 {new Date(event.date).toLocaleDateString()}</span>
+                      <span>🕐 {event.startTime} - {event.endTime}</span>
+                      <span>📍 {event.location}</span>
+                    </div>
+                    {event.capacity && <div>👥 Capacity: {event.capacity}</div>}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Events Summary */}
-        <div className="mt-6 bg-white rounded-lg shadow p-6">
-          <h4 className="text-lg font-semibold mb-4">Events This Month ({monthEvents.length})</h4>
-          <div className="space-y-2">
-            {monthEvents.map(event => (
-              <div key={event._id} className="flex items-center justify-between p-3 bg-gray-50 rounded">
-                <div>
-                  <h5 className="font-medium">{event.title}</h5>
-                  <p className="text-sm text-gray-600">
-                    {new Date(event.date).toLocaleDateString()} • {event.startTime} - {event.endTime}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-gray-600">
-                    RSVPs: {event.confirmedCount}/{event.rsvpCount}
-                  </span>
-                  <button
+                <div className="flex items-center gap-3 ml-4">
+                  <div className="text-center">
+                    <div className="text-lg font-bold text-indigo-600">{event.confirmedCount}</div>
+                    <div className="text-xs text-gray-500">Confirmed</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-lg font-bold text-gray-600">/{event.rsvpCount}</div>
+                    <div className="text-xs text-gray-500">Total RSVPs</div>
+                  </div>
+                  <motion.button
                     onClick={() => handleViewRsvps(event)}
-                    className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
+                    className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm rounded-xl hover:from-indigo-700 hover:to-purple-700 shadow-lg hover:shadow-xl transition-all duration-300"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
                   >
-                    View
-                  </button>
+                    View RSVPs
+                  </motion.button>
                 </div>
-              </div>
+              </motion.div>
             ))}
+            {monthEvents.length === 0 && (
+              <div className="text-center py-12">
+                <div className="text-4xl mb-4">📅</div>
+                <h3 className="text-lg font-bold text-gray-600 mb-2">No events this month</h3>
+                <p className="text-gray-500 text-sm">Events will appear here when scheduled.</p>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
     );
   };
 

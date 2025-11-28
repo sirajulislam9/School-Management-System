@@ -295,16 +295,22 @@ const ExamSchedules = () => {
     title: `${schedule.subject.name} - ${schedule.class.name}${schedule.section ? ` ${schedule.section}` : ''}`,
     start: new Date(`${schedule.date.split('T')[0]}T${schedule.startTime}`),
     end: new Date(`${schedule.date.split('T')[0]}T${schedule.endTime}`),
-    backgroundColor: schedule.examType === 'final' ? '#EF4444' :
-                    schedule.examType === 'quiz' ? '#10B981' :
-                    schedule.examType === 'practical' ? '#F59E0B' : '#3B82F6',
-    borderColor: schedule.examType === 'final' ? '#DC2626' :
-                 schedule.examType === 'quiz' ? '#059669' :
-                 schedule.examType === 'practical' ? '#D97706' : '#2563EB',
+    backgroundColor: schedule.examType === 'final' ? '#DC2626' :
+                    schedule.examType === 'quiz' ? '#059669' :
+                    schedule.examType === 'practical' ? '#D97706' : '#2563EB',
+    borderColor: schedule.examType === 'final' ? '#B91C1C' :
+                  schedule.examType === 'quiz' ? '#047857' :
+                  schedule.examType === 'practical' ? '#B45309' : '#1D4ED8',
     textColor: '#FFFFFF',
     extendedProps: {
-      schedule: schedule
-    }
+      schedule: schedule,
+      examType: schedule.examType,
+      room: schedule.room,
+      proctor: schedule.proctor.name,
+      status: schedule.status
+    },
+    className: `exam-event-${schedule.examType} exam-status-${schedule.status}`,
+    display: 'block'
   }));
 
 
@@ -469,6 +475,29 @@ const ExamSchedules = () => {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.5 }}
             >
+              {/* Legend */}
+              <div className="mb-6 bg-white/90 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
+                <h4 className="text-lg font-bold text-gray-800 mb-4">Exam Types Legend</h4>
+                <div className="flex flex-wrap gap-4">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 bg-blue-600 rounded"></div>
+                    <span className="text-sm font-medium text-gray-700">Midterm</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 bg-red-600 rounded"></div>
+                    <span className="text-sm font-medium text-gray-700">Final</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 bg-green-600 rounded"></div>
+                    <span className="text-sm font-medium text-gray-700">Quiz</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 bg-orange-600 rounded"></div>
+                    <span className="text-sm font-medium text-gray-700">Practical</span>
+                  </div>
+                </div>
+              </div>
+
               <div className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
                 <FullCalendar
                   plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
@@ -487,6 +516,67 @@ const ExamSchedules = () => {
                     week: 'Week',
                     day: 'Day'
                   }}
+                  eventMouseEnter={(info) => {
+                    const schedule = info.event.extendedProps.schedule;
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'calendar-tooltip';
+                    tooltip.innerHTML = `
+                      <div class="bg-gray-900 text-white p-3 rounded-lg shadow-lg text-sm max-w-xs">
+                        <div class="font-bold mb-2">${schedule.subject.name}</div>
+                        <div class="space-y-1">
+                          <div><span class="font-medium">Class:</span> ${schedule.class.name}</div>
+                          <div><span class="font-medium">Time:</span> ${schedule.startTime} - ${schedule.endTime}</div>
+                          <div><span class="font-medium">Room:</span> ${schedule.room}</div>
+                          <div><span class="font-medium">Proctor:</span> ${schedule.proctor.name}</div>
+                          <div><span class="font-medium">Status:</span> ${schedule.status}</div>
+                        </div>
+                      </div>
+                    `;
+                    tooltip.style.position = 'absolute';
+                    tooltip.style.zIndex = '9999';
+                    tooltip.style.pointerEvents = 'none';
+                    document.body.appendChild(tooltip);
+
+                    const rect = info.el.getBoundingClientRect();
+                    tooltip.style.left = `${rect.left + rect.width / 2}px`;
+                    tooltip.style.top = `${rect.top - 10}px`;
+                    tooltip.style.transform = 'translateX(-50%) translateY(-100%)';
+
+                    info.el.addEventListener('mouseleave', () => {
+                      document.body.removeChild(tooltip);
+                    });
+                  }}
+                  eventContent={(eventInfo) => {
+                    const schedule = eventInfo.event.extendedProps.schedule;
+                    return {
+                      html: `
+                        <div class="p-2 text-xs font-medium leading-tight">
+                          <div class="font-bold truncate">${schedule.subject.name}</div>
+                          <div class="truncate">${schedule.class.name}</div>
+                          <div class="text-xs opacity-90">${schedule.startTime} - ${schedule.endTime}</div>
+                          <div class="text-xs opacity-90">Room ${schedule.room}</div>
+                        </div>
+                      `
+                    };
+                  }}
+                  dayMaxEvents={3}
+                  moreLinkClick="popover"
+                  eventDisplay="block"
+                  eventTimeFormat={{
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    meridiem: false
+                  }}
+                  slotMinTime="08:00:00"
+                  slotMaxTime="18:00:00"
+                  businessHours={{
+                    daysOfWeek: [1, 2, 3, 4, 5], // Monday - Friday
+                    startTime: '08:00',
+                    endTime: '18:00'
+                  }}
+                  nowIndicator={true}
+                  slotDuration="00:30:00"
+                  snapDuration="00:15:00"
                 />
               </div>
             </motion.div>

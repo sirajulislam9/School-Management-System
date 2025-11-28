@@ -3,7 +3,10 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Role = require('../models/Role');
+const Librarian = require('../models/Librarian');
+const TransportAdmin = require('../models/TransportAdmin');
 const { auth, requireRole, requireHierarchy } = require('../middleware/auth');
+const { generateUniqueLibrarianCode, generateUniqueTransportAdminCode } = require('../utils/idGenerator');
 
 const router = express.Router();
 
@@ -18,7 +21,7 @@ router.post('/register', auth, async (req, res) => {
 
   try {
     // Validate role
-    if (!['admin', 'academic_manager', 'transport admin'].includes(role)) {
+    if (!['admin', 'academic_manager', 'librarian', 'transport admin'].includes(role)) {
       return res.status(400).json({ error: 'Invalid role specified' });
     }
 
@@ -43,8 +46,34 @@ router.post('/register', auth, async (req, res) => {
     });
     await user.save();
 
+    // Create corresponding records for librarian and transport admin roles
+    let generatedCode = null;
+    if (role === 'librarian') {
+      const librarianCode = await generateUniqueLibrarianCode();
+      const librarian = new Librarian({
+        user: user._id,
+        librarianCode,
+        name,
+        email,
+        contactNumber: req.body.contactNumber || ''
+      });
+      await librarian.save();
+      generatedCode = librarianCode;
+    } else if (role === 'transport admin') {
+      const transportAdminCode = await generateUniqueTransportAdminCode();
+      const transportAdmin = new TransportAdmin({
+        user: user._id,
+        transportAdminCode,
+        name,
+        email,
+        contactNumber: req.body.contactNumber || ''
+      });
+      await transportAdmin.save();
+      generatedCode = transportAdminCode;
+    }
+
     const populatedUser = await User.findById(user._id).populate('role');
-    res.status(201).json({
+    const response = {
       message: 'User created successfully',
       user: {
         _id: populatedUser._id,
@@ -53,7 +82,15 @@ router.post('/register', auth, async (req, res) => {
         role: populatedUser.role.name,
         createdAt: populatedUser.createdAt
       }
-    });
+    };
+
+    // Include generated code in response if applicable
+    if (generatedCode) {
+      response.generatedCode = generatedCode;
+      response.user.generatedCode = generatedCode;
+    }
+
+    res.status(201).json(response);
   } catch (err) {
     console.log('Register error:', err);
     res.status(400).json({ error: err.message });
@@ -283,6 +320,25 @@ router.put('/profile', auth, async (req, res) => {
     if (name !== undefined) updateData.name = name;
     if (phone !== undefined) updateData.phone = phone;
     if (address !== undefined) updateData.address = address;
+    if (bio !== undefined) updateData.bio = bio;
+    if (profileImage !== undefined) updateData.profileImage = profileImage;
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      updateData,
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json(user);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Role management routes (Super Admin only)
 router.get('/roles', auth, requireHierarchy(100), async (req, res) => {
   try {
@@ -342,10 +398,25 @@ router.get('/users', auth, async (req, res) => {
       .populate('additionalPermissions')
       .populate('deniedPermissions');
 
-    // Transform role to role name for frontend compatibility
-    const transformedUsers = users.map(user => ({
-      ...user.toObject(),
-      role: user.role ? user.role.name : 'Unknown'
+    // Transform role to role name for frontend compatibility and add secret codes
+    const transformedUsers = await Promise.all(users.map(async (user) => {
+      const userObj = user.toObject();
+      userObj.role = user.role ? user.role.name : 'Unknown';
+
+      // Add secret codes for Librarian and Transport Admin roles
+      if (userObj.role === 'librarian') {
+        const librarian = await Librarian.findOne({ user: user._id });
+        if (librarian) {
+          userObj.secretCode = librarian.librarianCode;
+        }
+      } else if (userObj.role === 'transport admin') {
+        const transportAdmin = await TransportAdmin.findOne({ user: user._id });
+        if (transportAdmin) {
+          userObj.secretCode = transportAdmin.transportAdminCode;
+        }
+      }
+
+      return userObj;
     }));
 
     res.json(transformedUsers);
@@ -435,26 +506,6 @@ router.post('/users/admins', auth, requireHierarchy(100), async (req, res) => {
 
     const populatedUser = await User.findById(user._id).populate('role');
     res.status(201).json(populatedUser);
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-});
-
-module.exports = router;
-    if (bio !== undefined) updateData.bio = bio;
-    if (profileImage !== undefined) updateData.profileImage = profileImage;
-
-    const user = await User.findByIdAndUpdate(
-      req.user.id,
-      updateData,
-      { new: true, runValidators: true }
-    ).select('-password');
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    res.json(user);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

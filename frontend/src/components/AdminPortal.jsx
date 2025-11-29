@@ -204,37 +204,8 @@ const AdminPortal = () => {
     try {
       switch (section) {
         case 'dashboard':
-          // Load all data needed for dashboard statistics and charts
-          if (teachers.length === 0 || students.length === 0 || parents.length === 0 ||
-              notices.length === 0 || news.length === 0 || heroSliders.length === 0) {
-            const [teachersRes, studentsRes, parentsRes, noticesRes, newsRes, heroSlidersRes] = await Promise.all([
-              teachers.length === 0 ? axios.get('http://localhost:5000/api/teachers/admin', {
-                headers: { 'Authorization': `Bearer ${token}` }
-              }) : Promise.resolve({ data: teachers }),
-              students.length === 0 ? axios.get('http://localhost:5000/api/students', {
-                headers: { 'Authorization': `Bearer ${token}` }
-              }) : Promise.resolve({ data: students }),
-              parents.length === 0 ? axios.get('http://localhost:5000/api/parents', {
-                headers: { 'Authorization': `Bearer ${token}` }
-              }) : Promise.resolve({ data: parents }),
-              notices.length === 0 ? axios.get('http://localhost:5000/api/notices', {
-                headers: { 'Authorization': `Bearer ${token}` }
-              }) : Promise.resolve({ data: notices }),
-              news.length === 0 ? axios.get('http://localhost:5000/api/news/admin', {
-                headers: { 'Authorization': `Bearer ${token}` }
-              }) : Promise.resolve({ data: news }),
-              heroSliders.length === 0 ? axios.get('http://localhost:5000/api/hero-sliders/admin', {
-                headers: { 'Authorization': `Bearer ${token}` }
-              }) : Promise.resolve({ data: heroSliders })
-            ]);
-
-            if (teachers.length === 0) setTeachers(teachersRes.data.teachers || teachersRes.data);
-            if (students.length === 0) setStudents(studentsRes.data.students || studentsRes.data);
-            if (parents.length === 0) setParents(parentsRes.data.parents || parentsRes.data);
-            if (notices.length === 0) setNotices(noticesRes.data);
-            if (news.length === 0) setNews(newsRes.data);
-            if (heroSliders.length === 0) setHeroSliders(heroSlidersRes.data);
-          }
+          // Dashboard data is now loaded immediately on component mount
+          // No additional loading needed for dashboard section
           break;
         case 'notices':
           if (notices.length === 0) {
@@ -352,21 +323,45 @@ const AdminPortal = () => {
       }
 
       try {
-        // Only fetch essential data initially (dashboard data)
-        const [classesRes, subjectsRes] = await Promise.all([
+        // Fetch essential data initially including dashboard data for immediate display
+        const [classesRes, subjectsRes, teachersRes, studentsRes, parentsRes, noticesRes, newsRes, heroSlidersRes] = await Promise.all([
           axios.get('http://localhost:5000/api/classes', {
             headers: { 'Authorization': `Bearer ${token}` }
           }),
           axios.get('http://localhost:5000/api/subjects', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          }),
+          axios.get('http://localhost:5000/api/teachers/admin', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          }),
+          axios.get('http://localhost:5000/api/students', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          }),
+          axios.get('http://localhost:5000/api/parents', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          }),
+          axios.get('http://localhost:5000/api/notices', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          }),
+          axios.get('http://localhost:5000/api/news/admin', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          }),
+          axios.get('http://localhost:5000/api/hero-sliders/admin', {
             headers: { 'Authorization': `Bearer ${token}` }
           })
         ]);
 
         setClasses(classesRes.data);
         setSubjects(subjectsRes.data);
+        setTeachers(teachersRes.data.teachers || teachersRes.data);
+        setStudents(studentsRes.data.students || studentsRes.data);
+        setParents(parentsRes.data.parents || parentsRes.data);
+        setNotices(noticesRes.data);
+        setNews(newsRes.data);
+        setHeroSliders(heroSlidersRes.data);
 
         // Load other data on-demand when sections are accessed
-        // This reduces initial load time significantly
+        // Dashboard data is now loaded immediately for fast display
       } catch (err) {
         console.error('AdminPortal fetch error:', err);
         if (err.response?.status === 401) {

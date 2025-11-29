@@ -16,6 +16,9 @@ const ExamSchedules = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(null);
   const [viewMode, setViewMode] = useState('calendar'); // 'calendar' or 'list'
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDaySchedules, setSelectedDaySchedules] = useState([]);
+  const [upcomingSchedules, setUpcomingSchedules] = useState([]);
 
   const [formData, setFormData] = useState({
     subject: '',
@@ -24,7 +27,7 @@ const ExamSchedules = () => {
     startTime: '',
     endTime: '',
     room: '',
-    proctor: '',
+    proctors: [],
     examType: 'midterm'
   });
 
@@ -75,6 +78,32 @@ const ExamSchedules = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Update selected day schedules and upcoming schedules when data changes
+  useEffect(() => {
+    updateSelectedDaySchedules();
+    updateUpcomingSchedules();
+  }, [examSchedules, selectedDate]);
+
+  const updateSelectedDaySchedules = () => {
+    const schedulesForDay = examSchedules.filter(schedule =>
+      schedule.date.split('T')[0] === selectedDate
+    ).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    setSelectedDaySchedules(schedulesForDay);
+  };
+
+  const updateUpcomingSchedules = () => {
+    const today = new Date().toISOString().split('T')[0];
+    const upcoming = examSchedules
+      .filter(schedule => schedule.date.split('T')[0] >= today)
+      .sort((a, b) => {
+        const dateCompare = a.date.localeCompare(b.date);
+        if (dateCompare !== 0) return dateCompare;
+        return a.startTime.localeCompare(b.startTime);
+      })
+      .slice(0, 10); // Show next 10 upcoming exams
+    setUpcomingSchedules(upcoming);
+  };
 
   // Auto-update status based on time
   useEffect(() => {
@@ -147,7 +176,7 @@ const ExamSchedules = () => {
       setExamSchedules(schedulesRes.data);
       setClasses(classesRes.data);
       setSubjects(subjectsRes.data);
-      setTeachers(teachersRes.data);
+      setTeachers(teachersRes.data.teachers || teachersRes.data);
     } catch (error) {
       console.error('Error fetching data:', error);
       console.error('[DEBUG] Frontend: API Error details:', {
@@ -171,7 +200,7 @@ const ExamSchedules = () => {
   };
 
   const checkConflicts = async () => {
-    if (!formData.date || !formData.startTime || !formData.endTime || !formData.room || !formData.proctor || !formData.class) {
+    if (!formData.date || !formData.startTime || !formData.endTime || !formData.room || !formData.proctors || formData.proctors.length === 0 || !formData.class) {
       return;
     }
 
@@ -182,7 +211,7 @@ const ExamSchedules = () => {
         startTime: formData.startTime,
         endTime: formData.endTime,
         room: formData.room,
-        proctor: formData.proctor,
+        proctor: formData.proctors, // Pass the array directly
         class: formData.class,
         excludeId: editingSchedule?._id
       }, {
@@ -216,10 +245,12 @@ const ExamSchedules = () => {
         });
       }
 
-      // Check proctor conflicts
+      // Check proctor conflicts - check if any of the selected proctors are already assigned
       const proctorConflict = examSchedules.find(schedule =>
         schedule.date === formData.date &&
-        (schedule.proctor._id || schedule.proctor) === formData.proctor &&
+        schedule.proctors && schedule.proctors.some(scheduleProctor =>
+          formData.proctors.some(selectedProctor => (scheduleProctor._id || scheduleProctor) === selectedProctor)
+        ) &&
         schedule._id !== (editingSchedule?._id || '') &&
         ((schedule.startTime <= formData.endTime && schedule.endTime >= formData.startTime))
       );
@@ -257,6 +288,17 @@ const ExamSchedules = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    // Validate proctors
+    if (!formData.proctors || formData.proctors.length === 0) {
+      alert('At least one proctor must be selected.');
+      return;
+    }
+
+    if (formData.proctors.length > 3) {
+      alert('Maximum 3 proctors allowed per exam.');
+      return;
+    }
+
     // Check for conflicts before submitting
     const noConflicts = await checkConflicts();
     if (!noConflicts) {
@@ -272,7 +314,11 @@ const ExamSchedules = () => {
 
       const method = editingSchedule ? 'put' : 'post';
 
-      const response = await axios[method](url, formData, {
+      const submitData = {
+        ...formData,
+        proctors: formData.proctors
+      };
+      const response = await axios[method](url, submitData, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -305,7 +351,7 @@ const ExamSchedules = () => {
       startTime: schedule.startTime,
       endTime: schedule.endTime,
       room: schedule.room,
-      proctor: schedule.proctor._id || schedule.proctor,
+      proctors: schedule.proctors ? schedule.proctors.map(p => p._id) : [],
       examType: schedule.examType
     });
     setShowForm(true);
@@ -352,7 +398,7 @@ const ExamSchedules = () => {
       startTime: '',
       endTime: '',
       room: '',
-      proctor: '',
+      proctors: [],
       examType: 'midterm'
     });
     setEditingSchedule(null);
@@ -389,7 +435,7 @@ const ExamSchedules = () => {
         schedule: schedule,
         examType: schedule.examType,
         room: schedule.room,
-        proctor: schedule.proctor.name,
+        proctor: schedule.proctors && schedule.proctors.length > 0 ? schedule.proctors[0].name : 'No proctor',
         status: automaticStatus
       },
       className: `exam-event-${schedule.examType} exam-status-${automaticStatus}`,
@@ -399,7 +445,16 @@ const ExamSchedules = () => {
 
 
   const handleEventClick = (clickInfo) => {
-    handleEdit(clickInfo.event.extendedProps.schedule);
+    const schedule = clickInfo.event.extendedProps.schedule;
+    const status = getAutomaticStatus(schedule);
+
+    // Don't allow editing of completed/past exams
+    if (status === 'completed') {
+      alert('Cannot edit completed exams. This exam has already passed.');
+      return;
+    }
+
+    handleEdit(schedule);
   };
 
   if (loading) return <div className="text-center mt-10">Loading exam schedules...</div>;
@@ -582,87 +637,207 @@ const ExamSchedules = () => {
                 </div>
               </div>
 
-              <div className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
-                <FullCalendar
-                  plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-                  initialView="dayGridMonth"
-                  events={calendarEvents}
-                  eventClick={handleEventClick}
-                  height={700}
-                  headerToolbar={{
-                    left: 'prev,next today',
-                    center: 'title',
-                    right: 'dayGridMonth,timeGridWeek,timeGridDay'
-                  }}
-                  buttonText={{
-                    today: 'Today',
-                    month: 'Month',
-                    week: 'Week',
-                    day: 'Day'
-                  }}
-                  eventMouseEnter={(info) => {
-                    const schedule = info.event.extendedProps.schedule;
-                    const automaticStatus = getAutomaticStatus(schedule);
-                    const tooltip = document.createElement('div');
-                    tooltip.className = 'calendar-tooltip';
-                    tooltip.innerHTML = `
-                      <div class="bg-gray-900 text-white p-3 rounded-lg shadow-lg text-sm max-w-xs">
-                        <div class="font-bold mb-2">${schedule.subject.name}</div>
-                        <div class="space-y-1">
-                          <div><span class="font-medium">Class:</span> ${schedule.class.name}</div>
-                          <div><span class="font-medium">Time:</span> ${schedule.startTime} - ${schedule.endTime}</div>
-                          <div><span class="font-medium">Room:</span> ${schedule.room}</div>
-                          <div><span class="font-medium">Proctor:</span> ${schedule.proctor.name}</div>
-                          <div><span class="font-medium">Status:</span> ${automaticStatus}</div>
-                        </div>
+              {/* Calendar and Details Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                {/* Calendar Section (75% width) */}
+                <div className="lg:col-span-3">
+                  <div className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
+                    <FullCalendar
+                      plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                      initialView="dayGridMonth"
+                      events={calendarEvents}
+                      eventClick={handleEventClick}
+                      dateClick={(info) => {
+                        setSelectedDate(info.dateStr);
+                      }}
+                      height={700}
+                      headerToolbar={{
+                        left: 'prev,next today',
+                        center: 'title',
+                        right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                      }}
+                      buttonText={{
+                        today: 'Today',
+                        month: 'Month',
+                        week: 'Week',
+                        day: 'Day'
+                      }}
+                      eventMouseEnter={(info) => {
+                        const schedule = info.event.extendedProps.schedule;
+                        const automaticStatus = getAutomaticStatus(schedule);
+                        const proctorNames = schedule.proctors && schedule.proctors.length > 0
+                          ? schedule.proctors.map(proctor => proctor.name).join(', ')
+                          : 'No proctor assigned';
+                        const tooltip = document.createElement('div');
+                        tooltip.className = 'calendar-tooltip';
+                        tooltip.innerHTML = `
+                          <div class="bg-gray-900 text-white p-3 rounded-lg shadow-lg text-sm max-w-xs">
+                            <div class="font-bold mb-2">${schedule.subject.name}</div>
+                            <div class="space-y-1">
+                              <div><span class="font-medium">Class:</span> ${schedule.class.name}</div>
+                              <div><span class="font-medium">Time:</span> ${schedule.startTime} - ${schedule.endTime}</div>
+                              <div><span class="font-medium">Room:</span> ${schedule.room}</div>
+                              <div><span class="font-medium">Proctor:</span> ${proctorNames}</div>
+                              <div><span class="font-medium">Status:</span> ${automaticStatus}</div>
+                            </div>
+                          </div>
+                        `;
+                        tooltip.style.position = 'absolute';
+                        tooltip.style.zIndex = '9999';
+                        tooltip.style.pointerEvents = 'none';
+                        document.body.appendChild(tooltip);
+
+                        const rect = info.el.getBoundingClientRect();
+                        tooltip.style.left = `${rect.left + rect.width / 2}px`;
+                        tooltip.style.top = `${rect.top - 10}px`;
+                        tooltip.style.transform = 'translateX(-50%) translateY(-100%)';
+
+                        info.el.addEventListener('mouseleave', () => {
+                          document.body.removeChild(tooltip);
+                        });
+                      }}
+                      eventContent={(eventInfo) => {
+                        const schedule = eventInfo.event.extendedProps.schedule;
+                        return {
+                          html: `
+                            <div class="p-2 text-xs font-medium leading-tight">
+                              <div class="font-bold truncate">${schedule.subject.name}</div>
+                              <div class="truncate">${schedule.class.name}</div>
+                              <div class="text-xs opacity-90">${schedule.startTime} - ${schedule.endTime}</div>
+                              <div class="text-xs opacity-90">Room ${schedule.room}</div>
+                            </div>
+                          `
+                        };
+                      }}
+                      dayMaxEvents={3}
+                      moreLinkClick="popover"
+                      eventDisplay="block"
+                      eventTimeFormat={{
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        meridiem: false
+                      }}
+                      slotMinTime="08:00:00"
+                      slotMaxTime="18:00:00"
+                      businessHours={{
+                        daysOfWeek: [1, 2, 3, 4, 5], // Monday - Friday
+                        startTime: '08:00',
+                        endTime: '18:00'
+                      }}
+                      nowIndicator={true}
+                      slotDuration="00:30:00"
+                      snapDuration="00:15:00"
+                    />
+                  </div>
+                </div>
+
+                {/* Details Section (25% width) */}
+                <div className="lg:col-span-1">
+                  <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 h-[700px] flex flex-col">
+                    {/* Selected Day Schedules */}
+                    <div className="p-4 border-b border-gray-200">
+                      <h3 className="text-lg font-bold text-gray-800 mb-3 flex items-center space-x-2">
+                        <span>📅</span>
+                        <span>{new Date(selectedDate).toLocaleDateString('en-US', {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric'
+                        })}</span>
+                      </h3>
+                      <div className="space-y-3 max-h-48 overflow-y-auto">
+                        {selectedDaySchedules.length > 0 ? (
+                          selectedDaySchedules.map((schedule, index) => (
+                            <motion.div
+                              key={schedule._id}
+                              className={`p-3 rounded-lg border transition-all ${
+                                getAutomaticStatus(schedule) === 'completed'
+                                  ? 'bg-gray-50 border-gray-200 cursor-not-allowed opacity-60'
+                                  : 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 cursor-pointer hover:shadow-md'
+                              }`}
+                              whileHover={getAutomaticStatus(schedule) !== 'completed' ? { scale: 1.02 } : {}}
+                              onClick={() => {
+                                if (getAutomaticStatus(schedule) === 'completed') {
+                                  alert('Cannot edit completed exams. This exam has already passed.');
+                                  return;
+                                }
+                                handleEdit(schedule);
+                              }}
+                              initial={{ opacity: 0, x: 20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: index * 0.1 }}
+                            >
+                              <div className="text-sm font-semibold text-gray-800 truncate">
+                                {schedule.subject.name}
+                              </div>
+                              <div className="text-xs text-gray-600">
+                                {schedule.class.name} • {schedule.startTime}-{schedule.endTime}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                Room {schedule.room}
+                              </div>
+                            </motion.div>
+                          ))
+                        ) : (
+                          <div className="text-center py-8 text-gray-500">
+                            <div className="text-2xl mb-2">📭</div>
+                            <p className="text-sm">No exams scheduled</p>
+                          </div>
+                        )}
                       </div>
-                    `;
-                    tooltip.style.position = 'absolute';
-                    tooltip.style.zIndex = '9999';
-                    tooltip.style.pointerEvents = 'none';
-                    document.body.appendChild(tooltip);
+                    </div>
 
-                    const rect = info.el.getBoundingClientRect();
-                    tooltip.style.left = `${rect.left + rect.width / 2}px`;
-                    tooltip.style.top = `${rect.top - 10}px`;
-                    tooltip.style.transform = 'translateX(-50%) translateY(-100%)';
-
-                    info.el.addEventListener('mouseleave', () => {
-                      document.body.removeChild(tooltip);
-                    });
-                  }}
-                  eventContent={(eventInfo) => {
-                    const schedule = eventInfo.event.extendedProps.schedule;
-                    return {
-                      html: `
-                        <div class="p-2 text-xs font-medium leading-tight">
-                          <div class="font-bold truncate">${schedule.subject.name}</div>
-                          <div class="truncate">${schedule.class.name}</div>
-                          <div class="text-xs opacity-90">${schedule.startTime} - ${schedule.endTime}</div>
-                          <div class="text-xs opacity-90">Room ${schedule.room}</div>
-                        </div>
-                      `
-                    };
-                  }}
-                  dayMaxEvents={3}
-                  moreLinkClick="popover"
-                  eventDisplay="block"
-                  eventTimeFormat={{
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    meridiem: false
-                  }}
-                  slotMinTime="08:00:00"
-                  slotMaxTime="18:00:00"
-                  businessHours={{
-                    daysOfWeek: [1, 2, 3, 4, 5], // Monday - Friday
-                    startTime: '08:00',
-                    endTime: '18:00'
-                  }}
-                  nowIndicator={true}
-                  slotDuration="00:30:00"
-                  snapDuration="00:15:00"
-                />
+                    {/* Upcoming Exams */}
+                    <div className="p-4 flex-1">
+                      <h3 className="text-lg font-bold text-gray-800 mb-3 flex items-center space-x-2">
+                        <span>⏰</span>
+                        <span>Upcoming</span>
+                      </h3>
+                      <div className="space-y-2 max-h-full overflow-y-auto">
+                        {upcomingSchedules.length > 0 ? (
+                          upcomingSchedules.map((schedule, index) => (
+                            <motion.div
+                              key={schedule._id}
+                              className={`p-2 rounded-lg border transition-all ${
+                                getAutomaticStatus(schedule) === 'completed'
+                                  ? 'bg-gray-50 border-gray-200 cursor-not-allowed opacity-60'
+                                  : 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-200 cursor-pointer hover:shadow-md'
+                              }`}
+                              whileHover={getAutomaticStatus(schedule) !== 'completed' ? { scale: 1.02 } : {}}
+                              onClick={() => {
+                                if (getAutomaticStatus(schedule) === 'completed') {
+                                  alert('Cannot edit completed exams. This exam has already passed.');
+                                  return;
+                                }
+                                setSelectedDate(schedule.date.split('T')[0]);
+                                handleEdit(schedule);
+                              }}
+                              initial={{ opacity: 0, x: 20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: index * 0.05 }}
+                            >
+                              <div className="text-xs font-semibold text-gray-800 truncate">
+                                {schedule.subject.name}
+                              </div>
+                              <div className="text-xs text-gray-600">
+                                {new Date(schedule.date).toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric'
+                                })} • {schedule.startTime}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {schedule.class.name}
+                              </div>
+                            </motion.div>
+                          ))
+                        ) : (
+                          <div className="text-center py-4 text-gray-500">
+                            <p className="text-sm">No upcoming exams</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </motion.div>
           )}
@@ -714,7 +889,7 @@ const ExamSchedules = () => {
                       <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
                         <div className="bg-indigo-50 p-3 rounded-xl">
                           <p className="font-semibold text-indigo-800">Class:</p>
-                          <p className="text-indigo-600">{schedule.class.name} - {schedule.class.level}</p>
+                          <p className="text-indigo-600">{schedule.class.name}</p>
                         </div>
                         <div className="bg-purple-50 p-3 rounded-xl">
                           <p className="font-semibold text-purple-800">Date:</p>
@@ -730,7 +905,12 @@ const ExamSchedules = () => {
                         </div>
                         <div className="bg-pink-50 p-3 rounded-xl">
                           <p className="font-semibold text-pink-800">Proctor:</p>
-                          <p className="text-pink-600">{schedule.proctor.name}</p>
+                          <p className="text-pink-600">
+                            {schedule.proctors && schedule.proctors.length > 0
+                              ? schedule.proctors.map(proctor => proctor.name).join(', ')
+                              : 'No proctor assigned'
+                            }
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -738,7 +918,12 @@ const ExamSchedules = () => {
                       <select
                         value={schedule.status}
                         onChange={(e) => handleStatusChange(schedule._id, e.target.value)}
-                        className="px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white/50 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        disabled={getAutomaticStatus(schedule) === 'completed'}
+                        className={`px-3 py-2 border rounded-xl text-sm bg-white/50 backdrop-blur-sm focus:outline-none focus:ring-2 transition-all duration-200 ${
+                          getAutomaticStatus(schedule) === 'completed'
+                            ? 'border-gray-300 text-gray-500 cursor-not-allowed bg-gray-100/50'
+                            : 'border-gray-200 focus:ring-indigo-500'
+                        }`}
                       >
                         <option value="scheduled">Scheduled</option>
                         <option value="ongoing">Ongoing</option>
@@ -746,18 +931,40 @@ const ExamSchedules = () => {
                         <option value="cancelled">Cancelled</option>
                       </select>
                       <motion.button
-                        onClick={() => handleEdit(schedule)}
-                        className="p-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
-                        whileHover={{ scale: 1.1, rotate: 5 }}
-                        whileTap={{ scale: 0.9 }}
+                        onClick={() => {
+                          if (getAutomaticStatus(schedule) === 'completed') {
+                            alert('Cannot edit completed exams. This exam has already passed.');
+                            return;
+                          }
+                          handleEdit(schedule);
+                        }}
+                        disabled={getAutomaticStatus(schedule) === 'completed'}
+                        className={`p-3 rounded-2xl transition-all duration-300 transform shadow-lg ${
+                          getAutomaticStatus(schedule) === 'completed'
+                            ? 'bg-gray-400 text-gray-600 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 hover:shadow-xl'
+                        }`}
+                        whileHover={getAutomaticStatus(schedule) !== 'completed' ? { scale: 1.1, rotate: 5 } : {}}
+                        whileTap={getAutomaticStatus(schedule) !== 'completed' ? { scale: 0.9 } : {}}
                       >
                         <span className="text-sm">✏️</span>
                       </motion.button>
                       <motion.button
-                        onClick={() => handleDelete(schedule._id)}
-                        className="p-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl hover:from-red-600 hover:to-red-700 transition-all duration-300 transform shadow-lg hover:shadow-xl"
-                        whileHover={{ scale: 1.1, rotate: -5 }}
-                        whileTap={{ scale: 0.9 }}
+                        onClick={() => {
+                          if (getAutomaticStatus(schedule) === 'completed') {
+                            alert('Cannot delete completed exams. This exam has already passed.');
+                            return;
+                          }
+                          handleDelete(schedule._id);
+                        }}
+                        disabled={getAutomaticStatus(schedule) === 'completed'}
+                        className={`p-3 rounded-2xl transition-all duration-300 transform shadow-lg ${
+                          getAutomaticStatus(schedule) === 'completed'
+                            ? 'bg-gray-400 text-gray-600 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-red-500 to-red-600 text-white hover:from-red-600 hover:to-red-700 hover:shadow-xl'
+                        }`}
+                        whileHover={getAutomaticStatus(schedule) !== 'completed' ? { scale: 1.1, rotate: -5 } : {}}
+                        whileTap={getAutomaticStatus(schedule) !== 'completed' ? { scale: 0.9 } : {}}
                       >
                         <span className="text-sm">🗑️</span>
                       </motion.button>
@@ -978,28 +1185,52 @@ const ExamSchedules = () => {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.8 }}
                 >
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Proctor *</label>
-                  <select
-                    value={formData.proctor}
-                    onChange={(e) => {
-                      setFormData({...formData, proctor: e.target.value});
-                      // Check conflicts when proctor changes
-                      setTimeout(checkConflicts, 100);
-                    }}
-                    className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 transition-all duration-200 bg-white/50 backdrop-blur-sm ${
-                      proctorConflicts.length > 0
-                        ? 'border-red-300 focus:ring-red-500 bg-red-50/50'
-                        : 'border-gray-200 focus:ring-indigo-500'
-                    }`}
-                    required
-                  >
-                    <option value="">Select Proctor</option>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Proctors * (1-3)</label>
+                  <div className="space-y-2">
                     {teachers.filter(teacher => teacher.isActive).map(teacher => (
-                      <option key={teacher._id} value={teacher.user._id}>
-                        {teacher.name} ({teacher.rank || 'Teacher'})
-                      </option>
+                      <label key={teacher._id} className="flex items-center space-x-3 p-3 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.proctors.includes(teacher.user._id)}
+                          onChange={(e) => {
+                            const isChecked = e.target.checked;
+                            const proctorId = teacher.user._id;
+                            let newProctors = [...formData.proctors];
+
+                            if (isChecked) {
+                              // Add proctor if not already selected and under limit
+                              if (newProctors.length >= 3) {
+                                alert('Maximum 3 proctors allowed per exam');
+                                return;
+                              }
+                              if (!newProctors.includes(proctorId)) {
+                                newProctors.push(proctorId);
+                              }
+                            } else {
+                              // Remove proctor
+                              newProctors = newProctors.filter(id => id !== proctorId);
+                            }
+
+                            setFormData({...formData, proctors: newProctors});
+                            // Check conflicts when proctors change
+                            setTimeout(checkConflicts, 100);
+                          }}
+                          className="w-4 h-4 text-indigo-600 bg-gray-100 border-gray-300 rounded focus:ring-indigo-500 focus:ring-2"
+                          disabled={!formData.proctors.includes(teacher.user._id) && formData.proctors.length >= 3}
+                        />
+                        <div className="flex-1">
+                          <span className="font-medium text-gray-800">{teacher.name}</span>
+                          <span className="text-sm text-gray-500 ml-2">({teacher.rank || 'Teacher'})</span>
+                        </div>
+                      </label>
                     ))}
-                  </select>
+                  </div>
+                  {formData.proctors.length === 0 && (
+                    <p className="text-red-500 text-sm mt-2">At least one proctor must be selected</p>
+                  )}
+                  {formData.proctors.length > 3 && (
+                    <p className="text-red-500 text-sm mt-2">Maximum 3 proctors allowed</p>
+                  )}
                   {proctorConflicts.length > 0 && (
                     <motion.p
                       className="text-red-500 text-sm mt-2 flex items-center space-x-2"
@@ -1085,7 +1316,14 @@ const ExamSchedules = () => {
                 </motion.button>
                 <motion.button
                   type="submit"
-                  disabled={roomConflicts.length > 0 || proctorConflicts.length > 0 || classConflicts.length > 0}
+                  disabled={
+                    roomConflicts.length > 0 ||
+                    proctorConflicts.length > 0 ||
+                    classConflicts.length > 0 ||
+                    !formData.proctors ||
+                    formData.proctors.length === 0 ||
+                    formData.proctors.length > 3
+                  }
                   className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 transition-all duration-200 font-medium shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105"
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}

@@ -67,7 +67,7 @@ const TeacherAppointments = () => {
 
 
       setClasses(classesRes.data);
-      setTeachers(teachersRes.data);
+      setTeachers(teachersRes.data.teachers);
 
       // Calculate workload and detect conflicts after state updates
       setTimeout(() => {

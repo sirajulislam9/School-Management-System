@@ -27,17 +27,18 @@ const examScheduleSchema = new mongoose.Schema({
     type: String,
     required: true
   },
-  proctors: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true,
+  proctors: {
+    type: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    }],
     validate: {
       validator: function(v) {
         return v.length <= 3;
       },
       message: 'Maximum 3 proctors allowed per exam'
     }
-  }],
+  },
   examType: {
     type: String,
     enum: ['midterm', 'final', 'quiz', 'practical'],

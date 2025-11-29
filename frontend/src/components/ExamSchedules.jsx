@@ -39,9 +39,90 @@ const ExamSchedules = () => {
     status: ''
   });
 
+  // Function to determine automatic status based on current time
+  const getAutomaticStatus = (schedule) => {
+    // If manually cancelled, keep cancelled status
+    if (schedule.status === 'cancelled') {
+      return 'cancelled';
+    }
+
+    const now = new Date();
+    const examDate = new Date(schedule.date);
+    const [startHour, startMinute] = schedule.startTime.split(':').map(Number);
+    const [endHour, endMinute] = schedule.endTime.split(':').map(Number);
+
+    // Set exam start and end times
+    const examStart = new Date(examDate);
+    examStart.setHours(startHour, startMinute, 0, 0);
+
+    const examEnd = new Date(examDate);
+    examEnd.setHours(endHour, endMinute, 0, 0);
+
+    // If exam end time has passed, mark as completed
+    if (now > examEnd) {
+      return 'completed';
+    }
+    // If current time is within exam time, mark as ongoing
+    else if (now >= examStart && now <= examEnd) {
+      return 'ongoing';
+    }
+    // Otherwise, keep as scheduled
+    else {
+      return 'scheduled';
+    }
+  };
+
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Auto-update status based on time
+  useEffect(() => {
+    const updateStatuses = async () => {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const updates = [];
+
+      examSchedules.forEach(schedule => {
+        const automaticStatus = getAutomaticStatus(schedule);
+        // Only auto-update if the automatic status differs from current status
+        // and it's not manually cancelled
+        if (automaticStatus !== schedule.status && schedule.status !== 'cancelled') {
+          updates.push({
+            id: schedule._id,
+            status: automaticStatus
+          });
+        }
+      });
+
+      // Update statuses in backend
+      for (const update of updates) {
+        try {
+          await axios.put(`http://localhost:5000/api/exam-schedules/${update.id}`, {
+            status: update.status
+          }, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+        } catch (error) {
+          console.error('Error auto-updating status:', error);
+        }
+      }
+
+      // Refresh data if any updates were made
+      if (updates.length > 0) {
+        fetchData();
+      }
+    };
+
+    // Check every minute
+    const interval = setInterval(updateStatuses, 60000);
+
+    // Also check immediately
+    updateStatuses();
+
+    return () => clearInterval(interval);
+  }, [examSchedules]);
 
   const fetchData = async () => {
     try {
@@ -290,28 +371,31 @@ const ExamSchedules = () => {
   });
 
   // Prepare events for calendar view
-  const calendarEvents = filteredSchedules.map(schedule => ({
-    id: schedule._id,
-    title: `${schedule.subject.name} - ${schedule.class.name}${schedule.section ? ` ${schedule.section}` : ''}`,
-    start: new Date(`${schedule.date.split('T')[0]}T${schedule.startTime}`),
-    end: new Date(`${schedule.date.split('T')[0]}T${schedule.endTime}`),
-    backgroundColor: schedule.examType === 'final' ? '#DC2626' :
-                    schedule.examType === 'quiz' ? '#059669' :
-                    schedule.examType === 'practical' ? '#D97706' : '#2563EB',
-    borderColor: schedule.examType === 'final' ? '#B91C1C' :
-                  schedule.examType === 'quiz' ? '#047857' :
-                  schedule.examType === 'practical' ? '#B45309' : '#1D4ED8',
-    textColor: '#FFFFFF',
-    extendedProps: {
-      schedule: schedule,
-      examType: schedule.examType,
-      room: schedule.room,
-      proctor: schedule.proctor.name,
-      status: schedule.status
-    },
-    className: `exam-event-${schedule.examType} exam-status-${schedule.status}`,
-    display: 'block'
-  }));
+  const calendarEvents = filteredSchedules.map(schedule => {
+    const automaticStatus = getAutomaticStatus(schedule);
+    return {
+      id: schedule._id,
+      title: `${schedule.subject.name} - ${schedule.class.name}${schedule.section ? ` ${schedule.section}` : ''}`,
+      start: new Date(`${schedule.date.split('T')[0]}T${schedule.startTime}`),
+      end: new Date(`${schedule.date.split('T')[0]}T${schedule.endTime}`),
+      backgroundColor: schedule.examType === 'final' ? '#DC2626' :
+                      schedule.examType === 'quiz' ? '#059669' :
+                      schedule.examType === 'practical' ? '#D97706' : '#2563EB',
+      borderColor: schedule.examType === 'final' ? '#B91C1C' :
+                    schedule.examType === 'quiz' ? '#047857' :
+                    schedule.examType === 'practical' ? '#B45309' : '#1D4ED8',
+      textColor: '#FFFFFF',
+      extendedProps: {
+        schedule: schedule,
+        examType: schedule.examType,
+        room: schedule.room,
+        proctor: schedule.proctor.name,
+        status: automaticStatus
+      },
+      className: `exam-event-${schedule.examType} exam-status-${automaticStatus}`,
+      display: 'block'
+    };
+  });
 
 
   const handleEventClick = (clickInfo) => {
@@ -518,6 +602,7 @@ const ExamSchedules = () => {
                   }}
                   eventMouseEnter={(info) => {
                     const schedule = info.event.extendedProps.schedule;
+                    const automaticStatus = getAutomaticStatus(schedule);
                     const tooltip = document.createElement('div');
                     tooltip.className = 'calendar-tooltip';
                     tooltip.innerHTML = `
@@ -528,7 +613,7 @@ const ExamSchedules = () => {
                           <div><span class="font-medium">Time:</span> ${schedule.startTime} - ${schedule.endTime}</div>
                           <div><span class="font-medium">Room:</span> ${schedule.room}</div>
                           <div><span class="font-medium">Proctor:</span> ${schedule.proctor.name}</div>
-                          <div><span class="font-medium">Status:</span> ${schedule.status}</div>
+                          <div><span class="font-medium">Status:</span> ${automaticStatus}</div>
                         </div>
                       </div>
                     `;
@@ -616,14 +701,14 @@ const ExamSchedules = () => {
                         </motion.span>
                         <motion.span
                           className={`px-3 py-1 rounded-full text-sm font-medium ${
-                            schedule.status === 'scheduled' ? 'bg-gray-100 text-gray-800' :
-                            schedule.status === 'ongoing' ? 'bg-blue-100 text-blue-800' :
-                            schedule.status === 'completed' ? 'bg-green-100 text-green-800' :
+                            getAutomaticStatus(schedule) === 'scheduled' ? 'bg-gray-100 text-gray-800' :
+                            getAutomaticStatus(schedule) === 'ongoing' ? 'bg-blue-100 text-blue-800' :
+                            getAutomaticStatus(schedule) === 'completed' ? 'bg-green-100 text-green-800' :
                             'bg-red-100 text-red-800'
                           }`}
                           whileHover={{ scale: 1.05 }}
                         >
-                          {schedule.status}
+                          {getAutomaticStatus(schedule)}
                         </motion.span>
                       </div>
                       <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">

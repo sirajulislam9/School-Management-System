@@ -28,4 +28,10 @@ const parentSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+// Indexes for efficient queries
+parentSchema.index({ parentId: 1 });
+parentSchema.index({ user: 1 });
+parentSchema.index({ children: 1 });
+parentSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model('Parent', parentSchema);

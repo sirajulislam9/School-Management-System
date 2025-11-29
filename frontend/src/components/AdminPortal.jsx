@@ -70,6 +70,11 @@ const AdminPortal = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Pagination states
+  const [studentsPagination, setStudentsPagination] = useState(null);
+  const [teachersPagination, setTeachersPagination] = useState(null);
+  const [parentsPagination, setParentsPagination] = useState(null);
+
   // Modal states
   const [isTeacherModalOpen, setIsTeacherModalOpen] = useState(false);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
@@ -193,6 +198,133 @@ const AdminPortal = () => {
 
   // News form state (removed - now handled in modal)
 
+  // Function to load data for specific sections on-demand
+  const loadSectionData = async (section) => {
+    const token = localStorage.getItem('token');
+    try {
+      switch (section) {
+        case 'dashboard':
+          // Load all data needed for dashboard statistics and charts
+          if (teachers.length === 0 || students.length === 0 || parents.length === 0 ||
+              notices.length === 0 || news.length === 0 || heroSliders.length === 0) {
+            const [teachersRes, studentsRes, parentsRes, noticesRes, newsRes, heroSlidersRes] = await Promise.all([
+              teachers.length === 0 ? axios.get('http://localhost:5000/api/teachers/admin', {
+                headers: { 'Authorization': `Bearer ${token}` }
+              }) : Promise.resolve({ data: teachers }),
+              students.length === 0 ? axios.get('http://localhost:5000/api/students', {
+                headers: { 'Authorization': `Bearer ${token}` }
+              }) : Promise.resolve({ data: students }),
+              parents.length === 0 ? axios.get('http://localhost:5000/api/parents', {
+                headers: { 'Authorization': `Bearer ${token}` }
+              }) : Promise.resolve({ data: parents }),
+              notices.length === 0 ? axios.get('http://localhost:5000/api/notices', {
+                headers: { 'Authorization': `Bearer ${token}` }
+              }) : Promise.resolve({ data: notices }),
+              news.length === 0 ? axios.get('http://localhost:5000/api/news/admin', {
+                headers: { 'Authorization': `Bearer ${token}` }
+              }) : Promise.resolve({ data: news }),
+              heroSliders.length === 0 ? axios.get('http://localhost:5000/api/hero-sliders/admin', {
+                headers: { 'Authorization': `Bearer ${token}` }
+              }) : Promise.resolve({ data: heroSliders })
+            ]);
+
+            if (teachers.length === 0) setTeachers(teachersRes.data.teachers || teachersRes.data);
+            if (students.length === 0) setStudents(studentsRes.data.students || studentsRes.data);
+            if (parents.length === 0) setParents(parentsRes.data.parents || parentsRes.data);
+            if (notices.length === 0) setNotices(noticesRes.data);
+            if (news.length === 0) setNews(newsRes.data);
+            if (heroSliders.length === 0) setHeroSliders(heroSlidersRes.data);
+          }
+          break;
+        case 'notices':
+          if (notices.length === 0) {
+            const noticesRes = await axios.get('http://localhost:5000/api/notices', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setNotices(noticesRes.data);
+          }
+          break;
+        case 'news':
+          if (news.length === 0) {
+            const newsRes = await axios.get('http://localhost:5000/api/news/admin', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setNews(newsRes.data);
+          }
+          break;
+        case 'teachers':
+          if (teachers.length === 0) {
+            const teachersRes = await axios.get('http://localhost:5000/api/teachers/admin', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setTeachers(teachersRes.data.teachers || teachersRes.data);
+            if (teachersRes.data.pagination) setTeachersPagination(teachersRes.data.pagination);
+          }
+          break;
+        case 'students':
+          if (students.length === 0) {
+            const studentsRes = await axios.get('http://localhost:5000/api/students', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setStudents(studentsRes.data.students || studentsRes.data);
+            if (studentsRes.data.pagination) setStudentsPagination(studentsRes.data.pagination);
+          }
+          break;
+        case 'librarians':
+          if (librarians.length === 0) {
+            const librariansRes = await axios.get('http://localhost:5000/api/librarians/admin', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setLibrarians(librariansRes.data);
+          }
+          break;
+        case 'parents':
+          if (parents.length === 0) {
+            const parentsRes = await axios.get('http://localhost:5000/api/parents', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setParents(parentsRes.data.parents || parentsRes.data);
+            if (parentsRes.data.pagination) setParentsPagination(parentsRes.data.pagination);
+          }
+          break;
+        case 'holidays':
+          if (holidays.length === 0) {
+            const holidaysRes = await axios.get('http://localhost:5000/api/holidays', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setHolidays(holidaysRes.data);
+          }
+          break;
+        case 'hero-sliders':
+          if (heroSliders.length === 0) {
+            const heroSlidersRes = await axios.get('http://localhost:5000/api/hero-sliders/admin', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setHeroSliders(heroSlidersRes.data);
+          }
+          break;
+        case 'carousels':
+          if (carousels.length === 0) {
+            const carouselsRes = await axios.get('http://localhost:5000/api/carousels/admin', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setCarousels(carouselsRes.data);
+          }
+          break;
+        case 'routines':
+          if (routines.length === 0) {
+            const routinesRes = await axios.get('http://localhost:5000/api/routines', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            setRoutines(routinesRes.data);
+          }
+          break;
+      }
+    } catch (err) {
+      console.error(`Error loading ${section} data:`, err);
+    }
+  };
+
   // Scroll to top when active section changes
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -220,85 +352,25 @@ const AdminPortal = () => {
       }
 
       try {
-        const [noticesRes, newsRes, teachersRes, studentsRes, librariansRes, classesRes, parentsRes, holidaysRes, heroSlidersRes, carouselsRes, subjectsRes, routinesRes] = await Promise.all([
-          axios.get('http://localhost:5000/api/notices', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/news/admin', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/teachers/admin', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/students', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/librarians/admin', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
+        // Only fetch essential data initially (dashboard data)
+        const [classesRes, subjectsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/classes', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/parents', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/holidays', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/hero-sliders/admin', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/carousels/admin', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
+            headers: { 'Authorization': `Bearer ${token}` }
           }),
           axios.get('http://localhost:5000/api/subjects', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }),
-          axios.get('http://localhost:5000/api/routines', {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
+            headers: { 'Authorization': `Bearer ${token}` }
           })
         ]);
-        setNotices(noticesRes.data);
-        setNews(newsRes.data);
-        setTeachers(teachersRes.data);
-        setStudents(studentsRes.data);
-        setLibrarians(librariansRes.data);
+
         setClasses(classesRes.data);
-        setParents(parentsRes.data);
-        setHolidays(holidaysRes.data);
-        setHeroSliders(heroSlidersRes.data);
-        setCarousels(carouselsRes.data);
         setSubjects(subjectsRes.data);
-        setRoutines(routinesRes.data);
+
+        // Load other data on-demand when sections are accessed
+        // This reduces initial load time significantly
       } catch (err) {
         console.error('AdminPortal fetch error:', err);
         if (err.response?.status === 401) {
           setError('Session expired. Please log in again.');
-          // Optionally clear token and redirect to login
           localStorage.removeItem('token');
           logout();
         } else {
@@ -478,6 +550,12 @@ const AdminPortal = () => {
   const handleBackToList = () => {
     setViewMode('list');
     setSelectedItem(null);
+  };
+
+  const handleSectionChange = async (sectionId) => {
+    setActiveSection(sectionId);
+    // Load data for the section if not already loaded
+    await loadSectionData(sectionId);
   };
 
   const handleTeacherUpdated = (updatedTeacher) => {
@@ -5738,7 +5816,7 @@ const AdminPortal = () => {
                       </div>
                     )}
                     <button
-                      onClick={() => setActiveSection(item.id)}
+                      onClick={() => handleSectionChange(item.id)}
                       className={`admin-menu-item w-full text-left px-5 py-4 rounded-2xl transition-all duration-300 transform hover:scale-[1.02] group ${
                         activeSection === item.id
                           ? `bg-${item.color}-500 text-white shadow-xl shadow-${item.color}-500/25`

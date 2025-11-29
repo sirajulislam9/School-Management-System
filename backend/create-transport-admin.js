@@ -12,7 +12,7 @@ async function createTransportAdmin() {
     console.log('Connected to MongoDB');
 
     // Find Transport Admin role
-    const transportAdminRole = await Role.findOne({ name: 'Transport Admin' });
+    const transportAdminRole = await Role.findOne({ name: 'transport admin' });
     if (!transportAdminRole) {
       console.log('Transport Admin role not found. Please run create-roles-permissions.js first');
       return;

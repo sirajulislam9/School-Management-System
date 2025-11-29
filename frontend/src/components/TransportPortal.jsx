@@ -2274,7 +2274,7 @@ const TransportPortal = () => {
     return <div className="text-center mt-10">Checking authentication...</div>;
   }
 
-  if (!user || user.role !== 'Transport Admin') {
+  if (!user || user.role !== 'transport admin') {
     console.log('Access denied - user:', user);
     return <div className="text-center mt-10">Access denied. Please log in as a transport admin.</div>;
   }

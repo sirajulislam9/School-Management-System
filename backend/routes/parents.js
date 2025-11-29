@@ -67,12 +67,40 @@ const upload = multer({
 // Get all parents (Admin only)
 router.get('/', auth, requireRole('Super Admin'), async (req, res) => {
   try {
-    const parents = await Parent.find({})
+    const { page = 1, limit = 50, search } = req.query;
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const skip = (pageNum - 1) * limitNum;
+
+    let query = {};
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { parentId: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Get total count for pagination
+    const total = await Parent.countDocuments(query);
+
+    const parents = await Parent.find(query)
       .populate('user', 'name email')
       .populate('children', 'name email')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum);
 
-    res.json(parents);
+    res.json({
+      parents,
+      pagination: {
+        currentPage: pageNum,
+        totalPages: Math.ceil(total / limitNum),
+        totalParents: total,
+        hasNextPage: pageNum * limitNum < total,
+        hasPrevPage: pageNum > 1
+      }
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

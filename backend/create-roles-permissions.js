@@ -248,7 +248,7 @@ async function createRolesAndPermissions() {
       {
         name: 'transport admin',
         description: 'Transport management and driver assignments',
-        hierarchy: 75,
+        hierarchy: 70,
         permissionNames: [
           'transports.create', 'transports.read', 'transports.update', 'transports.delete',
           'drivers.create', 'drivers.read', 'drivers.update', 'drivers.delete',

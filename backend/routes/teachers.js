@@ -46,12 +46,40 @@ const upload = multer({
 // GET all teachers for admin view
 router.get('/admin', auth, requirePermission('teachers', 'read'), async (req, res) => {
   try {
-    // Ensure you are populating 'subjects' here
-    const teachers = await Teacher.find({ isActive: true })
-      .populate('user', 'name email')
-      .populate('subjects'); // <-- THIS LINE IS CRUCIAL
+    const { page = 1, limit = 50, search } = req.query;
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const skip = (pageNum - 1) * limitNum;
 
-    res.json(teachers);
+    let query = { isActive: true };
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { teacherId: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Get total count for pagination
+    const total = await Teacher.countDocuments(query);
+
+    // Ensure you are populating 'subjects' here
+    const teachers = await Teacher.find(query)
+      .populate('user', 'name email')
+      .populate('subjects') // <-- THIS LINE IS CRUCIAL
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum);
+
+    res.json({
+      teachers,
+      pagination: {
+        currentPage: pageNum,
+        totalPages: Math.ceil(total / limitNum),
+        totalTeachers: total,
+        hasNextPage: pageNum * limitNum < total,
+        hasPrevPage: pageNum > 1
+      }
+    });
   } catch (err) {
     console.error('Error fetching teachers for admin:', err);
     res.status(500).json({ error: 'Server error' });

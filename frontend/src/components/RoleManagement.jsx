@@ -346,7 +346,6 @@ const RoleManagement = () => {
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Secret Code</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Email</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Role</th>
-                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Status</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Created</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Actions</th>
                       </tr>
@@ -392,11 +391,6 @@ const RoleManagement = () => {
                                user.role === 'academic_manager' ? '👨‍🏫' :
                                user.role === 'librarian' ? '📚' :
                                user.role === 'transport admin' ? '🚌' : '👤'} {user.role}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                              ✅ Active
                             </span>
                           </td>
                           <td className="px-6 py-4 text-sm text-gray-600">

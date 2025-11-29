@@ -115,7 +115,8 @@ export const AuthProvider = ({ children }) => {
       'Teacher': ['attendance.create', 'attendance.read', 'attendance.update', 'results.create', 'results.read', 'results.update', 'classes.read', 'users.read'],
       'Student': ['attendance.read', 'results.read', 'classes.read'],
       'Parent': ['attendance.read', 'results.read', 'classes.read'],
-      'Transport Admin': ['transports.create', 'transports.read', 'transports.update', 'transports.delete', 'drivers.create', 'drivers.read', 'drivers.update', 'drivers.delete', 'assignments.create', 'assignments.read', 'assignments.update', 'assignments.delete', 'analytics.read']
+      'librarian': ['books_create', 'books_read', 'books_update', 'books_delete', 'borrowings_create', 'borrowings_read', 'borrowings_update', 'borrowings_delete', 'students.read', 'classes.read'],
+      'transport admin': ['transports.create', 'transports.read', 'transports.update', 'transports.delete', 'drivers.create', 'drivers.read', 'drivers.update', 'drivers.delete', 'transport-assignments.create', 'transport-assignments.read', 'transport-assignments.update', 'transport-assignments.delete', 'analytics.read']
     };
 
     if (!user || !user.role) return false;
@@ -133,7 +134,8 @@ export const AuthProvider = ({ children }) => {
     const hierarchyLevels = {
       'Super Admin': 100,
       'Accountant': 80,
-      'Transport Admin': 70,
+      'transport admin': 70,
+      'librarian': 65,
       'Teacher': 60,
       'Student': 20,
       'Parent': 10

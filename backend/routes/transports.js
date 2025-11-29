@@ -416,7 +416,7 @@ router.post('/admins', auth, async (req, res) => {
     }
 
     // Find Transport Admin role
-    const transportAdminRole = await Role.findOne({ name: 'Transport Admin' });
+    const transportAdminRole = await Role.findOne({ name: 'transport admin' });
     if (!transportAdminRole) {
       return res.status(400).json({ error: 'Transport Admin role not found' });
     }

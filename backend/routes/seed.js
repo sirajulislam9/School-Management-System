@@ -13,7 +13,7 @@ router.post('/roles', async (req, res) => {
       { name: 'Student', permissions: [], hierarchy: 4 },
       { name: 'Parent', permissions: [], hierarchy: 5 },
       { name: 'Librarian', permissions: [], hierarchy: 6 },
-      { name: 'Transport Admin', permissions: [], hierarchy: 7 },
+      { name: 'transport admin', permissions: [], hierarchy: 7 },
       { name: 'Driver', permissions: [], hierarchy: 8 }
     ];
 

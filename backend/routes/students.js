@@ -44,19 +44,44 @@ const upload = multer({
 // Get all students (admin only) or students by class/section (teachers allowed for their classes)
 router.get('/', auth, async (req, res) => {
   try {
-    const { class: classLevel, section } = req.query;
+    const { class: classLevel, section, page = 1, limit = 50, search } = req.query;
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const skip = (pageNum - 1) * limitNum;
 
     if (req.user.role === 'Super Admin') {
       // Super Admin can see all
       let query = {};
       if (classLevel) query.class = classLevel;
       if (section) query.section = section;
+      if (search) {
+        query.$or = [
+          { name: { $regex: search, $options: 'i' } },
+          { studentId: { $regex: search, $options: 'i' } },
+          { email: { $regex: search, $options: 'i' } }
+        ];
+      }
+
+      // Get total count for pagination
+      const total = await Student.countDocuments(query);
 
       const students = await Student.find(query)
         .populate('user', 'name email')
         .populate('subjects.subject')
-        .sort({ createdAt: -1 });
-      res.json(students);
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum);
+
+      res.json({
+        students,
+        pagination: {
+          currentPage: pageNum,
+          totalPages: Math.ceil(total / limitNum),
+          totalStudents: total,
+          hasNextPage: pageNum * limitNum < total,
+          hasPrevPage: pageNum > 1
+        }
+      });
     } else if (req.user.role === 'Teacher') {
       // Teacher can only see students in their assigned classes
       console.log('Teacher student fetch - Params:', { classLevel, section });
@@ -98,7 +123,7 @@ router.get('/', auth, async (req, res) => {
         .populate('subjects.subject')
         .sort({ rollNumber: 1 });
       res.json(students);
-    } else if (req.user.role === 'Librarian') {
+    } else if (req.user.role === 'librarian') {
       // Librarian can see all active students for borrowing purposes
       let query = { isActive: true };
       if (classLevel) query.class = classLevel;

@@ -429,7 +429,7 @@ router.get('/users', auth, async (req, res) => {
 router.get('/users/admins', auth, requireHierarchy(80), async (req, res) => {
   try {
     const adminRoles = await Role.find({
-      name: { $in: ['Super Admin', 'Admin', 'Librarian', 'Driver', 'Accountant', 'Transport Admin'] }
+      name: { $in: ['Super Admin', 'Admin', 'librarian', 'Driver', 'Accountant', 'transport admin'] }
     });
 
     const adminRoleIds = adminRoles.map(role => role._id);

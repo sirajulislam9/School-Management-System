@@ -96,6 +96,29 @@ const FeeManagement = () => {
       return result.trim();
     }
 
+    function convertToWords(n) {
+      if (n === 0) return '';
+
+      let result = '';
+
+      // Handle millions
+      if (n >= 1000000) {
+        result += convertLessThanOneThousand(Math.floor(n / 1000000)) + 'Million ';
+        n %= 1000000;
+      }
+
+      // Handle thousands
+      if (n >= 1000) {
+        result += convertLessThanOneThousand(Math.floor(n / 1000)) + 'Thousand ';
+        n %= 1000;
+      }
+
+      // Handle remaining hundreds, tens, and ones
+      result += convertLessThanOneThousand(n);
+
+      return result.trim();
+    }
+
     if (num === 0) return 'Zero';
 
     let result = '';
@@ -104,7 +127,7 @@ const FeeManagement = () => {
     const dollars = Math.floor(num);
     const cents = Math.round((num - dollars) * 100);
 
-    result += convertLessThanOneThousand(dollars);
+    result += convertToWords(dollars);
 
     if (dollars === 1) {
       result += ' Dollar';
@@ -113,7 +136,7 @@ const FeeManagement = () => {
     }
 
     if (cents > 0) {
-      result += ' and ' + convertLessThanOneThousand(cents);
+      result += ' and ' + convertToWords(cents);
       if (cents === 1) {
         result += ' Cent';
       } else {
@@ -167,8 +190,8 @@ const FeeManagement = () => {
   useEffect(() => {
     if (feeForm.class) {
       const selectedClass = classes.find(c => c._id === feeForm.class);
-      const className = selectedClass ? selectedClass.name : '';
-      const classStudents = students.filter(student => student.class === className);
+      const classLevel = selectedClass ? selectedClass.level : '';
+      const classStudents = students.filter(student => student.class === classLevel);
       setFilteredStudents(classStudents);
     } else {
       setFilteredStudents([]);
@@ -371,6 +394,19 @@ const FeeManagement = () => {
 
   const handlePayment = async (e) => {
     e.preventDefault();
+
+    // Validate Transaction ID for online and bank transfer payments
+    if ((paymentForm.paymentMethod === 'online' || paymentForm.paymentMethod === 'bank_transfer') && !paymentForm.transactionId.trim()) {
+      alert('Transaction ID is required for online and bank transfer payments.');
+      return;
+    }
+
+    // Validate Receipt Number for cash and check payments
+    if ((paymentForm.paymentMethod === 'cash' || paymentForm.paymentMethod === 'check') && !paymentForm.receiptNumber.trim()) {
+      alert('Receipt Number is required for cash and check payments.');
+      return;
+    }
+
     try {
       const token = localStorage.getItem('token');
       await axios.put(`http://localhost:5000/api/fees/${paymentForm.feeId}`, {
@@ -727,7 +763,13 @@ const FeeManagement = () => {
                       {fee.status === 'pending' && (
                         <motion.button
                           onClick={() => {
-                            setPaymentForm({...paymentForm, feeId: fee._id});
+                            const netAmount = (() => {
+                              let netTotal = fee.totalAmount;
+                              if (fee.lateFee) netTotal += fee.lateFee;
+                              if (fee.discount) netTotal -= fee.discount;
+                              return netTotal.toFixed(2);
+                            })();
+                            setPaymentForm({...paymentForm, feeId: fee._id, amount: netAmount});
                             setShowPaymentModal(true);
                           }}
                           className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white text-sm rounded-2xl hover:from-green-600 hover:to-green-700 shadow-lg hover:shadow-xl transition-all duration-300"
@@ -834,7 +876,13 @@ const FeeManagement = () => {
                     </div>
                     <motion.button
                       onClick={() => {
-                        setPaymentForm({...paymentForm, feeId: fee._id});
+                        const netAmount = (() => {
+                          let netTotal = fee.totalAmount;
+                          if (fee.lateFee) netTotal += fee.lateFee;
+                          if (fee.discount) netTotal -= fee.discount;
+                          return netTotal.toFixed(2);
+                        })();
+                        setPaymentForm({...paymentForm, feeId: fee._id, amount: netAmount});
                         setShowPaymentModal(true);
                       }}
                       className="px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-2xl hover:from-red-700 hover:to-red-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
@@ -1382,218 +1430,448 @@ const FeeManagement = () => {
 
       {/* Payment Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg max-w-md w-full mx-4">
-            <h3 className="text-lg font-semibold mb-4">Record Payment</h3>
-            <form onSubmit={handlePayment} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
-                <select
-                  value={paymentForm.paymentMethod}
-                  onChange={(e) => setPaymentForm({...paymentForm, paymentMethod: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="online">Online</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="check">Check</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Transaction ID (Optional)</label>
-                <input
-                  type="text"
-                  value={paymentForm.transactionId}
-                  onChange={(e) => setPaymentForm({...paymentForm, transactionId: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Receipt Number (Optional)</label>
-                <input
-                  type="text"
-                  value={paymentForm.receiptNumber}
-                  onChange={(e) => setPaymentForm({...paymentForm, receiptNumber: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Payable Date</label>
-                <input
-                  type="date"
-                  value={paymentForm.payableDate}
-                  onChange={(e) => setPaymentForm({...paymentForm, payableDate: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div
+            className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl max-w-md w-full max-h-[80vh] overflow-hidden"
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            transition={{ duration: 0.3 }}
+          >
+            {/* Header */}
+            <div className="bg-gradient-to-r from-green-600 to-teal-600 p-6 text-white">
+              <div className="flex justify-between items-center">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Late Fee ($)</label>
-                  <input
-                    type="number"
-                    value={paymentForm.lateFee}
-                    onChange={(e) => setPaymentForm({...paymentForm, lateFee: parseFloat(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    min="0"
-                    step="0.01"
-                  />
+                  <h3 className="text-2xl font-bold">Record Payment</h3>
+                  <p className="text-green-100 mt-1">Process fee payment with validation</p>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Discount ($)</label>
-                  <input
-                    type="number"
-                    value={paymentForm.discount}
-                    onChange={(e) => setPaymentForm({...paymentForm, discount: parseFloat(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    min="0"
-                    step="0.01"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea
-                  value={paymentForm.notes}
-                  onChange={(e) => setPaymentForm({...paymentForm, notes: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  rows={3}
-                />
-              </div>
-              <div className="flex justify-end space-x-3">
-                <button
-                  type="button"
+                <motion.button
                   onClick={() => setShowPaymentModal(false)}
-                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                  className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
-                >
-                  Record Payment
-                </button>
+                  <span className="text-2xl">✕</span>
+                </motion.button>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+
+            <div className="p-6 overflow-y-auto max-h-[calc(80vh-120px)]">
+              <form onSubmit={handlePayment} className="space-y-6">
+                {/* Amount Display */}
+                <motion.div
+                  initial={{ opacity: 0, y: -20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.05 }}
+                  className="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-4 mb-6"
+                >
+                  <div className="text-center">
+                    <p className="text-sm font-semibold text-blue-800 mb-1">Amount to Pay</p>
+                    <p className="text-3xl font-black text-blue-600">${paymentForm.amount || '0.00'}</p>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.1 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">💳 Payment Method</label>
+                  <select
+                    value={paymentForm.paymentMethod}
+                    onChange={(e) => setPaymentForm({...paymentForm, paymentMethod: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                  >
+                    <option value="cash">💵 Cash</option>
+                    <option value="online">🌐 Online</option>
+                    <option value="bank_transfer">🏦 Bank Transfer</option>
+                    <option value="check">📝 Check</option>
+                  </select>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.2 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    🔢 Transaction ID {(paymentForm.paymentMethod === 'online' || paymentForm.paymentMethod === 'bank_transfer') ? '(Required)' : '(Optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentForm.transactionId}
+                    onChange={(e) => setPaymentForm({...paymentForm, transactionId: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                    required={paymentForm.paymentMethod === 'online' || paymentForm.paymentMethod === 'bank_transfer'}
+                  />
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    📄 Receipt Number {(paymentForm.paymentMethod === 'cash' || paymentForm.paymentMethod === 'check') ? '(Required)' : '(Optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentForm.receiptNumber}
+                    onChange={(e) => setPaymentForm({...paymentForm, receiptNumber: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                    required={paymentForm.paymentMethod === 'cash' || paymentForm.paymentMethod === 'check'}
+                  />
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.4 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">📅 Payable Date *</label>
+                  <input
+                    type="date"
+                    value={paymentForm.payableDate}
+                    onChange={(e) => setPaymentForm({...paymentForm, payableDate: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                    required
+                  />
+                </motion.div>
+
+                <div className="grid grid-cols-2 gap-6">
+                  <motion.div
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.5 }}
+                  >
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">💰 Late Fee ($)</label>
+                    <input
+                      type="number"
+                      value={paymentForm.lateFee}
+                      onChange={(e) => setPaymentForm({...paymentForm, lateFee: parseFloat(e.target.value) || 0})}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                      min="0"
+                      step="0.01"
+                    />
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.6 }}
+                  >
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">🎁 Discount ($)</label>
+                    <input
+                      type="number"
+                      value={paymentForm.discount}
+                      onChange={(e) => setPaymentForm({...paymentForm, discount: parseFloat(e.target.value) || 0})}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                      min="0"
+                      step="0.01"
+                    />
+                  </motion.div>
+                </div>
+
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.7 }}
+                >
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">📝 Notes</label>
+                  <textarea
+                    value={paymentForm.notes}
+                    onChange={(e) => setPaymentForm({...paymentForm, notes: e.target.value})}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white/50 backdrop-blur-sm transition-all duration-200"
+                    rows={3}
+                  />
+                </motion.div>
+
+                <motion.div
+                  className="flex justify-end space-x-4 pt-6 border-t border-gray-100"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.8 }}
+                >
+                  <motion.button
+                    type="button"
+                    onClick={() => setShowPaymentModal(false)}
+                    className="px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-all duration-200 font-medium"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    Cancel
+                  </motion.button>
+                  <motion.button
+                    type="submit"
+                    className="px-8 py-3 bg-gradient-to-r from-green-600 to-teal-600 text-white rounded-xl hover:from-green-700 hover:to-teal-700 transition-all duration-200 font-medium shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    💳 Record Payment
+                  </motion.button>
+                </motion.div>
+              </form>
+            </div>
+          </motion.div>
+        </motion.div>
       )}
 
       {/* Invoice Modal */}
       {showInvoiceModal && selectedInvoice && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-semibold">Invoice Details</h3>
-              <div className="flex space-x-2">
-                <button
-                  onClick={() => window.open(`http://localhost:5000/api/fees/${selectedInvoice._id}/receipt`, '_blank')}
-                  className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600"
-                >
-                  Download PDF
-                </button>
-                <button
-                  onClick={() => setShowInvoiceModal(false)}
-                  className="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600"
-                >
-                  Close
-                </button>
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div
+            className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden"
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            transition={{ duration: 0.3 }}
+          >
+            {/* Header */}
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-2xl font-bold">📄 Invoice Details</h3>
+                  <p className="text-blue-100 mt-1">Professional fee invoice preview</p>
+                </div>
+                <div className="flex space-x-3">
+                  <motion.button
+                    onClick={() => window.open(`http://localhost:5000/api/fees/${selectedInvoice._id}/receipt`, '_blank')}
+                    className="px-4 py-2 bg-white/20 backdrop-blur-sm text-white rounded-xl hover:bg-white/30 transition-all duration-200 flex items-center space-x-2"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <span>⬇️</span>
+                    <span>Download PDF</span>
+                  </motion.button>
+                  <motion.button
+                    onClick={() => setShowInvoiceModal(false)}
+                    className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                  >
+                    <span className="text-2xl">✕</span>
+                  </motion.button>
+                </div>
               </div>
             </div>
 
-            {/* Invoice Preview */}
-            <div className="border-2 border-gray-300 p-4 bg-white relative" style={{width: '400px', margin: '0 auto'}}>
-              {selectedInvoice.status === 'paid' && (
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 rotate-12 opacity-20 pointer-events-none">
-                  <div className="text-red-600 text-6xl font-bold border-4 border-red-600 rounded-lg px-4 py-2">
-                    PAID
+            <div className="p-8 overflow-y-auto max-h-[calc(90vh-120px)]">
+              {/* Invoice Preview */}
+              <motion.div
+                className="bg-white border-4 border-blue-100 rounded-2xl p-8 shadow-xl relative mx-auto"
+                style={{width: '600px'}}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                {selectedInvoice.status === 'paid' && (
+                  <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 rotate-12 opacity-10 pointer-events-none">
+                    <div className="text-green-600 text-8xl font-black border-8 border-green-600 rounded-2xl px-6 py-3 bg-green-50/80">
+                      PAID
+                    </div>
+                  </div>
+                )}
+
+                {/* Invoice Header */}
+                <div className="text-center mb-8 border-b-4 border-blue-200 pb-6">
+                  <div className="flex items-center justify-center space-x-3 mb-4">
+                    <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
+                      <span className="text-white text-2xl">🏫</span>
+                    </div>
+                    <div>
+                      <h1 className="text-3xl font-black bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                        SCHOOL MANAGEMENT SYSTEM
+                      </h1>
+                      <p className="text-gray-600 font-medium">Fee Invoice</p>
+                    </div>
                   </div>
                 </div>
-              )}
-              {/* Header */}
-              <div className="text-center mb-4">
-                <h1 className="text-lg font-bold">School Management System</h1>
-              </div>
 
-              {/* Invoice Details */}
-              <div className="flex justify-between mb-4 text-sm">
-                <div>
-                  <p><strong>Memo No:</strong> {selectedInvoice.memoNumber}</p>
-                  <p><strong>Creation Date:</strong> {new Date(selectedInvoice.createdAt).toLocaleDateString()}</p>
-                </div>
-                <div>
-                  <p><strong>Payable Date:</strong> {selectedInvoice.payableDate ? new Date(selectedInvoice.payableDate).toLocaleDateString() : 'N/A'}</p>
-                </div>
-              </div>
+                {/* Invoice Details */}
+                <div className="grid grid-cols-2 gap-8 mb-8">
+                  <div className="bg-blue-50/50 p-4 rounded-xl">
+                    <h4 className="font-bold text-blue-800 mb-3 flex items-center space-x-2">
+                      <span>📋</span>
+                      <span>Invoice Details</span>
+                    </h4>
+                    <div className="space-y-2 text-sm">
+                      <p><span className="font-semibold text-gray-700">Memo No:</span> <span className="text-blue-600 font-mono">{selectedInvoice.memoNumber}</span></p>
+                      <p><span className="font-semibold text-gray-700">Issue Date:</span> <span className="text-gray-800">{new Date(selectedInvoice.createdAt).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                      })}</span></p>
+                      <p><span className="font-semibold text-gray-700">Due Date:</span> <span className="text-gray-800">{selectedInvoice.payableDate ? new Date(selectedInvoice.payableDate).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                      }) : 'N/A'}</span></p>
+                    </div>
+                  </div>
 
-              {/* Student Details */}
-              <div className="mb-4 text-sm">
-                <p className="text-center"><strong>Student Name:</strong> {selectedInvoice.student?.name || 'Unknown Student'}</p>
-                <p className="text-center"><strong>Student ID:</strong> {selectedInvoice.student?.studentId || 'N/A'}</p>
-                <div className="flex justify-between">
-                  <p><strong>Class:</strong> {selectedInvoice.class.name}</p>
-                  <p><strong>Roll:</strong> {selectedInvoice.student?.rollNumber || selectedInvoice.student?.studentId || 'N/A'}</p>
-                </div>
-              </div>
-
-              {/* Fee Items Table */}
-              <table className="w-full border-collapse border border-gray-300 mb-4 text-sm">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="border border-gray-300 px-2 py-1 text-left">Serial No</th>
-                    <th className="border border-gray-300 px-2 py-1 text-left">Fee Type</th>
-                    <th className="border border-gray-300 px-2 py-1 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedInvoice.feeItems.map((item, index) => (
-                    <tr key={index}>
-                      <td className="border border-gray-300 px-2 py-1">{index + 1}</td>
-                      <td className="border border-gray-300 px-2 py-1">
-                        {item.feeType}
-                      </td>
-                      <td className="border border-gray-300 px-2 py-1 text-right">
-                        ${item.amount}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-gray-100">
-                    <td colSpan="2" className="border border-gray-300 px-2 py-1 font-bold">Total Amount</td>
-                    <td className="border border-gray-300 px-2 py-1 text-right font-bold">${selectedInvoice.totalAmount}</td>
-                  </tr>
-                </tfoot>
-              </table>
-
-              {/* Amount in Words */}
-              <div className="text-center text-sm mb-4">
-                <p><strong>In Words:</strong> {numberToWords(selectedInvoice.totalAmount)}</p>
-              </div>
-
-              {/* Signatures */}
-              <div className="flex justify-between mt-8">
-                <div className="text-center">
-                  <div className="border-t border-gray-400 pt-1 w-24">
-                    <p className="text-xs">Cash Manager</p>
+                  <div className="bg-green-50/50 p-4 rounded-xl">
+                    <h4 className="font-bold text-green-800 mb-3 flex items-center space-x-2">
+                      <span>👨‍🎓</span>
+                      <span>Student Information</span>
+                    </h4>
+                    <div className="space-y-2 text-sm">
+                      <p><span className="font-semibold text-gray-700">Name:</span> <span className="text-gray-800 font-medium">{selectedInvoice.student?.name || 'Unknown Student'}</span></p>
+                      <p><span className="font-semibold text-gray-700">Student ID:</span> <span className="text-green-600 font-mono">{selectedInvoice.student?.studentId || 'N/A'}</span></p>
+                      <p><span className="font-semibold text-gray-700">Class:</span> <span className="text-gray-800">{selectedInvoice.class.name}</span></p>
+                      <p><span className="font-semibold text-gray-700">Roll No:</span> <span className="text-gray-800">{selectedInvoice.student?.rollNumber || selectedInvoice.student?.studentId || 'N/A'}</span></p>
+                    </div>
                   </div>
                 </div>
-                <div className="text-center">
-                  <div className="border-t border-gray-400 pt-1 w-24">
-                    <p className="text-xs">Class Teacher</p>
-                  </div>
-                </div>
-                <div className="text-center">
-                  <div className="border-t border-gray-400 pt-1 w-24">
-                    <p className="text-xs">Principal</p>
-                  </div>
-                </div>
-              </div>
 
+                {/* Fee Items Table */}
+                <div className="mb-8">
+                  <h4 className="font-bold text-gray-800 mb-4 flex items-center space-x-2">
+                    <span>💰</span>
+                    <span>Fee Breakdown</span>
+                  </h4>
+                  <div className="overflow-hidden rounded-xl border-2 border-gray-200">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white">
+                          <th className="px-4 py-3 text-left font-bold">#</th>
+                          <th className="px-4 py-3 text-left font-bold">Fee Type</th>
+                          <th className="px-4 py-3 text-right font-bold">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {selectedInvoice.feeItems.map((item, index) => (
+                          <tr key={index} className="border-b border-gray-100 hover:bg-blue-50/50 transition-colors">
+                            <td className="px-4 py-3 text-gray-600 font-medium">{index + 1}</td>
+                            <td className="px-4 py-3 text-gray-800 font-medium capitalize">{item.feeType}</td>
+                            <td className="px-4 py-3 text-right text-gray-800 font-bold">${item.amount}</td>
+                          </tr>
+                        ))}
+                        {selectedInvoice.lateFee && selectedInvoice.lateFee > 0 ? (
+                          <tr className="border-b border-gray-100 bg-red-50/50">
+                            <td className="px-4 py-3 text-red-600 font-medium">{selectedInvoice.feeItems.length + 1}</td>
+                            <td className="px-4 py-3 text-red-800 font-medium">Late Fee</td>
+                            <td className="px-4 py-3 text-right text-red-800 font-bold">${selectedInvoice.lateFee}</td>
+                          </tr>
+                        ) : null}
+                        {selectedInvoice.discount && selectedInvoice.discount > 0 ? (
+                          <tr className="border-b border-gray-100 bg-green-50/50">
+                            <td className="px-4 py-3 text-green-600 font-medium">{selectedInvoice.feeItems.length + (selectedInvoice.lateFee > 0 ? 2 : 1)}</td>
+                            <td className="px-4 py-3 text-green-800 font-medium">Discount</td>
+                            <td className="px-4 py-3 text-right text-green-800 font-bold">-${selectedInvoice.discount}</td>
+                          </tr>
+                        ) : null}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-gradient-to-r from-green-500 to-teal-600 text-white">
+                          <td colSpan="2" className="px-4 py-4 font-black text-lg">NET TOTAL</td>
+                          <td className="px-4 py-4 text-right font-black text-xl">${(() => {
+                            let netTotal = selectedInvoice.totalAmount;
+                            if (selectedInvoice.lateFee) netTotal += selectedInvoice.lateFee;
+                            if (selectedInvoice.discount) netTotal -= selectedInvoice.discount;
+                            return netTotal.toFixed(2);
+                          })()}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Amount in Words */}
+                <div className="bg-yellow-50/80 border-2 border-yellow-200 rounded-xl p-4 mb-4">
+                  <div className="flex items-start space-x-2">
+                    <span className="text-yellow-600 text-xl mt-1">💬</span>
+                    <div>
+                      <p className="font-bold text-yellow-800 mb-1">Amount in Words:</p>
+                      <p className="text-yellow-700 font-medium italic">{numberToWords((() => {
+                        let netTotal = selectedInvoice.totalAmount;
+                        if (selectedInvoice.lateFee) netTotal += selectedInvoice.lateFee;
+                        if (selectedInvoice.discount) netTotal -= selectedInvoice.discount;
+                        return netTotal;
+                      })())}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Notes */}
+                {selectedInvoice.notes && (
+                  <div className="bg-gray-50/80 border-2 border-gray-200 rounded-xl p-4 mb-8">
+                    <div className="flex items-start space-x-2">
+                      <span className="text-gray-600 text-xl mt-1">📝</span>
+                      <div>
+                        <p className="font-bold text-gray-800 mb-1">Notes:</p>
+                        <p className="text-gray-700 font-medium">{selectedInvoice.notes}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Status Badge */}
+                <div className="text-center mb-8">
+                  <span className={`inline-block px-6 py-2 rounded-full text-sm font-bold ${
+                    selectedInvoice.status === 'paid'
+                      ? 'bg-green-100 text-green-800 border-2 border-green-300'
+                      : selectedInvoice.status === 'pending'
+                      ? 'bg-yellow-100 text-yellow-800 border-2 border-yellow-300'
+                      : 'bg-red-100 text-red-800 border-2 border-red-300'
+                  }`}>
+                    {selectedInvoice.status === 'paid' ? '✅ PAID' : selectedInvoice.status === 'pending' ? '⏳ PENDING' : '🚨 OVERDUE'}
+                  </span>
+                </div>
+
+                {/* Signatures */}
+                <div className="border-t-4 border-blue-200 pt-8">
+                  <h4 className="font-bold text-gray-800 mb-6 text-center">Authorized Signatures</h4>
+                  <div className="grid grid-cols-3 gap-8">
+                    <div className="text-center">
+                      <div className="border-t-2 border-gray-400 pt-2">
+                        <p className="text-sm font-bold text-gray-700">Cash Manager</p>
+                        <p className="text-xs text-gray-500 mt-1">Finance Department</p>
+                      </div>
+                    </div>
+                    <div className="text-center">
+                      <div className="border-t-2 border-gray-400 pt-2">
+                        <p className="text-sm font-bold text-gray-700">Class Teacher</p>
+                        <p className="text-xs text-gray-500 mt-1">{selectedInvoice.class.name}</p>
+                      </div>
+                    </div>
+                    <div className="text-center">
+                      <div className="border-t-2 border-gray-400 pt-2">
+                        <p className="text-sm font-bold text-gray-700">Principal</p>
+                        <p className="text-xs text-gray-500 mt-1">School Administration</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer */}
+                <div className="mt-8 pt-6 border-t-2 border-gray-200 text-center">
+                  <p className="text-xs text-gray-500">
+                    This is a computer-generated invoice. No signature required.
+                  </p>
+                  <p className="text-xs text-gray-400 mt-1">
+                    Generated on {new Date().toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </p>
+                </div>
+              </motion.div>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
         </div>
       </div>

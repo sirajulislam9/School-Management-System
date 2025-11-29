@@ -239,167 +239,597 @@ router.get('/:id/receipt', async (req, res) => {
       return res.status(404).json({ error: 'Fee not found' });
     }
 
+    // Number to words function for PDF
+    function numberToWords(num) {
+      const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+
+      function convertLessThanOneThousand(n) {
+        if (n === 0) return '';
+        let result = '';
+
+        if (n >= 100) {
+          result += ones[Math.floor(n / 100)] + ' Hundred ';
+          n %= 100;
+        }
+
+        if (n >= 20) {
+          result += tens[Math.floor(n / 10)] + ' ';
+          n %= 10;
+        } else if (n >= 10) {
+          result += teens[n - 10] + ' ';
+          return result.trim();
+        }
+
+        if (n > 0) {
+          result += ones[n] + ' ';
+        }
+
+        return result.trim();
+      }
+
+      function convertToWords(n) {
+        if (n === 0) return '';
+
+        let result = '';
+
+        // Handle millions
+        if (n >= 1000000) {
+          result += convertLessThanOneThousand(Math.floor(n / 1000000)) + 'Million ';
+          n %= 1000000;
+        }
+
+        // Handle thousands
+        if (n >= 1000) {
+          result += convertLessThanOneThousand(Math.floor(n / 1000)) + 'Thousand ';
+          n %= 1000;
+        }
+
+        // Handle remaining hundreds, tens, and ones
+        result += convertLessThanOneThousand(n);
+
+        return result.trim();
+      }
+
+      if (num === 0) return 'Zero';
+
+      let result = '';
+
+      // Handle dollars
+      const dollars = Math.floor(num);
+      const cents = Math.round((num - dollars) * 100);
+
+      result += convertToWords(dollars);
+
+      if (dollars === 1) {
+        result += ' Dollar';
+      } else if (dollars > 1) {
+        result += ' Dollars';
+      }
+
+      if (cents > 0) {
+        result += ' and ' + convertToWords(cents);
+        if (cents === 1) {
+          result += ' Cent';
+        } else {
+          result += ' Cents';
+        }
+      }
+
+      return result.trim();
+    }
+
     // HTML template for the receipt
     const htmlTemplate = `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="UTF-8">
-        <title>Fee Receipt</title>
+        <title>Fee Invoice</title>
         <style>
-          body {
-            font-family: Arial, sans-serif;
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+          * {
             margin: 0;
-            padding: 10px;
-            width: 400px;
+            padding: 0;
             box-sizing: border-box;
           }
-          .header {
-            text-align: center;
-            margin-bottom: 15px;
-            font-size: 14px;
-            font-weight: bold;
+
+          body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #1f2937;
           }
-          .memo-background {
+
+          .invoice-container {
+            max-width: 750px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
             position: relative;
-            background-color: #f9f9f9;
-            padding: 10px;
-            border-radius: 5px;
-            margin-bottom: 10px;
           }
-          .memo-background::before {
-            content: '';
+
+          .invoice-header {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            padding: 20px 30px 15px;
+            color: white;
+            text-align: center;
+          }
+
+          .school-logo {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+            font-size: 24px;
+          }
+
+          .school-name {
+            font-size: 24px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #ffffff 0%, #f3f4f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+          }
+
+          .invoice-subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+            font-weight: 500;
+          }
+
+          .invoice-body {
+            padding: 20px 30px;
+          }
+
+          .invoice-details-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+          }
+
+          .detail-section {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border: 1px solid #0ea5e9;
+            border-radius: 12px;
+            padding: 16px;
+          }
+
+          .detail-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+            font-weight: 700;
+            color: #0c4a6e;
+            font-size: 14px;
+          }
+
+          .detail-icon {
+            width: 20px;
+            height: 20px;
+            background: #0ea5e9;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 8px;
+            font-size: 12px;
+            color: white;
+          }
+
+          .detail-content {
+            font-size: 12px;
+            line-height: 1.4;
+            color: #374151;
+          }
+
+          .detail-content p {
+            margin-bottom: 6px;
+          }
+
+          .detail-content strong {
+            color: #1f2937;
+            font-weight: 600;
+          }
+
+          .fee-breakdown {
+            margin-bottom: 20px;
+          }
+
+          .section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+          }
+
+          .section-icon {
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 8px;
+            font-size: 12px;
+            color: white;
+          }
+
+          .fee-table {
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e5e7eb;
+          }
+
+          .fee-table table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+
+          .fee-table thead tr {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+          }
+
+          .fee-table th {
+            padding: 10px 12px;
+            text-align: left;
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+          }
+
+          .fee-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f3f4f6;
+            font-size: 12px;
+            color: #374151;
+          }
+
+          .fee-table tfoot tr {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+          }
+
+          .fee-table tfoot td {
+            padding: 12px;
+            font-weight: 800;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+          }
+
+          .amount-in-words {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border: 1px solid #f59e0b;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+          }
+
+          .words-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-weight: 700;
+            color: #92400e;
+            font-size: 14px;
+          }
+
+          .words-icon {
+            width: 20px;
+            height: 20px;
+            background: #f59e0b;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 8px;
+            font-size: 12px;
+            color: white;
+          }
+
+          .words-text {
+            font-size: 14px;
+            color: #78350f;
+            font-style: italic;
+            line-height: 1.4;
+          }
+
+          .status-badge {
+            text-align: center;
+            margin-bottom: 20px;
+          }
+
+          .status-text {
+            display: inline-block;
+            padding: 8px 24px;
+            border-radius: 25px;
+            font-weight: 800;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            ${fee.status === 'paid'
+              ? 'background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: 2px solid #047857;'
+              : fee.status === 'pending'
+              ? 'background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; border: 2px solid #92400e;'
+              : 'background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; border: 2px solid #b91c1c;'
+            }
+          }
+
+          .signatures-section {
+            border-top: 2px solid #e5e7eb;
+            padding-top: 20px;
+            margin-top: 20px;
+          }
+
+          .signatures-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1f2937;
+            text-align: center;
+            margin-bottom: 16px;
+          }
+
+          .signatures-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+          }
+
+          .signature-item {
+            text-align: center;
+          }
+
+          .signature-line {
+            border-top: 2px solid #374151;
+            width: 100px;
+            margin: 6px auto 8px;
+            position: relative;
+          }
+
+          .signature-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 2px;
+          }
+
+          .signature-role {
+            font-size: 10px;
+            color: #6b7280;
+            font-style: italic;
+          }
+
+          .invoice-footer {
+            background: #f9fafb;
+            padding: 16px 30px;
+            border-top: 2px solid #e5e7eb;
+            text-align: center;
+          }
+
+          .footer-text {
+            font-size: 10px;
+            color: #6b7280;
+            line-height: 1.4;
+          }
+
+          .footer-text strong {
+            color: #374151;
+          }
+
+          ${fee.status === 'paid' ? `
+          .paid-stamp {
             position: absolute;
             top: 50%;
             left: 50%;
-            transform: translate(-50%, -50%);
-            width: 100%;
-            height: 100%;
-            background-image: url('data:image/png;base64,${(() => {
-              try {
-                return Buffer.from(require('fs').readFileSync(require('path').join(__dirname, '../../frontend/src/assets/school-logo.png'))).toString('base64');
-              } catch (error) {
-                return '';
-              }
-            })()}');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            opacity: 0.15;
+            transform: translate(-50%, -50%) rotate(12deg);
+            opacity: 0.08;
             pointer-events: none;
+            z-index: 10;
+            font-size: 120px;
+            font-weight: 900;
+            color: #10b981;
+            border: 12px solid #10b981;
+            border-radius: 24px;
+            padding: 20px 40px;
+            background: rgba(16, 185, 129, 0.05);
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
           }
-          .invoice-details {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 10px;
-            font-size: 10px;
-          }
-          .student-info {
-            margin-bottom: 10px;
-            font-size: 10px;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 10px;
-            font-size: 10px;
-          }
-          th, td {
-            border: 1px solid #000;
-            padding: 4px;
-            text-align: left;
-          }
-          th { background-color: #f5f5f5; }
-          .total-row { font-weight: bold; }
-          .signatures {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 20px;
-          }
-          .signature {
-            text-align: center;
-            font-size: 10px;
-          }
-          .signature-line {
-            border-top: 1px solid #000;
-            width: 80px;
-            margin: 5px auto;
-            padding-top: 2px;
-          }
+          ` : ''}
         </style>
       </head>
       <body>
-        <div class="header">School Management System</div>
+        <div class="invoice-container">
+          ${fee.status === 'paid' ? '<div class="paid-stamp">PAID</div>' : ''}
 
-        <div class="memo-background">
-          ${fee.status === 'paid' ? `
-            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(12deg); opacity: 0.2; pointer-events: none; z-index: 10;">
-              <div style="color: red; font-size: 48px; font-weight: bold; border: 4px solid red; border-radius: 8px; padding: 8px 16px;">
-                PAID
+          <!-- Invoice Header -->
+          <div class="invoice-header">
+            <div class="school-logo">🏫</div>
+            <h1 class="school-name">SCHOOL MANAGEMENT SYSTEM</h1>
+            <p class="invoice-subtitle">Professional Fee Invoice</p>
+          </div>
+
+          <!-- Invoice Body -->
+          <div class="invoice-body">
+            <!-- Invoice Details Grid -->
+            <div class="invoice-details-grid">
+              <div class="detail-section">
+                <div class="detail-header">
+                  <div class="detail-icon">📋</div>
+                  Invoice Details
+                </div>
+                <div class="detail-content">
+                  <p><strong>Memo No:</strong> <span style="font-family: monospace; color: #3b82f6;">${fee.memoNumber}</span></p>
+                  <p><strong>Issue Date:</strong> ${new Date(fee.createdAt).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric'
+                  })}</p>
+                  <p><strong>Due Date:</strong> ${fee.payableDate ? new Date(fee.payableDate).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric'
+                  }) : 'N/A'}</p>
+                </div>
+              </div>
+
+              <div class="detail-section">
+                <div class="detail-header">
+                  <div class="detail-icon">👨‍🎓</div>
+                  Student Information
+                </div>
+                <div class="detail-content">
+                  <p><strong>Name:</strong> ${fee.student?.name || 'Unknown Student'}</p>
+                  <p><strong>Student ID:</strong> <span style="font-family: monospace; color: #10b981;">${fee.student?.studentId || 'N/A'}</span></p>
+                  <p><strong>Class:</strong> ${fee.class?.name || 'N/A'}</p>
+                  <p><strong>Roll No:</strong> ${fee.student?.rollNumber || 'N/A'}</p>
+                </div>
               </div>
             </div>
-          ` : ''}
-          <div class="invoice-details">
-            <div>
-              <p><strong>Memo No:</strong> ${fee.memoNumber}</p>
-              <p><strong>Creation Date:</strong> ${new Date(fee.createdAt).toLocaleDateString()}</p>
+
+            <!-- Fee Breakdown -->
+            <div class="fee-breakdown">
+              <div class="section-title">
+                <div class="section-icon">💰</div>
+                Fee Breakdown
+              </div>
+              <div class="fee-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Fee Type</th>
+                      <th style="text-align: right;">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${fee.feeItems.map((item, index) => `
+                      <tr>
+                        <td style="font-weight: 600; color: #6b7280;">${index + 1}</td>
+                        <td style="font-weight: 600; text-transform: capitalize;">${item.feeType}</td>
+                        <td style="text-align: right; font-weight: 700; color: #059669;">$${item.amount}</td>
+                      </tr>
+                    `).join('')}
+                    ${fee.lateFee && fee.lateFee > 0 ? `
+                      <tr style="background: #fef2f2;">
+                        <td style="font-weight: 600; color: #6b7280;">${fee.feeItems.length + 1}</td>
+                        <td style="font-weight: 600; color: #dc2626;">Late Fee</td>
+                        <td style="text-align: right; font-weight: 700; color: #dc2626;">$${fee.lateFee}</td>
+                      </tr>
+                    ` : ''}
+                    ${fee.discount && fee.discount > 0 ? `
+                      <tr style="background: #f0fdf4;">
+                        <td style="font-weight: 600; color: #6b7280;">${fee.feeItems.length + (fee.lateFee > 0 ? 2 : 1)}</td>
+                        <td style="font-weight: 600; color: #16a34a;">Discount</td>
+                        <td style="text-align: right; font-weight: 700; color: #16a34a;">-$${fee.discount}</td>
+                      </tr>
+                    ` : ''}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="2" style="font-weight: 900;">NET TOTAL</td>
+                      <td style="text-align: right; font-weight: 900;">$${(() => {
+                        let netTotal = fee.totalAmount;
+                        if (fee.lateFee) netTotal += fee.lateFee;
+                        if (fee.discount) netTotal -= fee.discount;
+                        return netTotal.toFixed(2);
+                      })()}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
             </div>
-            <div>
-              <p><strong>Payable Date:</strong> ${fee.payableDate ? new Date(fee.payableDate).toLocaleDateString() : 'N/A'}</p>
+
+            <!-- Amount in Words & Status -->
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px;">
+              <div>
+                <div class="amount-in-words">
+                  <div class="words-header">
+                    <div class="words-icon">💬</div>
+                    Amount in Words
+                  </div>
+                  <div class="words-text">
+                    ${numberToWords((() => {
+                      let netTotal = fee.totalAmount;
+                      if (fee.lateFee) netTotal += fee.lateFee;
+                      if (fee.discount) netTotal -= fee.discount;
+                      return netTotal;
+                    })())}
+                  </div>
+                </div>
+                ${fee.notes ? `
+                  <div class="amount-in-words" style="margin-top: 12px; background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%); border-color: #9ca3af;">
+                    <div class="words-header">
+                      <div class="words-icon">📝</div>
+                      Notes
+                    </div>
+                    <div class="words-text" style="color: #374151; font-style: normal;">
+                      ${fee.notes}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="status-badge">
+                <div class="status-text">
+                  ${fee.status === 'paid' ? '✅ PAID' : fee.status === 'pending' ? '⏳ PENDING' : '🚨 OVERDUE'}
+                </div>
+              </div>
+            </div>
+
+            <!-- Signatures -->
+            <div class="signatures-section">
+              <div class="signatures-title">Authorized Signatures</div>
+              <div class="signatures-grid">
+                <div class="signature-item">
+                  <div class="signature-label">Cash Manager</div>
+                  <div class="signature-line"></div>
+                  <div class="signature-role">Finance Department</div>
+                </div>
+                <div class="signature-item">
+                  <div class="signature-label">Class Teacher</div>
+                  <div class="signature-line"></div>
+                  <div class="signature-role">${fee.class?.name || 'Class'}</div>
+                </div>
+                <div class="signature-item">
+                  <div class="signature-label">Principal</div>
+                  <div class="signature-line"></div>
+                  <div class="signature-role">School Administration</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="student-info">
-            <p style="text-align: center;"><strong>Student Name:</strong> ${fee.student?.name || 'Unknown Student'}</p>
-            <p style="text-align: center;"><strong>Student ID:</strong> ${fee.student?.studentId || 'N/A'}</p>
-            <div style="display: flex; justify-content: space-between;">
-              <p><strong>Class:</strong> ${fee.class?.name || 'N/A'}</p>
-              <p><strong>Roll:</strong> ${fee.student?.rollNumber || 'N/A'}</p>
+          <!-- Invoice Footer -->
+          <div class="invoice-footer">
+            <div class="footer-text">
+              <p>This is a computer-generated invoice. No signature required.</p>
+              <p><strong>Generated on:</strong> ${new Date().toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              })}</p>
             </div>
-          </div>
-
-          <table>
-            <thead>
-              <tr>
-                <th>Serial No</th>
-                <th>Fee Type</th>
-                <th style="text-align: right;">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${fee.feeItems.map((item, index) => `
-                <tr>
-                  <td>${index + 1}</td>
-                  <td>${item.feeType}</td>
-                  <td style="text-align: right;">$${item.amount}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-            <tfoot>
-              <tr class="total-row">
-                <td colspan="2">Total Amount</td>
-                <td style="text-align: right;">$${fee.totalAmount}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        <div style="margin-top: 10px; font-size: 10px;">
-          <p><strong>Payment Date:</strong> ${fee.paymentDate ? new Date(fee.paymentDate).toLocaleDateString() : 'N/A'}</p>
-          <p><strong>Payment Method:</strong> ${fee.paymentMethod || 'N/A'}</p>
-          ${fee.transactionId ? `<p><strong>Transaction ID:</strong> ${fee.transactionId}</p>` : ''}
-          ${fee.receiptNumber ? `<p><strong>Receipt Number:</strong> ${fee.receiptNumber}</p>` : ''}
-        </div>
-
-        <div class="signatures">
-          <div class="signature">
-            <div class="signature-line">Cash Manager</div>
-          </div>
-          <div class="signature">
-            <div class="signature-line">Class Teacher</div>
-          </div>
-          <div class="signature">
-            <div class="signature-line">Principal</div>
           </div>
         </div>
       </body>
@@ -423,11 +853,10 @@ router.get('/:id/receipt', async (req, res) => {
     const page = await browser.newPage();
     await page.setContent(htmlTemplate, { waitUntil: 'networkidle0' });
     const pdfBuffer = await page.pdf({
-      width: '400px',
-      height: '600px',
+      format: 'A4',
       printBackground: true,
-      margin: { top: '10px', right: '10px', bottom: '10px', left: '10px' },
-      preferCSSPageSize: true
+      margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
+      preferCSSPageSize: false
     });
     await browser.close();
 
